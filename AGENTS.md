@@ -3,7 +3,9 @@
 ## Layout
 
 - `crates/domain/`: actions, permissions, repeat rules. No I/O, no clock, no randomness: the caller passes in time and IDs.
-- `crates/server/` (planned): REST, MCP, database, reminders, calendars.
+- `crates/server/`: REST and database. MCP, reminders and calendars come later.
+- `migrations/`: database changes. Never edit one that has been released.
+- `.sqlx/`: saved query checks, so the server builds without a database.
 - `web/` (planned): optional web app that uses only the public API.
 
 ## Design rules
@@ -13,6 +15,8 @@
 - Permissions are checked in `domain`, so REST and MCP cannot differ.
 - A project the caller cannot see looks the same as one that does not exist.
 - The server must work with no web client deployed.
+- An action has one JSON form, used by the API and stored in the database. Changing it means old rows must still be readable.
+- Reads go through `State::viewed_by`, so the domain decides what a person can see.
 
 ## Code
 
@@ -27,6 +31,8 @@
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check
 ```
+
+After changing a query or a migration, run `cargo sqlx prepare --workspace` and commit `.sqlx/`.
 
 Use Conventional Commits, one concern per commit. No Claude links or session trailers.
 

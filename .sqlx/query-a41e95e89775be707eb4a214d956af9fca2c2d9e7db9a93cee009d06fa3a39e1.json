@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO projects (id, name, archived) VALUES ($1, $2, $3)\n        ON CONFLICT (id) DO UPDATE SET name = excluded.name, archived = excluded.archived\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a41e95e89775be707eb4a214d956af9fca2c2d9e7db9a93cee009d06fa3a39e1"
+}

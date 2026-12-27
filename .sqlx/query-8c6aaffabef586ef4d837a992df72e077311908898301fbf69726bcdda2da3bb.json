@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            submission AS \"submission: Json<Submission>\",\n            outcome AS \"outcome: Json<Outcome>\",\n            undone\n        FROM actions WHERE id = ANY($1)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "submission: Json<Submission>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "actions",
+            "name": "submission"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "outcome: Json<Outcome>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "actions",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "undone",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "actions",
+            "name": "undone"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8c6aaffabef586ef4d837a992df72e077311908898301fbf69726bcdda2da3bb"
+}

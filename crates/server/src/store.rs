@@ -1,0 +1,350 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
+
+use domain::{
+    Action, ActionId, Applied, Outcome, Project, ProjectId, Refusal, Role, State, Submission, Task,
+    TaskId, Title, UserId, Write,
+};
+use sqlx::{PgConnection, PgPool, types::Json};
+use uuid::Uuid;
+
+const ATTEMPTS: usize = 5;
+
+#[derive(Clone)]
+pub struct Store {
+    pool: PgPool,
+}
+
+#[derive(Debug)]
+pub enum StoreError {
+    Refused(Refusal),
+    Busy,
+    Database(sqlx::Error),
+}
+
+enum Attempt {
+    Settled(Result<Outcome, Refusal>),
+    TaskMovedMeanwhile,
+}
+
+impl Store {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn submit(&self, submission: Submission) -> Result<Outcome, StoreError> {
+        let mut last = StoreError::Busy;
+        for _ in 0..ATTEMPTS {
+            match self.try_submit(submission.clone()).await {
+                Ok(Attempt::Settled(result)) => return result.map_err(StoreError::Refused),
+                Ok(Attempt::TaskMovedMeanwhile) => last = StoreError::Busy,
+                Err(error) if is_unique_violation(&error) => {
+                    last = StoreError::Refused(Refusal::IdTaken);
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Err(last)
+    }
+
+    async fn try_submit(&self, submission: Submission) -> Result<Attempt, sqlx::Error> {
+        let mut transaction = self.pool.begin().await?;
+        let mut references = submission.action.references();
+        if let Some(target) = references.undoes {
+            for applied in load_applied(&mut transaction, &[target]).await? {
+                let undone = applied.outcome.references();
+                references.projects.extend(undone.projects);
+                references.tasks.extend(undone.tasks);
+            }
+        }
+        let task_ids = uuids(references.tasks.iter().map(|id| id.as_uuid()));
+        references
+            .projects
+            .extend(projects_holding(&mut transaction, &task_ids).await?);
+
+        let projects = lock_projects(&mut transaction, &references.projects).await?;
+        let tasks = load_tasks(&mut transaction, &task_ids).await?;
+        if tasks
+            .iter()
+            .any(|task| !references.projects.contains(&task.project))
+        {
+            return Ok(Attempt::TaskMovedMeanwhile);
+        }
+        let ids: Vec<_> = [Some(submission.id), references.undoes]
+            .into_iter()
+            .flatten()
+            .collect();
+        let log = load_applied(&mut transaction, &ids).await?;
+        let is_resend = log
+            .iter()
+            .any(|applied| applied.submission.id == submission.id);
+
+        let mut state = State::from_parts(projects, tasks, log);
+        let result = state.apply(submission.clone());
+        if let (Ok(outcome), false) = (&result, is_resend) {
+            record_action(&mut transaction, &submission, outcome).await?;
+            for write in state.writes_for(outcome) {
+                save(&mut transaction, write).await?;
+            }
+            transaction.commit().await?;
+        }
+        Ok(Attempt::Settled(result))
+    }
+
+    pub async fn projects_of(&self, user: UserId) -> Result<State, StoreError> {
+        let mut connection = self.pool.acquire().await?;
+        let ids: BTreeSet<_> = sqlx::query_scalar!(
+            "SELECT project_id FROM members WHERE user_id = $1",
+            user.as_uuid()
+        )
+        .fetch_all(&mut *connection)
+        .await?
+        .into_iter()
+        .map(ProjectId::from)
+        .collect();
+        let projects = load_projects(&mut connection, &ids).await?;
+        Ok(State::from_parts(projects, [], Vec::new()))
+    }
+
+    pub async fn project_with_tasks(&self, project: ProjectId) -> Result<State, StoreError> {
+        let mut connection = self.pool.acquire().await?;
+        let tasks = sqlx::query_scalar!(
+            r#"SELECT body AS "body: Json<Task>" FROM tasks WHERE project_id = $1"#,
+            project.as_uuid()
+        )
+        .fetch_all(&mut *connection)
+        .await?;
+        let projects = load_projects(&mut connection, &BTreeSet::from([project])).await?;
+        let tasks = tasks.into_iter().map(|Json(task)| task);
+        Ok(State::from_parts(projects, tasks, Vec::new()))
+    }
+
+    pub async fn task_with_project(&self, task: TaskId) -> Result<State, StoreError> {
+        let mut connection = self.pool.acquire().await?;
+        let tasks = load_tasks(&mut connection, &[task.as_uuid()]).await?;
+        let ids = tasks.iter().map(|task| task.project).collect();
+        let projects = load_projects(&mut connection, &ids).await?;
+        Ok(State::from_parts(projects, tasks, Vec::new()))
+    }
+}
+
+async fn projects_holding(
+    connection: &mut PgConnection,
+    tasks: &[Uuid],
+) -> Result<Vec<ProjectId>, sqlx::Error> {
+    let ids = sqlx::query_scalar!(
+        "SELECT DISTINCT project_id FROM tasks WHERE id = ANY($1)",
+        tasks
+    )
+    .fetch_all(connection)
+    .await?;
+    Ok(ids.into_iter().map(ProjectId::from).collect())
+}
+
+async fn lock_projects(
+    connection: &mut PgConnection,
+    ids: &BTreeSet<ProjectId>,
+) -> Result<Vec<Project>, sqlx::Error> {
+    sqlx::query!(
+        "SELECT id FROM projects WHERE id = ANY($1) ORDER BY id FOR UPDATE",
+        &uuids(ids.iter().map(|id| id.as_uuid()))
+    )
+    .fetch_all(&mut *connection)
+    .await?;
+    load_projects(connection, ids).await
+}
+
+async fn load_projects(
+    connection: &mut PgConnection,
+    ids: &BTreeSet<ProjectId>,
+) -> Result<Vec<Project>, sqlx::Error> {
+    let ids = uuids(ids.iter().map(|id| id.as_uuid()));
+    let rows = sqlx::query!(
+        r#"
+        SELECT projects.id, name, archived, user_id, role
+        FROM projects JOIN members ON members.project_id = projects.id
+        WHERE projects.id = ANY($1)
+        "#,
+        &ids
+    )
+    .fetch_all(connection)
+    .await?;
+    let mut projects = BTreeMap::new();
+    for row in rows {
+        let name = Title::new(&row.name).map_err(|error| sqlx::Error::Decode(error.into()))?;
+        let (_, _, members) = projects
+            .entry(row.id)
+            .or_insert_with(|| (name, row.archived, Vec::new()));
+        members.push((UserId::from(row.user_id), role_from(&row.role)?));
+    }
+    Ok(projects
+        .into_iter()
+        .map(|(id, (name, archived, members))| {
+            Project::from_parts(ProjectId::from(id), name, archived, members)
+        })
+        .collect())
+}
+
+async fn load_tasks(connection: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Task>, sqlx::Error> {
+    let bodies = sqlx::query_scalar!(
+        r#"SELECT body AS "body: Json<Task>" FROM tasks WHERE id = ANY($1)"#,
+        ids
+    )
+    .fetch_all(connection)
+    .await?;
+    Ok(bodies.into_iter().map(|Json(task)| task).collect())
+}
+
+async fn load_applied(
+    connection: &mut PgConnection,
+    ids: &[ActionId],
+) -> Result<Vec<Applied>, sqlx::Error> {
+    let rows = sqlx::query!(
+        r#"
+        SELECT
+            submission AS "submission: Json<Submission>",
+            outcome AS "outcome: Json<Outcome>",
+            undone
+        FROM actions WHERE id = ANY($1)
+        "#,
+        &uuids(ids.iter().map(|id| id.as_uuid()))
+    )
+    .fetch_all(connection)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| Applied {
+            submission: row.submission.0,
+            outcome: row.outcome.0,
+            undone: row.undone,
+        })
+        .collect())
+}
+
+async fn record_action(
+    connection: &mut PgConnection,
+    submission: &Submission,
+    outcome: &Outcome,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO actions (id, submission, outcome) VALUES ($1, $2, $3)",
+        submission.id.as_uuid(),
+        Json(submission) as _,
+        Json(outcome) as _
+    )
+    .execute(&mut *connection)
+    .await?;
+    if let Action::Undo { action } = &submission.action {
+        sqlx::query!(
+            "UPDATE actions SET undone = true WHERE id = $1",
+            action.as_uuid()
+        )
+        .execute(connection)
+        .await?;
+    }
+    Ok(())
+}
+
+async fn save(connection: &mut PgConnection, write: Write<'_>) -> Result<(), sqlx::Error> {
+    match write {
+        Write::SaveProject(project) => save_project(connection, project).await,
+        Write::SaveTask(task) => {
+            sqlx::query!(
+                r#"
+                INSERT INTO tasks (id, body) VALUES ($1, $2)
+                ON CONFLICT (id) DO UPDATE SET body = excluded.body
+                "#,
+                task.id.as_uuid(),
+                Json(task) as _
+            )
+            .execute(connection)
+            .await?;
+            Ok(())
+        }
+        Write::RemoveTask(id) => {
+            sqlx::query!("DELETE FROM tasks WHERE id = $1", id.as_uuid())
+                .execute(connection)
+                .await?;
+            Ok(())
+        }
+    }
+}
+
+async fn save_project(connection: &mut PgConnection, project: &Project) -> Result<(), sqlx::Error> {
+    let id = project.id.as_uuid();
+    sqlx::query!(
+        r#"
+        INSERT INTO projects (id, name, archived) VALUES ($1, $2, $3)
+        ON CONFLICT (id) DO UPDATE SET name = excluded.name, archived = excluded.archived
+        "#,
+        id,
+        project.name.as_str(),
+        project.archived
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query!("DELETE FROM members WHERE project_id = $1", id)
+        .execute(&mut *connection)
+        .await?;
+    let (users, roles): (Vec<Uuid>, Vec<String>) = project
+        .members()
+        .map(|(user, role)| (user.as_uuid(), role_name(role).to_owned()))
+        .unzip();
+    sqlx::query!(
+        r#"
+        INSERT INTO members (project_id, user_id, role)
+        SELECT $1, * FROM unnest($2::uuid[], $3::text[])
+        "#,
+        id,
+        &users,
+        &roles
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Viewer => "viewer",
+        Role::Editor => "editor",
+        Role::Owner => "owner",
+    }
+}
+
+fn role_from(name: &str) -> Result<Role, sqlx::Error> {
+    [Role::Viewer, Role::Editor, Role::Owner]
+        .into_iter()
+        .find(|role| role_name(*role) == name)
+        .ok_or_else(|| sqlx::Error::Decode(format!("unknown role {name}").into()))
+}
+
+fn uuids(ids: impl Iterator<Item = Uuid>) -> Vec<Uuid> {
+    ids.collect()
+}
+
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
+}
+
+impl From<sqlx::Error> for StoreError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Refused(refusal) => refusal.fmt(f),
+            Self::Busy => f.write_str("too many changes at once"),
+            Self::Database(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for StoreError {}
