@@ -1,0 +1,22 @@
+use uuid::Uuid;
+
+macro_rules! ids {
+    ($($name:ident),+ $(,)?) => {$(
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub struct $name(Uuid);
+
+        impl From<Uuid> for $name {
+            fn from(id: Uuid) -> Self {
+                Self(id)
+            }
+        }
+
+        impl $name {
+            pub fn as_uuid(self) -> Uuid {
+                self.0
+            }
+        }
+    )+};
+}
+
+ids!(ActionId, TaskId, UserId);
