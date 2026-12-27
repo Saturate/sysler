@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use jiff::Timestamp;
 
 use crate::{
@@ -87,6 +89,26 @@ pub enum Action {
     RemoveChecklistItem {
         task: TaskId,
         item: ChecklistItemId,
+    },
+    EditNotes {
+        task: TaskId,
+        based_on: ActionId,
+        text: String,
+    },
+    ResolveNotes {
+        task: TaskId,
+        resolves: BTreeSet<ActionId>,
+        text: String,
+    },
+    MoveTask {
+        task: TaskId,
+        project: Edit<ProjectId>,
+    },
+    DeleteTask {
+        task: TaskId,
+    },
+    RestoreTask {
+        task: TaskId,
     },
     Undo {
         action: ActionId,

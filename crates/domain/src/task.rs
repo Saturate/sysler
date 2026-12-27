@@ -1,21 +1,23 @@
 use jiff::{
-    Timestamp,
+    SignedDuration, Timestamp,
     civil::{Date, Time},
     tz::TimeZone,
 };
 
-use crate::{ChecklistItem, OutsideCalendar, ProjectId, Repeat, TaskId, Title, UserId};
+use crate::{ChecklistItem, Notes, OutsideCalendar, ProjectId, Repeat, TaskId, Title, UserId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
     pub id: TaskId,
     pub project: ProjectId,
     pub title: Title,
+    pub notes: Notes,
     pub status: Status,
     pub due: Option<Due>,
     pub repeat: Option<Repeat>,
     pub priority: Priority,
     pub checklist: Vec<ChecklistItem>,
+    pub trashed_at: Option<Timestamp>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,12 +41,21 @@ pub enum Priority {
     High,
 }
 
+const TRASH_KEEPS: SignedDuration = SignedDuration::from_hours(30 * 24);
+
 impl Task {
-    pub(crate) fn new(id: TaskId, project: ProjectId, title: Title) -> Self {
+    pub(crate) fn is_gone_from_trash(&self, now: Timestamp) -> bool {
+        self.trashed_at
+            .is_some_and(|trashed| now.duration_since(trashed) > TRASH_KEEPS)
+    }
+
+    pub(crate) fn new(id: TaskId, project: ProjectId, title: Title, notes: Notes) -> Self {
         Self {
             id,
             project,
             title,
+            notes,
+            trashed_at: None,
             status: Status::Open,
             due: None,
             repeat: None,

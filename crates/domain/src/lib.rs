@@ -3,6 +3,7 @@ mod action;
 mod change;
 mod checklist;
 mod id;
+mod notes;
 mod plan;
 mod project;
 mod repeat;
@@ -16,6 +17,7 @@ pub use action::{Action, Edit, Submission};
 pub use change::{Change, Conflict, Field, Outcome, Swap, TaskChange, TaskChangeKind, TaskEdit};
 pub use checklist::{ChecklistChange, ChecklistItem};
 pub use id::{ActionId, ChecklistItemId, ProjectId, SeriesId, TaskId, UserId};
+pub use notes::{Notes, NotesVersion};
 pub use project::{Project, ProjectChange, ProjectChangeKind, Role};
 pub use repeat::{
     Cadence, DayOfMonth, DayOfYear, Every, OutsideCalendar, RepeatRule, Unit, Weekdays,

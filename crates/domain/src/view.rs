@@ -44,7 +44,14 @@ impl<'a> View<'a> {
         self.state
             .tasks
             .values()
-            .filter(move |task| self.can_see(task.project))
+            .filter(move |task| task.trashed_at.is_none() && self.can_see(task.project))
+    }
+
+    pub fn trash(self) -> impl Iterator<Item = &'a Task> {
+        self.state
+            .tasks
+            .values()
+            .filter(move |task| task.trashed_at.is_some() && self.can_see(task.project))
     }
 
     pub fn history(self, task: TaskId) -> impl Iterator<Item = HistoryEntry<'a>> {

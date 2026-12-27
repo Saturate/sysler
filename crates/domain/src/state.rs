@@ -1,5 +1,7 @@
 use std::{collections::BTreeMap, fmt};
 
+use jiff::Timestamp;
+
 use crate::{
     Action, ActionId, Change, Outcome, OutsideCalendar, Project, ProjectChangeKind, ProjectId,
     Submission, Task, TaskChangeKind, TaskId, UserId,
@@ -29,6 +31,7 @@ pub enum Refusal {
     ActionIdReused,
     RepeatNeedsDueDate,
     TaskIsDone,
+    TaskInTrash,
     OutsideCalendar,
     NothingToUndo,
     ChangedSince,
@@ -73,8 +76,19 @@ impl State {
         }
     }
 
-    pub(crate) fn existing(&self, id: TaskId) -> Result<&Task, Refusal> {
-        self.tasks.get(&id).ok_or(Refusal::NotFound)
+    pub(crate) fn existing(&self, id: TaskId, now: Timestamp) -> Result<&Task, Refusal> {
+        self.tasks
+            .get(&id)
+            .filter(|task| !task.is_gone_from_trash(now))
+            .ok_or(Refusal::NotFound)
+    }
+
+    pub(crate) fn active(&self, id: TaskId, now: Timestamp) -> Result<&Task, Refusal> {
+        let task = self.existing(id, now)?;
+        match task.trashed_at {
+            Some(_) => Err(Refusal::TaskInTrash),
+            None => Ok(task),
+        }
     }
 
     pub(crate) fn existing_project(&self, id: ProjectId) -> Result<&Project, Refusal> {
@@ -142,6 +156,7 @@ impl fmt::Display for Refusal {
             Self::ActionIdReused => "that action ID was used for something else",
             Self::RepeatNeedsDueDate => "a repeating task needs a due date",
             Self::TaskIsDone => "the task is already done",
+            Self::TaskInTrash => "the task is in the trash",
             Self::OutsideCalendar => "the date is outside the supported calendar",
             Self::NothingToUndo => "there is nothing to undo",
             Self::ChangedSince => "it was changed again since, so it cannot be undone",

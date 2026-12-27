@@ -1,5 +1,8 @@
+use jiff::Timestamp;
+
 use crate::{
-    ChecklistChange, Due, Priority, ProjectChange, ProjectId, Repeat, Status, Task, TaskId, Title,
+    ChecklistChange, Due, Notes, Priority, ProjectChange, ProjectId, Repeat, Status, Task, TaskId,
+    Title,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -36,6 +39,9 @@ pub enum TaskEdit {
     Priority(Swap<Priority>),
     Status(Swap<Status>),
     Checklist(ChecklistChange),
+    Notes(Swap<Notes>),
+    Project(Swap<ProjectId>),
+    Trashed(Swap<Option<Timestamp>>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +53,7 @@ pub struct Swap<T> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Conflict {
     Overwrote(Field),
+    KeptBothNotes,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +64,7 @@ pub enum Field {
     Priority,
     ChecklistItem,
     ProjectName,
+    Project,
 }
 
 impl<T: Clone> Swap<T> {
@@ -81,6 +89,10 @@ impl TaskChange {
         }
     }
 
+    pub(crate) fn is_about_trash(&self) -> bool {
+        matches!(self.kind, TaskChangeKind::Edited(TaskEdit::Trashed(_)))
+    }
+
     pub(crate) fn starts_from(&self, current: &Task) -> bool {
         match &self.kind {
             TaskChangeKind::Created(_) => false,
@@ -99,6 +111,9 @@ impl TaskEdit {
             Self::Priority(swap) => Self::Priority(swap.inverse()),
             Self::Status(swap) => Self::Status(swap.inverse()),
             Self::Checklist(change) => Self::Checklist(change.inverse()),
+            Self::Notes(swap) => Self::Notes(swap.inverse()),
+            Self::Project(swap) => Self::Project(swap.inverse()),
+            Self::Trashed(swap) => Self::Trashed(swap.inverse()),
         }
     }
 
@@ -110,6 +125,9 @@ impl TaskEdit {
             Self::Priority(swap) => swap.from == task.priority,
             Self::Status(swap) => swap.from == task.status,
             Self::Checklist(change) => change.starts_from(&task.checklist),
+            Self::Notes(swap) => swap.from == task.notes,
+            Self::Project(swap) => swap.from == task.project,
+            Self::Trashed(swap) => swap.from == task.trashed_at,
         }
     }
 
@@ -121,6 +139,9 @@ impl TaskEdit {
             Self::Priority(swap) => task.priority = swap.to,
             Self::Status(swap) => task.status = swap.to,
             Self::Checklist(change) => change.apply_to(&mut task.checklist),
+            Self::Notes(swap) => task.notes = swap.to.clone(),
+            Self::Project(swap) => task.project = swap.to,
+            Self::Trashed(swap) => task.trashed_at = swap.to,
         }
     }
 }

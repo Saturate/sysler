@@ -1,9 +1,9 @@
 use jiff::Timestamp;
 
 use crate::{
-    Action, ActionId, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Edit, Field,
-    Outcome, Project, ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat, RepeatRule,
-    Role, SeriesId, State, Status, Submission, Swap, Task, TaskEdit, UserId,
+    Action, ActionId, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Conflict, Edit,
+    Field, Notes, Outcome, Project, ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat,
+    RepeatRule, Role, SeriesId, State, Status, Submission, Swap, Task, TaskEdit, UserId,
 };
 
 impl State {
@@ -58,10 +58,15 @@ impl State {
                 if self.tasks.contains_key(task) {
                     return Err(Refusal::IdTaken);
                 }
-                Ok(Outcome::default().creating(Task::new(*task, *project, title.clone())))
+                Ok(Outcome::default().creating(Task::new(
+                    *task,
+                    *project,
+                    title.clone(),
+                    Notes::blank(submission.id),
+                )))
             }
             Action::SetTitle { task, title } => {
-                let task = self.existing(*task)?;
+                let task = self.active(*task, submission.at)?;
                 Ok(edited(
                     task,
                     &task.title,
@@ -71,17 +76,17 @@ impl State {
                 ))
             }
             Action::SetDue { task, due } => {
-                let task = self.existing(*task)?;
+                let task = self.active(*task, submission.at)?;
                 if task.repeat.is_some() && due.to.is_none() {
                     return Err(Refusal::RepeatNeedsDueDate);
                 }
                 Ok(edited(task, &task.due, due, Field::Due, TaskEdit::Due))
             }
             Action::SetRepeat { task, repeat } => {
-                set_repeat(self.existing(*task)?, repeat, submission.id)
+                set_repeat(self.active(*task, submission.at)?, repeat, submission.id)
             }
             Action::SetPriority { task, priority } => {
-                let task = self.existing(*task)?;
+                let task = self.active(*task, submission.at)?;
                 Ok(edited(
                     task,
                     &task.priority,
@@ -92,10 +97,14 @@ impl State {
             }
             Action::CompleteTask { task, completed_at } => {
                 let completed_at = (*completed_at).min(submission.at);
-                self.complete(self.existing(*task)?, completed_at, submission.actor)
+                self.complete(
+                    self.active(*task, submission.at)?,
+                    completed_at,
+                    submission.actor,
+                )
             }
             Action::ReopenTask { task } => {
-                let task = self.existing(*task)?;
+                let task = self.active(*task, submission.at)?;
                 Ok(match task.status {
                     Status::Open => Outcome::default(),
                     from @ Status::Done { .. } => {
@@ -105,7 +114,7 @@ impl State {
                 })
             }
             Action::AddChecklistItem { task, item, text } => {
-                let task = self.existing(*task)?;
+                let task = self.active(*task, submission.at)?;
                 if task.checklist.iter().any(|existing| existing.id == *item) {
                     return Err(Refusal::IdTaken);
                 }
@@ -123,7 +132,7 @@ impl State {
                 ))
             }
             Action::RenameChecklistItem { task, item, text } => {
-                let task = self.existing(*task)?;
+                let task = self.active(*task, submission.at)?;
                 let (position, current) = checklist_item(task, *item)?;
                 let renamed = ChecklistItem {
                     text: text.to.clone(),
@@ -136,7 +145,7 @@ impl State {
                 )
             }
             Action::SetChecklistItemDone { task, item, done } => {
-                let task = self.existing(*task)?;
+                let task = self.active(*task, submission.at)?;
                 let (position, current) = checklist_item(task, *item)?;
                 let ticked = ChecklistItem {
                     done: *done,
@@ -151,7 +160,7 @@ impl State {
                 ))
             }
             Action::RemoveChecklistItem { task, item } => {
-                let task = self.existing(*task)?;
+                let task = self.active(*task, submission.at)?;
                 let (position, current) = checklist_item(task, *item)?;
                 Ok(checklist_changed(
                     task,
@@ -161,7 +170,51 @@ impl State {
                     None,
                 ))
             }
-            Action::Undo { action } => self.undo(*action, submission.actor),
+            Action::EditNotes {
+                task,
+                based_on,
+                text,
+            } => {
+                let task = self.active(*task, submission.at)?;
+                let edited = task.notes.edited(submission.id, *based_on, text);
+                let kept_both = edited.others.len() > task.notes.others.len();
+                Ok(notes_changed(task, edited, kept_both))
+            }
+            Action::ResolveNotes {
+                task,
+                resolves,
+                text,
+            } => {
+                let task = self.active(*task, submission.at)?;
+                let resolved = task.notes.resolved(submission.id, resolves, text);
+                let kept_both = !resolved.current.is_from(submission.id);
+                Ok(notes_changed(task, resolved, kept_both))
+            }
+            Action::MoveTask { task, project } => {
+                let task = self.active(*task, submission.at)?;
+                Ok(edited(
+                    task,
+                    &task.project,
+                    project,
+                    Field::Project,
+                    TaskEdit::Project,
+                ))
+            }
+            Action::DeleteTask { task } => {
+                let task = self.existing(*task, submission.at)?;
+                Ok(match task.trashed_at {
+                    Some(_) => Outcome::default(),
+                    None => trashed_changed(task, Some(submission.at)),
+                })
+            }
+            Action::RestoreTask { task } => {
+                let task = self.existing(*task, submission.at)?;
+                Ok(match task.trashed_at {
+                    Some(_) => trashed_changed(task, None),
+                    None => Outcome::default(),
+                })
+            }
+            Action::Undo { action } => self.undo(*action, submission),
         }
     }
 
@@ -189,19 +242,21 @@ impl State {
         Ok(outcome.editing(task, handed_over).creating(next))
     }
 
-    fn undo(&self, action: ActionId, actor: UserId) -> Result<Outcome, Refusal> {
+    fn undo(&self, action: ActionId, submission: &Submission) -> Result<Outcome, Refusal> {
         let changes = self
-            .undoable(action, actor)?
+            .undoable(action, submission.actor)?
             .task_changes()
             .rev()
             .map(|change| {
-                let current = self.existing(change.task)?;
+                let current = self.existing(change.task, submission.at)?;
                 let inverse = change.inverse(current.project);
-                if inverse.starts_from(current) {
-                    Ok(Change::Task(inverse))
-                } else {
-                    Err(Refusal::ChangedSince)
+                if !inverse.starts_from(current) {
+                    return Err(Refusal::ChangedSince);
                 }
+                if current.trashed_at.is_some() && !inverse.is_about_trash() {
+                    return Err(Refusal::TaskInTrash);
+                }
+                Ok(Change::Task(inverse))
             })
             .collect::<Result<_, _>>()?;
         Ok(Outcome {
@@ -274,6 +329,26 @@ fn set_repeat(
         outcome = outcome.editing(task, TaskEdit::Repeat(swap));
     }
     Ok(outcome.overwriting(Field::Repeat, overwrites))
+}
+
+fn notes_changed(task: &Task, to: Notes, kept_both: bool) -> Outcome {
+    let swap = Swap {
+        from: task.notes.clone(),
+        to,
+    };
+    let mut outcome = Outcome::changed(task, TaskEdit::Notes(swap));
+    if kept_both {
+        outcome.conflicts.push(Conflict::KeptBothNotes);
+    }
+    outcome
+}
+
+fn trashed_changed(task: &Task, to: Option<Timestamp>) -> Outcome {
+    let swap = Swap {
+        from: task.trashed_at,
+        to,
+    };
+    Outcome::changed(task, TaskEdit::Trashed(swap))
 }
 
 fn checklist_item(task: &Task, id: ChecklistItemId) -> Result<(usize, &ChecklistItem), Refusal> {

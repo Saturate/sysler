@@ -71,6 +71,19 @@ fn shared_project() -> State {
     for n in [OWNER, EDITOR, VIEWER, FORMER_MEMBER] {
         act(&mut state, 100 + n, user(n), add_item(n));
     }
+    let garden = Action::CreateProject {
+        project: project_id(2),
+        name: title("Garden"),
+    };
+    act(&mut state, 40, owner, garden);
+    for n in [EDITOR, VIEWER, FORMER_MEMBER] {
+        let share = Action::SetMember {
+            project: project_id(2),
+            user: user(n),
+            role: Role::Editor,
+        };
+        act(&mut state, 40 + n, owner, share);
+    }
     act(&mut state, 30, owner, set_member(VIEWER, Role::Viewer));
     let remove = Action::RemoveMember {
         project: project_id(1),
@@ -158,13 +171,29 @@ fn rules() -> Vec<Rule> {
             task: task_id(1),
             item: item(OWNER),
         }),
+        rule(Role::Editor, |_| Action::EditNotes {
+            task: task_id(1),
+            based_on: action_id(2),
+            text: "Twice a week".to_owned(),
+        }),
+        rule(Role::Editor, |_| Action::ResolveNotes {
+            task: task_id(1),
+            resolves: BTreeSet::from([action_id(2)]),
+            text: "Twice a week".to_owned(),
+        }),
+        rule(Role::Editor, |_| Action::DeleteTask { task: task_id(1) }),
+        rule(Role::Editor, |_| Action::RestoreTask { task: task_id(1) }),
+        rule(Role::Editor, |_| Action::MoveTask {
+            task: task_id(1),
+            project: edit(project_id(1), project_id(2)),
+        }),
         rule(Role::Editor, |actor| Action::Undo {
             action: action_id(100 + actor),
         }),
     ]
 }
 
-const ACTIONS_THAT_NEED_A_ROLE: usize = 16;
+const ACTIONS_THAT_NEED_A_ROLE: usize = 21;
 
 fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
     Some(match action {
@@ -185,6 +214,11 @@ fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
         Action::SetChecklistItemDone { .. } => 13,
         Action::RemoveChecklistItem { .. } => 14,
         Action::Undo { .. } => 15,
+        Action::EditNotes { .. } => 16,
+        Action::ResolveNotes { .. } => 17,
+        Action::DeleteTask { .. } => 18,
+        Action::RestoreTask { .. } => 19,
+        Action::MoveTask { .. } => 20,
     })
 }
 
@@ -276,7 +310,12 @@ fn a_viewer_can_read_and_a_removed_member_cannot() {
             .task(task_id(1))
             .is_none()
     );
-    assert_eq!(state.viewed_by(user(FORMER_MEMBER)).projects().count(), 0);
+    assert!(
+        state
+            .viewed_by(user(FORMER_MEMBER))
+            .project(project_id(1))
+            .is_none()
+    );
 }
 
 #[test]

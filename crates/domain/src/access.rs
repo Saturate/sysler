@@ -1,4 +1,6 @@
-use crate::{Action, ProjectId, Refusal, Role, State, Submission, TaskId, UserId};
+use crate::{
+    Action, ProjectId, Refusal, Role, State, Submission, TaskChangeKind, TaskEdit, TaskId, UserId,
+};
 
 impl State {
     pub(crate) fn authorize(&self, submission: &Submission) -> Result<(), Refusal> {
@@ -26,16 +28,34 @@ impl State {
             | Action::AddChecklistItem { task, .. }
             | Action::RenameChecklistItem { task, .. }
             | Action::SetChecklistItemDone { task, .. }
-            | Action::RemoveChecklistItem { task, .. } => self.require_task_editor(actor, *task),
-            Action::Undo { action } => self
-                .undoable(*action, actor)?
-                .task_changes()
-                .try_for_each(|change| self.require_task_editor(actor, change.task)),
+            | Action::RemoveChecklistItem { task, .. }
+            | Action::EditNotes { task, .. }
+            | Action::ResolveNotes { task, .. }
+            | Action::DeleteTask { task }
+            | Action::RestoreTask { task } => self.require_task_editor(submission, *task),
+            Action::Undo { action } => {
+                self.undoable(*action, actor)?
+                    .task_changes()
+                    .try_for_each(|change| {
+                        self.require_task_editor(submission, change.task)?;
+                        match &change.kind {
+                            TaskChangeKind::Edited(TaskEdit::Project(moved)) => {
+                                self.require(actor, moved.from, Role::Editor)
+                            }
+                            _ => Ok(()),
+                        }
+                    })
+            }
+            Action::MoveTask { task, project } => {
+                self.require_task_editor(submission, *task)?;
+                self.require(actor, project.to, Role::Editor)
+            }
         }
     }
 
-    fn require_task_editor(&self, actor: UserId, task: TaskId) -> Result<(), Refusal> {
-        self.require(actor, self.existing(task)?.project, Role::Editor)
+    fn require_task_editor(&self, submission: &Submission, task: TaskId) -> Result<(), Refusal> {
+        let project = self.existing(task, submission.at)?.project;
+        self.require(submission.actor, project, Role::Editor)
     }
 
     fn require(&self, actor: UserId, project: ProjectId, needed: Role) -> Result<(), Refusal> {
