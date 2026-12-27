@@ -206,6 +206,10 @@ fn rules() -> Vec<Rule> {
             project: project_id(1),
             column: column_id(1),
         }),
+        rule(Role::Editor, |_| Action::SetDoneColumn {
+            project: project_id(1),
+            column: edit(None, Some(column_id(1))),
+        }),
         rule(Role::Editor, |_| Action::AddLabel {
             project: project_id(1),
             label: label_id(2),
@@ -223,6 +227,7 @@ fn rules() -> Vec<Rule> {
         rule(Role::Editor, |_| Action::MoveCard {
             task: task_id(1),
             placement: edit(Placement::default(), in_column(1, "a")),
+            moved_at: at(NOON),
         }),
         rule(Role::Editor, |_| Action::SetLabel {
             task: task_id(1),
@@ -246,7 +251,7 @@ fn rules() -> Vec<Rule> {
     ]
 }
 
-const ACTIONS_THAT_NEED_A_ROLE: usize = 31;
+const ACTIONS_THAT_NEED_A_ROLE: usize = 32;
 
 fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
     Some(match action {
@@ -282,6 +287,7 @@ fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
         Action::MoveCard { .. } => 28,
         Action::SetLabel { .. } => 29,
         Action::SetAssignee { .. } => 30,
+        Action::SetDoneColumn { .. } => 31,
     })
 }
 

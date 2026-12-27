@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use common::*;
 use domain::{
     Action, AppliesTo, Cadence, Conflict, Every, Field, Placement, Rank, Refusal, RepeatRule, Role,
-    State, Task, UserId,
+    State, Status, Task, UserId,
 };
 use uuid::Uuid;
 
@@ -48,6 +48,7 @@ fn move_card(seen: Placement, to: Placement) -> Action {
     Action::MoveCard {
         task: task_id(1),
         placement: edit(seen, to),
+        moved_at: at(NOON),
     }
 }
 
@@ -186,9 +187,30 @@ fn undoing_a_move_brings_back_column_labels_and_people() {
     assert_eq!(*plants(&state), before);
 }
 
-#[test]
-fn the_next_occurrence_keeps_column_labels_and_people() {
-    let mut state = filled_in();
+fn with_done_column() -> State {
+    let mut state = board();
+    let choose = Action::SetDoneColumn {
+        project: project_id(1),
+        column: edit(None, Some(column_id(3))),
+    };
+    assert_eq!(submit(&mut state, 90, choose), Err(Refusal::NotFound));
+    let choose = Action::SetDoneColumn {
+        project: project_id(1),
+        column: edit(None, Some(column_id(4))),
+    };
+    submit(&mut state, 91, add_column(1, 4, "Done", "0")).unwrap();
+    submit(&mut state, 92, choose).unwrap();
+    state
+}
+
+fn complete() -> Action {
+    Action::CompleteTask {
+        task: task_id(1),
+        completed_at: at(NOON),
+    }
+}
+
+fn make_daily(state: &mut State) {
     let due = Action::SetDue {
         task: task_id(1),
         due: edit(None, Some(all_day("2027-01-05"))),
@@ -202,19 +224,116 @@ fn the_next_occurrence_keeps_column_labels_and_people() {
         task: task_id(1),
         repeat: edit(None, Some(daily)),
     };
-    let complete = Action::CompleteTask {
+    submit(state, 80, due).unwrap();
+    submit(state, 81, repeat).unwrap();
+}
+
+fn undo(action: u128) -> Action {
+    Action::Undo {
+        action: action_id(action),
+    }
+}
+
+fn is_done(state: &State) -> bool {
+    matches!(plants(state).status, Status::Done { .. })
+}
+
+#[test]
+fn dragging_to_the_done_column_completes_the_task_and_dragging_out_reopens_it() {
+    let mut state = with_done_column();
+    let into = move_card(Placement::default(), in_column(4, "a"));
+    submit(&mut state, 20, into).unwrap();
+    assert!(is_done(&state));
+    let within = move_card(in_column(4, "a"), in_column(4, "b"));
+    submit(&mut state, 21, within).unwrap();
+    assert!(is_done(&state));
+    let out = move_card(in_column(4, "b"), in_column(2, "a"));
+    submit(&mut state, 22, out).unwrap();
+    assert!(!is_done(&state));
+    assert_eq!(plants(&state).placement, in_column(2, "a"));
+}
+
+#[test]
+fn completing_a_task_elsewhere_moves_its_card_and_reopening_moves_it_back() {
+    let mut state = with_done_column();
+    submit(&mut state, 20, complete()).unwrap();
+    assert_eq!(plants(&state).placement, in_column(4, ""));
+    submit(&mut state, 21, Action::ReopenTask { task: task_id(1) }).unwrap();
+    assert!(!is_done(&state));
+    assert_eq!(plants(&state).placement, in_column(1, ""));
+}
+
+#[test]
+fn an_ordinary_column_does_not_complete_or_reopen_anything() {
+    let mut state = board();
+    let first = move_card(Placement::default(), in_column(1, "a"));
+    submit(&mut state, 20, first).unwrap();
+    assert!(!is_done(&state));
+    submit(&mut state, 21, complete()).unwrap();
+    assert_eq!(plants(&state).placement, in_column(1, "a"));
+    let second = move_card(in_column(1, "a"), in_column(2, "a"));
+    submit(&mut state, 22, second).unwrap();
+    assert!(is_done(&state));
+}
+
+#[test]
+fn dragging_a_repeating_task_to_done_creates_the_next_one_and_undo_restores_it() {
+    let mut state = with_done_column();
+    make_daily(&mut state);
+    let before = plants(&state).clone();
+    let into = move_card(Placement::default(), in_column(4, "a"));
+    submit(&mut state, 20, into).unwrap();
+    assert_eq!(state.viewed_by(allan()).tasks().count(), 2);
+    submit(&mut state, 21, undo(20)).unwrap();
+    assert_eq!(state.viewed_by(allan()).tasks().count(), 1);
+    assert_eq!(*plants(&state), before);
+}
+
+#[test]
+fn an_offline_drag_counts_from_when_it_happened() {
+    let mut state = with_done_column();
+    let moved_at = at("2027-01-03T09:00:00Z");
+    let into = Action::MoveCard {
         task: task_id(1),
-        completed_at: at(NOON),
+        placement: edit(Placement::default(), in_column(4, "a")),
+        moved_at,
     };
-    for (id, action) in (30..).zip([due, repeat, complete]) {
+    submit(&mut state, 20, into).unwrap();
+    let by = allan();
+    assert_eq!(plants(&state).status, Status::Done { at: moved_at, by });
+}
+
+#[test]
+fn removing_the_done_column_leaves_the_board_without_one() {
+    let mut state = with_done_column();
+    let remove = Action::RemoveColumn {
+        project: project_id(1),
+        column: column_id(4),
+    };
+    submit(&mut state, 20, remove).unwrap();
+    let view = state.viewed_by(allan());
+    assert_eq!(view.project(project_id(1)).unwrap().board.done_column, None);
+}
+
+#[test]
+fn the_next_occurrence_starts_in_the_first_open_column_with_the_same_labels_and_people() {
+    let mut state = with_done_column();
+    make_daily(&mut state);
+    for (id, action) in (20..).zip([
+        move_card(Placement::default(), in_column(2, "c")),
+        set_label(1, true),
+        assign(partner(), true),
+        complete(),
+    ]) {
         submit(&mut state, id, action).unwrap();
     }
     let done = plants(&state).clone();
     let view = state.viewed_by(allan());
     let next = view.tasks().find(|task| task.id != done.id).unwrap();
-    assert_eq!(next.placement, done.placement);
-    assert_eq!(next.labels, done.labels);
-    assert_eq!(next.assignees, done.assignees);
+    assert_eq!(done.placement, in_column(4, ""));
+    assert_eq!(next.placement, in_column(1, ""));
+    assert_eq!(next.labels, BTreeSet::from([label_id(1)]));
+    assert_eq!(next.assignees, BTreeSet::from([partner()]));
 }
 
 #[test]

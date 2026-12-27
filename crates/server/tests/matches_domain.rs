@@ -30,7 +30,7 @@ async fn the_database_gives_the_same_result_as_the_rules_for_every_action(pool: 
         .iter()
         .map(|action| action["type"].to_string())
         .collect();
-    assert_eq!(kinds.len(), 32);
+    assert_eq!(kinds.len(), 33);
 
     let on_a_task_that_is_gone = complete(SOIL);
     actions.push(on_a_task_that_is_gone);

@@ -87,6 +87,7 @@ pub enum Field {
     Placement,
     ColumnName,
     ColumnOrder,
+    DoneColumn,
     LabelName,
 }
 

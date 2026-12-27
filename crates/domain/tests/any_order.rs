@@ -31,6 +31,12 @@ fn two_projects() -> State {
     };
     submit(&mut state, 1003, private).unwrap();
     submit(&mut state, 1004, add_column(1, 1, "To do", "a")).unwrap();
+    submit(&mut state, 1006, add_column(1, 2, "Done", "z")).unwrap();
+    let done = Action::SetDoneColumn {
+        project: project_id(1),
+        column: edit(None, Some(column_id(2))),
+    };
+    submit(&mut state, 1007, done).unwrap();
     submit(&mut state, 1005, add_label(1, 1, "Urgent")).unwrap();
     for n in 1..=TASKS {
         let create = Action::CreateTask {
@@ -141,10 +147,11 @@ fn task_actions() -> impl Strategy<Value = Build> {
                 text: notes(text),
             })
         }),
-        prop::sample::select(vec!["a", "m"]).prop_map(|at| -> Build {
+        (1_u128..3, prop::sample::select(vec!["a", "m"])).prop_map(|(column, rank)| -> Build {
             build(move |task| Action::MoveCard {
                 task,
-                placement: edit(Placement::default(), in_column(1, at)),
+                placement: edit(Placement::default(), in_column(column, rank)),
+                moved_at: at(NOON),
             })
         }),
         any::<bool>().prop_map(|on| -> Build {

@@ -43,6 +43,8 @@ curl -s http://localhost:8444/auth/v1/oidc/token \
 
 Each project is one board with its own columns and labels. A task's `placement` holds its column and a `rank`. Ranks sort as plain text, so to drop a card between `a` and `b`, give it `am`.
 
+A board can have a done column (`set_done_column`). A card dragged into it is completed, and one dragged out is open again. Completing a task from anywhere moves its card there.
+
 Removing a column, a label or a member does not touch the tasks. Ignore a column, label or assignee that the project no longer has.
 
 ## Develop

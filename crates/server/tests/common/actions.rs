@@ -45,11 +45,12 @@ pub fn every_kind_of_action() -> Vec<Value> {
         json!({"type": "move_column", "project": uuid(HOME), "column": uuid(0x600), "rank": {"seen": "a", "to": "z"}}),
         json!({"type": "add_label", "project": uuid(HOME), "label": uuid(0x700), "name": "Urgent"}),
         json!({"type": "rename_label", "project": uuid(HOME), "label": uuid(0x700), "name": {"seen": "Urgent", "to": "Now"}}),
-        json!({"type": "move_card", "task": task, "placement": {"seen": {"column": null, "rank": ""}, "to": {"column": uuid(0x601), "rank": "c"}}}),
+        json!({"type": "move_card", "task": task, "placement": {"seen": {"column": null, "rank": ""}, "to": {"column": uuid(0x601), "rank": "c"}}, "moved_at": "2026-12-01T12:00:00Z"}),
         json!({"type": "set_label", "task": task, "label": uuid(0x700), "on": true}),
         json!({"type": "set_assignee", "task": task, "user": uuid(ALLAN), "assigned": true}),
         move_task(PLANTS, HOME, GARDEN),
         json!({"type": "undo", "action": uuid(40)}),
+        json!({"type": "set_done_column", "project": uuid(HOME), "column": {"seen": null, "to": uuid(0x600)}}),
         json!({"type": "remove_column", "project": uuid(HOME), "column": uuid(0x600)}),
         json!({"type": "remove_label", "project": uuid(HOME), "label": uuid(0x700)}),
     ]

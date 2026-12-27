@@ -45,6 +45,7 @@ pub enum ProjectChangeKind {
         column: ColumnId,
         swap: Swap<Option<Column>>,
     },
+    DoneColumn(Swap<Option<ColumnId>>),
     Label {
         label: LabelId,
         name: Swap<Option<Title>>,
@@ -110,6 +111,7 @@ impl Project {
                     None => self.board.columns.remove(column),
                 };
             }
+            ProjectChangeKind::DoneColumn(swap) => self.board.done_column = swap.to,
             ProjectChangeKind::Label { label, name } => {
                 match &name.to {
                     Some(to) => self.board.labels.insert(*label, to.clone()),

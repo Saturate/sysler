@@ -11,6 +11,9 @@ pub struct Board {
     pub columns: BTreeMap<ColumnId, Column>,
     #[schema(value_type = HashMap<String, String>)]
     pub labels: BTreeMap<LabelId, Title>,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub done_column: Option<ColumnId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -35,6 +38,25 @@ pub struct Rank(String);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InvalidRank;
+
+impl Board {
+    pub(crate) fn is_done_column(&self, column: Option<ColumnId>) -> bool {
+        column.is_some() && column == self.done_column
+    }
+
+    pub(crate) fn first_open_place(&self) -> Placement {
+        let column = self
+            .columns
+            .iter()
+            .filter(|(id, _)| Some(**id) != self.done_column)
+            .min_by_key(|(id, column)| (&column.rank, **id))
+            .map(|(id, _)| *id);
+        Placement {
+            column,
+            rank: Rank::default(),
+        }
+    }
+}
 
 impl Rank {
     pub const MAX_CHARS: usize = 200;

@@ -87,6 +87,10 @@ pub enum Action {
         project: ProjectId,
         column: ColumnId,
     },
+    SetDoneColumn {
+        project: ProjectId,
+        column: Edit<Option<ColumnId>>,
+    },
     AddLabel {
         project: ProjectId,
         label: LabelId,
@@ -167,6 +171,8 @@ pub enum Action {
     MoveCard {
         task: TaskId,
         placement: Edit<Placement>,
+        #[schema(value_type = String, format = DateTime)]
+        moved_at: Timestamp,
     },
     SetLabel {
         task: TaskId,
@@ -209,6 +215,7 @@ impl Action {
             | Self::RenameColumn { project, .. }
             | Self::MoveColumn { project, .. }
             | Self::RemoveColumn { project, .. }
+            | Self::SetDoneColumn { project, .. }
             | Self::AddLabel { project, .. }
             | Self::RenameLabel { project, .. }
             | Self::RemoveLabel { project, .. } => {

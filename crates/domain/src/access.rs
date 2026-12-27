@@ -23,6 +23,7 @@ impl State {
             | Action::RenameColumn { project, .. }
             | Action::MoveColumn { project, .. }
             | Action::RemoveColumn { project, .. }
+            | Action::SetDoneColumn { project, .. }
             | Action::AddLabel { project, .. }
             | Action::RenameLabel { project, .. }
             | Action::RemoveLabel { project, .. } => self.require(actor, *project, Role::Editor),

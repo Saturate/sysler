@@ -104,7 +104,23 @@ impl State {
             Action::RemoveColumn { project, column } => {
                 let project = self.existing_project(*project)?;
                 let current = column_of(project, *column)?;
-                Ok(column_changed(project, *column, Some(current), None))
+                let mut outcome = column_changed(project, *column, Some(current), None);
+                if project.board.is_done_column(Some(*column)) {
+                    outcome
+                        .changes
+                        .extend(done_column_changed(project, None).changes);
+                }
+                Ok(outcome)
+            }
+            Action::SetDoneColumn { project, column } => {
+                let project = self.existing_project(*project)?;
+                if let Some(column) = column.to {
+                    column_of(project, column)?;
+                }
+                let current = project.board.done_column;
+                let overwrites = current != column.seen && current != column.to;
+                Ok(done_column_changed(project, column.to)
+                    .overwriting(Field::DoneColumn, overwrites))
             }
             Action::AddLabel {
                 project,
@@ -200,9 +216,14 @@ impl State {
                 let task = self.active(*task, submission.at)?;
                 Ok(match task.status {
                     Status::Open => Outcome::default(),
-                    from @ Status::Done { .. } => {
-                        let to = Status::Open;
-                        Outcome::changed(task, TaskEdit::Status(Swap { from, to }))
+                    Status::Done { .. } => {
+                        let board = &self.existing_project(task.project)?.board;
+                        let outcome = if board.is_done_column(task.placement.column) {
+                            placed(task, board.first_open_place())
+                        } else {
+                            Outcome::default()
+                        };
+                        reopened(outcome, task)
                     }
                 })
             }
@@ -301,18 +322,33 @@ impl State {
                     self.existing_project(project.to)?,
                 ))
             }
-            Action::MoveCard { task, placement } => {
+            Action::MoveCard {
+                task,
+                placement,
+                moved_at,
+            } => {
                 let task = self.active(*task, submission.at)?;
+                let project = self.existing_project(task.project)?;
                 if let Some(column) = placement.to.column {
-                    column_of(self.existing_project(task.project)?, column)?;
+                    column_of(project, column)?;
                 }
-                Ok(edited(
+                let moved = edited(
                     task,
                     &task.placement,
                     placement,
                     Field::Placement,
                     TaskEdit::Placement,
-                ))
+                );
+                let was_in_done = project.board.is_done_column(task.placement.column);
+                let is_in_done = project.board.is_done_column(placement.to.column);
+                match task.status {
+                    Status::Open if is_in_done => {
+                        let moved_at = (*moved_at).min(submission.at);
+                        self.finish(moved, task, moved_at, submission.actor)
+                    }
+                    Status::Done { .. } if was_in_done && !is_in_done => Ok(reopened(moved, task)),
+                    _ => Ok(moved),
+                }
             }
             Action::SetLabel { task, label, on } => {
                 let task = self.active(*task, submission.at)?;
@@ -364,16 +400,43 @@ impl State {
         if task.status != Status::Open {
             return Ok(Outcome::default());
         }
+        let board = &self.existing_project(task.project)?.board;
+        let outcome = match board.done_column {
+            Some(column) if task.placement.column != Some(column) => placed(
+                task,
+                Placement {
+                    column: Some(column),
+                    ..Placement::default()
+                },
+            ),
+            _ => Outcome::default(),
+        };
+        self.finish(outcome, task, at, by)
+    }
+
+    fn finish(
+        &self,
+        outcome: Outcome,
+        task: &Task,
+        at: Timestamp,
+        by: UserId,
+    ) -> Result<Outcome, Refusal> {
         let done = TaskEdit::Status(Swap {
             from: Status::Open,
             to: Status::Done { at, by },
         });
-        let outcome = Outcome::changed(task, done);
+        let outcome = outcome.editing(task, done);
         let (Some(repeat), Some(due)) = (&task.repeat, &task.due) else {
             return Ok(outcome);
         };
         let upcoming = repeat.after(due, at)?;
-        let next = task.following(upcoming.task_id_following(task.id), upcoming);
+        let next = Task {
+            placement: self
+                .existing_project(task.project)?
+                .board
+                .first_open_place(),
+            ..task.following(upcoming.task_id_following(task.id), upcoming)
+        };
         if self.tasks.contains_key(&next.id) {
             return Err(Refusal::IdTaken);
         }
@@ -451,6 +514,33 @@ fn column_changed(
         to,
     };
     project_changed(project.id, ProjectChangeKind::Column { column, swap })
+}
+
+fn done_column_changed(project: &Project, to: Option<ColumnId>) -> Outcome {
+    let from = project.board.done_column;
+    if from == to {
+        return Outcome::default();
+    }
+    project_changed(project.id, ProjectChangeKind::DoneColumn(Swap { from, to }))
+}
+
+fn placed(task: &Task, to: Placement) -> Outcome {
+    if task.placement == to {
+        return Outcome::default();
+    }
+    let swap = Swap {
+        from: task.placement.clone(),
+        to,
+    };
+    Outcome::changed(task, TaskEdit::Placement(swap))
+}
+
+fn reopened(outcome: Outcome, task: &Task) -> Outcome {
+    let swap = Swap {
+        from: task.status,
+        to: Status::Open,
+    };
+    outcome.editing(task, TaskEdit::Status(swap))
 }
 
 fn label_changed(
