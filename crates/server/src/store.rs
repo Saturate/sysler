@@ -49,8 +49,8 @@ struct Stored {
     tasks: BTreeSet<TaskId>,
 }
 
-enum Attempt {
-    Settled(Result<Outcome, Refusal>),
+enum Attempt<T> {
+    Settled(Result<T, Refusal>),
     TaskMovedMeanwhile,
 }
 
@@ -60,9 +60,17 @@ impl Store {
     }
 
     pub async fn submit(&self, submission: Submission) -> Result<Outcome, StoreError> {
+        let mut outcomes = self.submit_together(&[submission]).await?;
+        outcomes.pop().ok_or(StoreError::Busy)
+    }
+
+    pub async fn submit_together(
+        &self,
+        submissions: &[Submission],
+    ) -> Result<Vec<Outcome>, StoreError> {
         let mut last = StoreError::Busy;
         for _ in 0..ATTEMPTS {
-            match self.try_submit(submission.clone()).await {
+            match self.try_submit(submissions).await {
                 Ok(Attempt::Settled(result)) => return result.map_err(StoreError::Refused),
                 Ok(Attempt::TaskMovedMeanwhile) => last = StoreError::Busy,
                 Err(error) if is_unique_violation(&error) => {
@@ -74,58 +82,21 @@ impl Store {
         Err(last)
     }
 
-    async fn try_submit(&self, submission: Submission) -> Result<Attempt, sqlx::Error> {
+    async fn try_submit(
+        &self,
+        submissions: &[Submission],
+    ) -> Result<Attempt<Vec<Outcome>>, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
-        let mut references = submission.action.references();
-        if let Some(target) = references.undoes {
-            for applied in load_applied(&mut transaction, &[target]).await? {
-                let undone = applied.outcome.references();
-                references.projects.extend(undone.projects);
-                references.tasks.extend(undone.tasks);
+        let mut outcomes = Vec::new();
+        for submission in submissions {
+            match apply_one(&mut transaction, submission).await? {
+                Attempt::Settled(Ok(outcome)) => outcomes.push(outcome),
+                Attempt::Settled(Err(refusal)) => return Ok(Attempt::Settled(Err(refusal))),
+                Attempt::TaskMovedMeanwhile => return Ok(Attempt::TaskMovedMeanwhile),
             }
         }
-        let task_ids = uuids(references.tasks.iter().map(|id| id.as_uuid()));
-        references
-            .projects
-            .extend(projects_holding(&mut transaction, &task_ids).await?);
-
-        let projects = lock_projects(&mut transaction, &references.projects).await?;
-        let tasks = load_tasks(&mut transaction, &task_ids).await?;
-        if tasks
-            .iter()
-            .any(|task| !references.projects.contains(&task.project))
-        {
-            return Ok(Attempt::TaskMovedMeanwhile);
-        }
-        let ids: Vec<_> = [Some(submission.id), references.undoes]
-            .into_iter()
-            .flatten()
-            .collect();
-        let log = load_applied(&mut transaction, &ids).await?;
-        let is_resend = log
-            .iter()
-            .any(|applied| applied.submission.id == submission.id);
-
-        let stored = Stored {
-            projects: projects.iter().map(|project| project.id).collect(),
-            tasks: tasks.iter().map(|task| task.id).collect(),
-        };
-        let mut state = State::from_parts(projects, tasks, log);
-        let result = state.apply(submission.clone());
-        if let (Ok(outcome), false) = (&result, is_resend) {
-            if let Action::SetMember { user, .. } = &submission.action
-                && !user_exists(&mut transaction, *user).await?
-            {
-                return Ok(Attempt::Settled(Err(Refusal::UnknownPerson)));
-            }
-            record_action(&mut transaction, &submission, outcome).await?;
-            for write in state.writes_for(outcome) {
-                save(&mut transaction, write, &stored).await?;
-            }
-            advance_sequences(&mut transaction, outcome).await?;
-            transaction.commit().await?;
-        }
-        Ok(Attempt::Settled(result))
+        transaction.commit().await?;
+        Ok(Attempt::Settled(Ok(outcomes)))
     }
 
     pub async fn user_for(&self, identity: &Identity) -> Result<UserId, StoreError> {
@@ -231,6 +202,61 @@ impl Store {
         let projects = load_projects(&mut connection, &ids).await?;
         Ok(State::from_parts(projects, tasks, Vec::new()))
     }
+}
+
+async fn apply_one(
+    transaction: &mut PgConnection,
+    submission: &Submission,
+) -> Result<Attempt<Outcome>, sqlx::Error> {
+    let mut references = submission.action.references();
+    if let Some(target) = references.undoes {
+        for applied in load_applied(&mut *transaction, &[target]).await? {
+            let undone = applied.outcome.references();
+            references.projects.extend(undone.projects);
+            references.tasks.extend(undone.tasks);
+        }
+    }
+    let task_ids = uuids(references.tasks.iter().map(|id| id.as_uuid()));
+    references
+        .projects
+        .extend(projects_holding(&mut *transaction, &task_ids).await?);
+
+    let projects = lock_projects(&mut *transaction, &references.projects).await?;
+    let tasks = load_tasks(&mut *transaction, &task_ids).await?;
+    if tasks
+        .iter()
+        .any(|task| !references.projects.contains(&task.project))
+    {
+        return Ok(Attempt::TaskMovedMeanwhile);
+    }
+    let ids: Vec<_> = [Some(submission.id), references.undoes]
+        .into_iter()
+        .flatten()
+        .collect();
+    let log = load_applied(&mut *transaction, &ids).await?;
+    let is_resend = log
+        .iter()
+        .any(|applied| applied.submission.id == submission.id);
+
+    let stored = Stored {
+        projects: projects.iter().map(|project| project.id).collect(),
+        tasks: tasks.iter().map(|task| task.id).collect(),
+    };
+    let mut state = State::from_parts(projects, tasks, log);
+    let result = state.apply(submission.clone());
+    if let (Ok(outcome), false) = (&result, is_resend) {
+        if let Action::SetMember { user, .. } = &submission.action
+            && !user_exists(&mut *transaction, *user).await?
+        {
+            return Ok(Attempt::Settled(Err(Refusal::UnknownPerson)));
+        }
+        record_action(&mut *transaction, submission, outcome).await?;
+        for write in state.writes_for(outcome) {
+            save(&mut *transaction, write, &stored).await?;
+        }
+        advance_sequences(&mut *transaction, outcome).await?;
+    }
+    Ok(Attempt::Settled(result))
 }
 
 async fn user_exists(connection: &mut PgConnection, user: UserId) -> Result<bool, sqlx::Error> {

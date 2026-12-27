@@ -17,7 +17,7 @@ use axum::{
 };
 use issuer::{AUDIENCE, TestIssuer};
 use serde_json::{Value, json};
-use server::{Authenticator, KeyRefresh, TrustedIssuer};
+use server::{KeyRefresh, McpUrl, SignIn, TrustedIssuer};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -28,6 +28,8 @@ pub const STRANGER: u128 = 0xc;
 pub const EDITOR: u128 = 0xd;
 pub const VIEWER: u128 = 0xe;
 pub const OUTSIDER: u128 = 0xf;
+
+pub const MCP_URL: &str = "http://localhost:8080/mcp";
 
 pub const HOME: u128 = 0x100;
 pub const PLANTS: u128 = 0x200;
@@ -72,9 +74,10 @@ impl Api {
 
     pub fn with_issuer(pool: PgPool, issuer: TestIssuer, refresh: KeyRefresh) -> Self {
         let trusted = TrustedIssuer::new(&issuer.url, [AUDIENCE]).unwrap();
-        let authenticator = Authenticator::new(vec![trusted], refresh).unwrap();
+        let mcp_url = McpUrl::new(MCP_URL).unwrap();
+        let sign_in = SignIn::new(vec![trusted], mcp_url, refresh).unwrap();
         Self {
-            router: server::router(pool, authenticator),
+            router: server::router(pool, sign_in),
             issuer,
         }
     }

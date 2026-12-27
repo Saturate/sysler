@@ -4,7 +4,7 @@ A planner for a household: your own tasks, and the ones you share. "Sysler" is D
 
 The server is headless, with a REST API and MCP. Every client is optional and uses the same public API. Projects are private until you share them.
 
-Status: early. Sign-in, sharing, boards, search and sync work over REST.
+Status: early. Sign-in, sharing, boards, search and sync work over REST, and Claude Code can use it through MCP.
 
 ## Run
 
@@ -16,7 +16,7 @@ set -a; . ./.env; set +a
 cargo run -p server
 ```
 
-It listens on `127.0.0.1:8080`. Set `LISTEN_ADDRESS` to change that. The API is described at `/openapi.json`.
+It listens on `127.0.0.1:8445`, set by `LISTEN_ADDRESS`. The API is described at `/openapi.json`.
 
 ## Sign in
 
@@ -30,6 +30,17 @@ curl -s http://localhost:8444/auth/v1/oidc/token \
   -d client_secret="$(jq -r '.[] | select(.id == "sysler-dev").secret.Plain' rauthy/clients.json)" \
   -d username=allan@example.test -d password=local-Only-password-1 | jq -r .access_token
 ```
+
+## Use it from Claude
+
+`MCP_URL` is the address Claude connects to, ending in `/mcp`. The sign-in server must allow that exact address for clients that register themselves, as `compose.yaml` does for the local one.
+
+```
+claude mcp add --transport http sysler http://localhost:8445/mcp
+claude mcp login sysler
+```
+
+Claude acts as the person who signs in. A token for the REST API is refused at `/mcp`, and the other way around. Claude cannot add or remove project members. `delete_task` puts a task in the trash, where it stays for 30 days.
 
 ## Sync
 

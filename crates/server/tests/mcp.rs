@@ -1,0 +1,492 @@
+#![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
+
+mod common;
+
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
+use common::{actions::GARDEN, issuer::AUDIENCE, *};
+use serde_json::{Value, json};
+use server::{KeyRefresh, McpUrl, SignIn, TrustedIssuer};
+use sqlx::PgPool;
+
+const URGENT: u128 = 0x700;
+const DOING: u128 = 0x601;
+
+fn mcp_token(api: &Api, user: u128, scope: &str) -> String {
+    let mut claims = api.issuer.claims(&uuid(user));
+    claims["aud"] = json!(["https://claude.example.test/client", MCP_URL]);
+    claims["scope"] = json!(scope);
+    api.issuer.token(&claims)
+}
+
+async fn rpc(api: &Api, token: Option<&str>, method: &str, params: Value) -> Reply {
+    let mut request = Request::post("/mcp")
+        .header("host", "localhost:8080")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("mcp-protocol-version", "2025-06-18");
+    if let Some(token) = token {
+        request = request.header("authorization", format!("Bearer {token}"));
+    }
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+    api.send(request.body(Body::from(body.to_string())).unwrap())
+        .await
+}
+
+async fn call_with(api: &Api, token: &str, tool: &str, arguments: Value) -> Value {
+    let params = json!({"name": tool, "arguments": arguments});
+    let reply = rpc(api, Some(token), "tools/call", params).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    reply.body
+}
+
+async fn call(api: &Api, user: u128, tool: &str, arguments: Value) -> Value {
+    let token = mcp_token(api, user, "sysler:read sysler:write");
+    call_with(api, &token, tool, arguments).await
+}
+
+async fn must_call(api: &Api, user: u128, tool: &str, arguments: Value) -> Value {
+    let reply = call(api, user, tool, arguments).await;
+    assert!(is_success(&reply), "{tool}: {reply}");
+    reply["result"]["structuredContent"].clone()
+}
+
+fn is_success(reply: &Value) -> bool {
+    reply["result"].is_object() && reply["result"]["isError"] != true
+}
+
+fn complaint(reply: &Value) -> &str {
+    assert_eq!(reply["result"]["isError"], true, "{reply}");
+    reply["result"]["content"][0]["text"].as_str().unwrap()
+}
+
+async fn filled_home(pool: PgPool) -> Api {
+    let api = shared_home(pool).await;
+    let label = json!({"type": "add_label", "project": uuid(HOME), "label": uuid(URGENT), "name": "Urgent"});
+    let column = json!({"type": "add_column", "project": uuid(HOME), "column": uuid(DOING), "name": "Doing", "rank": "m"});
+    for (id, action) in (50..).zip([
+        label,
+        column,
+        create_project(GARDEN, "Surprise"),
+        share(HOME, EDITOR, "editor"),
+        share(HOME, VIEWER, "viewer"),
+        json!({"type": "add_checklist_item", "task": uuid(PLANTS), "item": uuid(0x500), "text": "Fill can"}),
+    ]) {
+        api.must(ALLAN, id, action).await;
+    }
+    api
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn claude_creates_lists_and_completes_a_task(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let created = must_call(
+        &api,
+        ALLAN,
+        "create_task",
+        json!({
+            "project": uuid(HOME), "title": "Change filter", "notes": "Under the sink",
+            "due": {"date": "2027-01-31", "time": "08:00", "zone": "Europe/Copenhagen"},
+            "repeat": {"every": 3, "unit": "months", "after_completion": true},
+            "priority": "high", "labels": [uuid(URGENT)], "assignees": [uuid(PARTNER)],
+            "checklist": ["Buy filter", "Turn off the water"],
+        }),
+    )
+    .await;
+    let task = &created["task"];
+    assert_eq!(task["project_name"], "Home");
+    assert_eq!(task["label_names"], json!(["Urgent"]));
+    assert_eq!(task["assignee_names"], json!([uuid(PARTNER)]));
+    assert_eq!(task["checklist"].as_array().unwrap().len(), 2);
+    assert_eq!(task["notes"]["current"]["text"], "Under the sink");
+    assert_eq!(task["repeat"]["rule"]["from"], "completion");
+
+    let due = must_call(
+        &api,
+        PARTNER,
+        "list_tasks",
+        json!({"due_by": "2027-02-01", "assigned_to_me": true}),
+    )
+    .await;
+    assert_eq!(due["tasks"].as_array().unwrap().len(), 1);
+    assert_eq!(due["tasks"][0]["title"], "Change filter");
+
+    let done = must_call(&api, PARTNER, "complete_task", json!({"task": task["id"]})).await;
+    assert_eq!(done["task"]["status"]["state"], "done");
+    let open = must_call(&api, ALLAN, "search_tasks", json!({"text": "filter"})).await;
+    let states: Vec<_> = open["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|task| &task["status"]["state"])
+        .collect();
+    assert_eq!(states, ["open", "done"]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_board_started_from_claude_is_private_and_moving_to_its_last_column_completes(
+    pool: PgPool,
+) {
+    let api = Api::new(pool).await;
+    let board = json!({
+        "name": "Work", "columns": ["To do", "Doing", "Done"],
+        "last_column_means_done": true, "labels": ["Client"],
+    });
+    let created = must_call(&api, ALLAN, "create_project", board).await;
+    let project = &created["project"];
+    let columns = project["columns"].as_array().unwrap();
+    let names: Vec<_> = columns.iter().map(|column| &column["name"]).collect();
+    assert_eq!(names, ["To do", "Doing", "Done"]);
+    assert_eq!(project["your_role"], "owner");
+    assert_eq!(project["labels"][0]["name"], "Client");
+
+    let task = json!({"project": project["id"], "title": "Send invoice"});
+    let task = must_call(&api, ALLAN, "create_task", task).await["task"]["id"].clone();
+    let to_done = json!({"task": task, "column": columns[2]["id"]});
+    let moved = must_call(&api, ALLAN, "move_task", to_done).await;
+    assert_eq!(moved["task"]["status"]["state"], "done");
+    let others = must_call(&api, PARTNER, "list_projects", json!({})).await;
+    assert_eq!(others["projects"], json!([]));
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn one_call_cannot_make_a_huge_change(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let before = api.tasks(ALLAN, HOME).await;
+    let steps = vec!["Step"; 200];
+    let many = json!({"project": uuid(HOME), "title": "Endless", "checklist": steps});
+    assert!(complaint(&call(&api, ALLAN, "create_task", many).await).contains("too many"));
+
+    let token = mcp_token(&api, ALLAN, "sysler:read sysler:write");
+    let long = json!({"name": "search_tasks", "arguments": {"text": "a".repeat(1_100_000)}});
+    let reply = rpc(&api, Some(&token), "tools/call", long).await;
+    assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(api.tasks(ALLAN, HOME).await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_create_that_fails_halfway_leaves_nothing_behind(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let before = api.tasks(ALLAN, HOME).await;
+    for bad in [
+        json!({"labels": [uuid(0xdead)]}),
+        json!({"assignees": [uuid(OUTSIDER)]}),
+        json!({"repeat": {"every": 1, "unit": "days"}}),
+    ] {
+        let mut arguments = json!({"project": uuid(HOME), "title": "Half a task"});
+        for (name, value) in bad.as_object().unwrap() {
+            arguments[name] = value.clone();
+        }
+        complaint(&call(&api, ALLAN, "create_task", arguments).await);
+    }
+    assert_eq!(api.tasks(ALLAN, HOME).await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn undoing_a_change_takes_all_its_parts_back(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let before = api.tasks(ALLAN, HOME).await;
+    let created = must_call(
+        &api,
+        ALLAN,
+        "create_task",
+        json!({
+            "project": uuid(HOME), "title": "Mistake", "notes": "Oops", "priority": "normal",
+            "due": {"date": "2027-01-31", "zone": "Europe/Copenhagen"},
+            "repeat": {"every": 1, "unit": "months", "last_day_of_month": true},
+        }),
+    )
+    .await;
+    must_call(&api, ALLAN, "undo", json!({"actions": created["actions"]})).await;
+    assert_eq!(api.tasks(ALLAN, HOME).await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn changing_the_date_of_a_repeating_task_must_say_what_it_applies_to(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let task = uuid(PLANTS);
+    let on = |date: &str| json!({"date": date, "zone": "Europe/Copenhagen"});
+    let start = json!({"task": task, "due": on("2027-01-04"), "repeat": {"every": 1, "unit": "weeks", "weekdays": ["monday"]}});
+    must_call(&api, ALLAN, "update_task", start).await;
+
+    let unclear = call(
+        &api,
+        ALLAN,
+        "update_task",
+        json!({"task": task, "due": on("2027-01-05")}),
+    )
+    .await;
+    assert!(complaint(&unclear).contains("whole_series"));
+    let once = json!({"task": task, "due": on("2027-01-05"), "applies_to": "this_occurrence"});
+    let moved = must_call(&api, ALLAN, "update_task", once).await;
+    assert_eq!(moved["task"]["due"]["date"], "2027-01-05");
+    assert_eq!(
+        moved["task"]["repeat"]["rule"]["cadence"]["days"],
+        json!(["monday"])
+    );
+
+    let stop =
+        json!({"task": task, "stop_repeating": true, "remove_due": true, "title": "Water once"});
+    let stopped = must_call(&api, ALLAN, "update_task", stop).await["task"].clone();
+    assert_eq!(
+        (&stopped["due"], &stopped["repeat"]),
+        (&Value::Null, &Value::Null)
+    );
+    assert_eq!(stopped["title"], "Water once");
+}
+
+fn every_change() -> Vec<(&'static str, Value)> {
+    let task = uuid(PLANTS);
+    vec![
+        (
+            "create_task",
+            json!({"project": uuid(HOME), "title": "New"}),
+        ),
+        (
+            "update_task",
+            json!({"task": task, "title": "Water cactus"}),
+        ),
+        (
+            "set_label",
+            json!({"task": task, "label": uuid(URGENT), "on": true}),
+        ),
+        (
+            "set_assignee",
+            json!({"task": task, "person": uuid(EDITOR), "assigned": true}),
+        ),
+        (
+            "add_checklist_item",
+            json!({"task": task, "text": "Dry hands"}),
+        ),
+        (
+            "set_checklist_item_done",
+            json!({"task": task, "item": uuid(0x500), "done": true}),
+        ),
+        ("move_task", json!({"task": task, "column": uuid(DOING)})),
+        ("complete_task", json!({"task": task})),
+        ("reopen_task", json!({"task": task})),
+        ("delete_task", json!({"task": task})),
+        ("restore_task", json!({"task": task})),
+    ]
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn the_permission_table_holds_for_every_tool(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let path = format!("/v1/projects/{}/sync", uuid(HOME));
+    let mut last_change = Value::Null;
+    for (tool, arguments) in every_change() {
+        let before = api.get(ALLAN, &path).await.body;
+        let hidden = call(&api, OUTSIDER, tool, arguments.clone()).await;
+        assert_eq!(complaint(&hidden), "not found", "{tool}");
+        let refused = call(&api, VIEWER, tool, arguments.clone()).await;
+        assert!(complaint(&refused).contains("your role"), "{tool}");
+        assert_eq!(api.get(ALLAN, &path).await.body, before, "{tool}");
+        last_change = must_call(&api, EDITOR, tool, arguments).await["actions"].clone();
+        assert_ne!(api.get(ALLAN, &path).await.body, before, "{tool}");
+    }
+    for other in [OUTSIDER, VIEWER, ALLAN] {
+        let undo = call(&api, other, "undo", json!({"actions": last_change})).await;
+        assert_eq!(complaint(&undo), "there is nothing to undo");
+    }
+    must_call(&api, EDITOR, "undo", json!({"actions": last_change})).await;
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn no_tool_reveals_another_persons_private_project(pool: PgPool) {
+    let api = filled_home(pool).await;
+    api.must(
+        ALLAN,
+        90,
+        create_task(GARDEN, 0x900, "Buy plants for the party"),
+    )
+    .await;
+    for (tool, arguments) in [
+        ("list_projects", json!({})),
+        ("list_tasks", json!({"include_done": true})),
+        ("search_tasks", json!({"text": "plants"})),
+    ] {
+        let seen = must_call(&api, PARTNER, tool, arguments.clone())
+            .await
+            .to_string();
+        assert!(seen.contains(&uuid(HOME)), "{tool}");
+        assert!(
+            !seen.contains(&uuid(GARDEN)) && !seen.contains("party"),
+            "{tool}: {seen}"
+        );
+        let nothing = must_call(&api, OUTSIDER, tool, arguments).await.to_string();
+        assert!(!nothing.contains(&uuid(HOME)), "{tool}: {nothing}");
+    }
+    for (tool, hidden, missing) in [
+        (
+            "get_task",
+            json!({"task": uuid(0x900)}),
+            json!({"task": uuid(0xdead)}),
+        ),
+        (
+            "list_tasks",
+            json!({"project": uuid(GARDEN)}),
+            json!({"project": uuid(0xdead)}),
+        ),
+        (
+            "move_task",
+            json!({"task": uuid(PLANTS), "project": uuid(GARDEN)}),
+            json!({"task": uuid(PLANTS), "project": uuid(0xdead)}),
+        ),
+    ] {
+        let hidden = call(&api, PARTNER, tool, hidden).await;
+        assert_eq!(hidden, call(&api, PARTNER, tool, missing).await, "{tool}");
+        assert_eq!(complaint(&hidden), "not found");
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn tools_are_marked_and_none_manages_members_or_access(pool: PgPool) {
+    let api = Api::new(pool).await;
+    let token = mcp_token(&api, ALLAN, "sysler:read");
+    let reply = rpc(&api, Some(&token), "tools/list", json!({})).await.body;
+    let tools = reply["result"]["tools"].as_array().unwrap().clone();
+    let named = |hint: &str| {
+        let mut names: Vec<_> = tools
+            .iter()
+            .filter(|tool| tool["annotations"][hint] == true)
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect();
+        names.sort_unstable();
+        names
+    };
+    assert_eq!(
+        named("readOnlyHint"),
+        ["get_task", "list_projects", "list_tasks", "search_tasks"]
+    );
+    assert_eq!(
+        named("destructiveHint"),
+        ["delete_task", "undo", "update_task"]
+    );
+    let mut expected: Vec<_> = every_change().iter().map(|(tool, _)| *tool).collect();
+    expected.extend([
+        "create_project",
+        "get_task",
+        "list_projects",
+        "list_tasks",
+        "search_tasks",
+        "undo",
+    ]);
+    let mut all: Vec<_> = tools
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    all.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(all, expected);
+    for tool in &tools {
+        for hint in ["readOnlyHint", "openWorldHint"] {
+            assert!(tool["annotations"][hint].is_boolean(), "{tool}");
+        }
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn web_tokens_and_mcp_tokens_do_not_work_in_each_others_place(pool: PgPool) {
+    let api = shared_home(pool).await;
+    let web = api.token(ALLAN);
+    let mcp = mcp_token(&api, ALLAN, "sysler:read sysler:write");
+    let refused = rpc(&api, Some(&web), "tools/list", json!({})).await;
+    assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        rpc(&api, Some(&mcp), "tools/list", json!({})).await.status,
+        StatusCode::OK
+    );
+    assert_eq!(
+        api.get_with(&mcp, "/v1/projects").await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        api.get_with(&web, "/v1/projects").await.status,
+        StatusCode::OK
+    );
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn without_a_token_claude_is_told_where_to_sign_in(pool: PgPool) {
+    let api = Api::new(pool).await;
+    for (token, error) in [(None, ""), (Some("a.b.c"), "invalid_token")] {
+        let reply = rpc(&api, token, "initialize", json!({})).await;
+        assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+        let challenge = reply.headers["www-authenticate"].to_str().unwrap();
+        let metadata = "http://localhost:8080/.well-known/oauth-protected-resource/mcp";
+        assert!(challenge.starts_with("Bearer "), "{challenge}");
+        assert!(
+            challenge.contains(&format!(r#"resource_metadata="{metadata}""#)),
+            "{challenge}"
+        );
+        assert!(challenge.contains(error), "{challenge}");
+    }
+    let request = Request::get("/.well-known/oauth-protected-resource/mcp")
+        .body(Body::empty())
+        .unwrap();
+    let metadata = api.send(request).await.body;
+    assert_eq!(metadata["resource"], MCP_URL);
+    assert_eq!(metadata["authorization_servers"], json!([api.issuer.url]));
+    assert_eq!(
+        metadata["scopes_supported"],
+        json!(["sysler:read", "sysler:write"])
+    );
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_read_only_token_can_read_but_not_change_anything(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let read = mcp_token(&api, EDITOR, "sysler:read");
+    assert!(is_success(
+        &call_with(&api, &read, "list_tasks", json!({})).await
+    ));
+    let mut changes = every_change();
+    changes.push(("undo", json!({"actions": [uuid(1)]})));
+    changes.push(("create_project", json!({"name": "Work"})));
+    for (tool, arguments) in changes {
+        let refused = call_with(&api, &read, tool, arguments).await;
+        assert!(complaint(&refused).contains("sysler:write"), "{tool}");
+    }
+    let neither = mcp_token(&api, EDITOR, "openid");
+    let reply = rpc(&api, Some(&neither), "tools/list", json!({})).await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_request_through_another_host_name_is_refused(pool: PgPool) {
+    let api = Api::new(pool).await;
+    let request = Request::post("/mcp")
+        .header("host", "evil.test")
+        .header(
+            "authorization",
+            format!("Bearer {}", mcp_token(&api, ALLAN, "sysler:read")),
+        )
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .body(Body::from(
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).to_string(),
+        ))
+        .unwrap();
+    assert_eq!(api.send(request).await.status, StatusCode::FORBIDDEN);
+}
+
+#[test]
+fn the_mcp_address_is_exact_and_never_shared_with_the_web() {
+    for url in [
+        "http://sysler.test/mcp",
+        "https://sysler.test/",
+        "https://sysler.test/mcp/",
+        "https://sysler.test/mcp?a=b",
+        "https://sysler.test/x/mcp",
+        "mcp",
+    ] {
+        assert!(McpUrl::new(url).is_err(), "{url}");
+    }
+    let mcp_url = McpUrl::new("https://sysler.test/mcp").unwrap();
+    let shared =
+        TrustedIssuer::new("https://id.test/", [AUDIENCE, "https://sysler.test/mcp"]).unwrap();
+    assert!(SignIn::new(vec![shared], mcp_url, KeyRefresh::default()).is_err());
+}

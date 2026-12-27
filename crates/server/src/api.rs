@@ -13,13 +13,14 @@ use sqlx::PgPool;
 use utoipa::{IntoParams, OpenApi, ToSchema};
 
 use crate::{
-    auth::Authenticator,
+    auth::{Authenticator, SignIn},
     error::{ApiError, ErrorBody},
     identity::{Reader, Writer},
+    mcp,
     store::{Person, Store},
 };
 
-const LARGEST_REQUEST: usize = 1024 * 1024;
+pub const LARGEST_REQUEST: usize = 1024 * 1024;
 const MOST_SEARCH_RESULTS: usize = 100;
 
 #[derive(OpenApi)]
@@ -94,7 +95,9 @@ impl FromRef<AppState> for Authenticator {
     }
 }
 
-pub fn router(pool: PgPool, authenticator: Authenticator) -> Router {
+pub fn router(pool: PgPool, sign_in: SignIn) -> Router {
+    let store = Store::new(pool);
+    let mcp = mcp::routes(store.clone(), sign_in.mcp, sign_in.mcp_url);
     Router::new()
         .route("/v1/actions", post(submit_action))
         .route("/v1/projects", get(list_projects))
@@ -111,9 +114,10 @@ pub fn router(pool: PgPool, authenticator: Authenticator) -> Router {
         .route("/healthz", get(async || "ok"))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(AppState {
-            store: Store::new(pool),
-            authenticator,
+            store,
+            authenticator: sign_in.web,
         })
+        .merge(mcp)
 }
 
 #[utoipa::path(

@@ -34,11 +34,23 @@ struct IssuerSettings {
     audiences: Vec<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UntrustedIssuer {
+#[derive(Debug)]
+pub enum InvalidSignIn {
     NotAUrl,
     NotHttps,
     NoAudience,
+    NotTheMcpPath,
+    SharedAudience,
+    HttpClient(reqwest::Error),
+}
+
+#[derive(Debug, Clone)]
+pub struct McpUrl(Url);
+
+pub struct SignIn {
+    pub(crate) web: Authenticator,
+    pub(crate) mcp: Authenticator,
+    pub(crate) mcp_url: McpUrl,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -118,14 +130,14 @@ impl TrustedIssuer {
     pub fn new(
         issuer: &str,
         audiences: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Result<Self, UntrustedIssuer> {
-        let url = Url::parse(issuer).map_err(|_| UntrustedIssuer::NotAUrl)?;
+    ) -> Result<Self, InvalidSignIn> {
+        let url = Url::parse(issuer).map_err(|_| InvalidSignIn::NotAUrl)?;
         if !is_private_to_us(&url) {
-            return Err(UntrustedIssuer::NotHttps);
+            return Err(InvalidSignIn::NotHttps);
         }
         let audiences: Vec<String> = audiences.into_iter().map(Into::into).collect();
         if audiences.is_empty() {
-            return Err(UntrustedIssuer::NoAudience);
+            return Err(InvalidSignIn::NoAudience);
         }
         Ok(Self {
             issuer: issuer.to_owned(),
@@ -137,6 +149,69 @@ impl TrustedIssuer {
 fn is_private_to_us(url: &Url) -> bool {
     let is_this_computer = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     url.scheme() == "https" || (url.scheme() == "http" && is_this_computer)
+}
+
+impl McpUrl {
+    pub(crate) const PATH: &str = "/mcp";
+    pub(crate) const METADATA_PATH: &str = "/.well-known/oauth-protected-resource/mcp";
+
+    pub fn new(url: &str) -> Result<Self, InvalidSignIn> {
+        let parsed = Url::parse(url).map_err(|_| InvalidSignIn::NotAUrl)?;
+        if !is_private_to_us(&parsed) {
+            return Err(InvalidSignIn::NotHttps);
+        }
+        let is_exact = parsed.as_str() == url && url.ends_with(Self::PATH);
+        if !is_exact || parsed.path() != Self::PATH {
+            return Err(InvalidSignIn::NotTheMcpPath);
+        }
+        Ok(Self(parsed))
+    }
+
+    pub(crate) fn metadata(&self) -> Url {
+        let mut url = self.0.clone();
+        url.set_path(Self::METADATA_PATH);
+        url
+    }
+
+    pub(crate) fn authority(&self) -> String {
+        self.0.authority().to_owned()
+    }
+}
+
+impl fmt::Display for McpUrl {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl SignIn {
+    pub fn new(
+        trusted: Vec<TrustedIssuer>,
+        mcp_url: McpUrl,
+        refresh: KeyRefresh,
+    ) -> Result<Self, InvalidSignIn> {
+        let audience = mcp_url.to_string();
+        if trusted
+            .iter()
+            .any(|trusted| trusted.audiences.contains(&audience))
+        {
+            return Err(InvalidSignIn::SharedAudience);
+        }
+        let for_mcp = trusted
+            .iter()
+            .map(|trusted| TrustedIssuer {
+                issuer: trusted.issuer.clone(),
+                audiences: vec![audience.clone()],
+            })
+            .collect();
+        let client =
+            |trusted| Authenticator::new(trusted, refresh).map_err(InvalidSignIn::HttpClient);
+        Ok(Self {
+            web: client(trusted)?,
+            mcp: client(for_mcp)?,
+            mcp_url,
+        })
+    }
 }
 
 impl Default for KeyRefresh {
@@ -167,6 +242,13 @@ impl Authenticator {
             refresh,
             issuers: Arc::new(issuers),
         })
+    }
+
+    pub(crate) fn issuers(&self) -> Vec<String> {
+        self.issuers
+            .iter()
+            .map(|issuer| issuer.trusted.issuer.clone())
+            .collect()
     }
 
     pub async fn identify(&self, token: &str) -> Result<Identity, AuthError> {
@@ -374,21 +456,24 @@ impl fmt::Display for FetchError {
 }
 
 impl TryFrom<IssuerSettings> for TrustedIssuer {
-    type Error = UntrustedIssuer;
+    type Error = InvalidSignIn;
 
-    fn try_from(settings: IssuerSettings) -> Result<Self, UntrustedIssuer> {
+    fn try_from(settings: IssuerSettings) -> Result<Self, InvalidSignIn> {
         Self::new(&settings.issuer, settings.audiences)
     }
 }
 
-impl fmt::Display for UntrustedIssuer {
+impl fmt::Display for InvalidSignIn {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::NotAUrl => "the issuer is not a URL",
-            Self::NotHttps => "the issuer must use https",
+            Self::NotAUrl => "that is not a URL",
+            Self::NotHttps => "the address must use https",
             Self::NoAudience => "the issuer needs at least one audience",
+            Self::NotTheMcpPath => "the MCP address must end in /mcp",
+            Self::SharedAudience => "the MCP address cannot be an audience for the REST API",
+            Self::HttpClient(_) => "cannot set up the HTTP client",
         })
     }
 }
 
-impl std::error::Error for UntrustedIssuer {}
+impl std::error::Error for InvalidSignIn {}

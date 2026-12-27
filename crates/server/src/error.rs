@@ -81,7 +81,7 @@ impl ApiError {
         })
     }
 
-    fn message(&self) -> String {
+    pub fn message(&self) -> String {
         match self {
             Self::SignInNeeded => "sign in first".to_owned(),
             Self::InvalidToken => "the access token is not valid".to_owned(),

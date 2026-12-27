@@ -23,6 +23,10 @@ services:
       LISTEN_SCHEME: http
       PUB_URL: localhost:8444
       BOOTSTRAP_DIR: /app/bootstrap
+      RFC_8252_ENABLE: "true"
+      EPHEMERAL_CLIENTS_IGNORE_UNKNOWN_AUTH_FLOWS: "true"
+      EPHEMERAL_CLIENTS_ALLOWED_RESOURCES: http://localhost:8445/mcp
+      EPHEMERAL_CLIENTS_ALLOWED_SCOPES: "openid\nprofile\nemail\nsysler:read\nsysler:write"
     ports:
       - "127.0.0.1:8444:8080"
     volumes:

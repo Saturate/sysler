@@ -1,6 +1,6 @@
 use axum::{
     extract::{FromRef, FromRequestParts},
-    http::{header::AUTHORIZATION, request::Parts},
+    http::{HeaderMap, header::AUTHORIZATION, request::Parts},
 };
 use domain::UserId;
 
@@ -13,8 +13,8 @@ use crate::{
 pub struct Reader(pub UserId);
 pub struct Writer(pub UserId);
 
-const READ: &str = "sysler:read";
-const WRITE: &str = "sysler:write";
+pub const READ: &str = "sysler:read";
+pub const WRITE: &str = "sysler:write";
 
 impl<S> FromRequestParts<S> for Reader
 where
@@ -42,13 +42,30 @@ where
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct SignedIn {
+    pub user: UserId,
+    pub may_write: bool,
+}
+
 async fn signed_in<S>(parts: &Parts, state: &S, scope: &'static str) -> Result<UserId, ApiError>
 where
     Store: FromRef<S>,
     Authenticator: FromRef<S>,
 {
-    let token = bearer_token(parts).ok_or(ApiError::SignInNeeded)?;
-    let identity = Authenticator::from_ref(state)
+    let (authenticator, store) = (Authenticator::from_ref(state), Store::from_ref(state));
+    let caller = sign_in(&authenticator, &store, &parts.headers, scope).await?;
+    Ok(caller.user)
+}
+
+pub async fn sign_in(
+    authenticator: &Authenticator,
+    store: &Store,
+    headers: &HeaderMap,
+    scope: &'static str,
+) -> Result<SignedIn, ApiError> {
+    let token = bearer_token(headers).ok_or(ApiError::SignInNeeded)?;
+    let identity = authenticator
         .identify(token)
         .await
         .map_err(|error| match error {
@@ -58,11 +75,14 @@ where
     if !identity.may(scope) {
         return Err(ApiError::MissingScope(scope));
     }
-    Ok(Store::from_ref(state).user_for(&identity).await?)
+    Ok(SignedIn {
+        user: store.user_for(&identity).await?,
+        may_write: identity.may(WRITE),
+    })
 }
 
-fn bearer_token(parts: &Parts) -> Option<&str> {
-    let header = parts.headers.get(AUTHORIZATION)?.to_str().ok()?;
+fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    let header = headers.get(AUTHORIZATION)?.to_str().ok()?;
     let (scheme, token) = header.split_once(' ')?;
     scheme.eq_ignore_ascii_case("bearer").then_some(token)
 }

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use axum::http::StatusCode;
 use common::*;
 use serde_json::{Value, json};
-use server::{Authenticator, KeyRefresh, TrustedIssuer};
+use server::{KeyRefresh, McpUrl, SignIn, TrustedIssuer};
 use sqlx::PgPool;
 
 const RAUTHY: &str = "http://localhost:8444/auth/v1/";
@@ -68,10 +68,11 @@ fn access_token(reply: &Value) -> &str {
 async fn people_and_scripts_sign_in_through_rauthy_and_share_a_project(pool: PgPool) {
     let audiences = ["sysler-dev", "sysler-script"];
     let trusted = TrustedIssuer::new(RAUTHY, audiences).unwrap();
-    let authenticator = Authenticator::new(vec![trusted], KeyRefresh::default()).unwrap();
+    let mcp_url = McpUrl::new(MCP_URL).unwrap();
+    let sign_in = SignIn::new(vec![trusted], mcp_url, KeyRefresh::default()).unwrap();
     let api = Api::new(pool.clone())
         .await
-        .served_by(server::router(pool, authenticator));
+        .served_by(server::router(pool, sign_in));
 
     let allan = person("allan").await;
     let created = api
