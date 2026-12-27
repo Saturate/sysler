@@ -207,6 +207,10 @@ pub struct References {
 }
 
 impl Action {
+    pub fn changes_access(&self) -> bool {
+        matches!(self, Self::SetMember { .. } | Self::RemoveMember { .. })
+    }
+
     pub fn references(&self) -> References {
         let mut references = References::default();
         match self {

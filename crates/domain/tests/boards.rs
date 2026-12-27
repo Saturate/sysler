@@ -382,3 +382,47 @@ fn ranks_sort_as_plain_text() {
         assert!(Rank::new(invalid).is_err(), "{invalid}");
     }
 }
+
+#[test]
+fn a_rank_can_be_found_between_any_two_that_leave_room() {
+    let between = |left: Option<&str>, right: Option<&str>| {
+        let (left, right) = (left.map(rank), right.map(rank));
+        let found = Rank::between(left.as_ref(), right.as_ref());
+        if let Some(found) = &found {
+            assert!(left.is_none_or(|left| left < *found), "{found:?}");
+            assert!(right.is_none_or(|right| *found < right), "{found:?}");
+        }
+        found
+    };
+    let ends = [
+        None,
+        Some("0"),
+        Some("001"),
+        Some("002"),
+        Some("a"),
+        Some("az"),
+        Some("b"),
+        Some("zz"),
+    ];
+    for (position, left) in ends.into_iter().enumerate() {
+        for right in ends.into_iter().skip(position + 1).chain([None]) {
+            let has_room = right != Some("0");
+            assert_eq!(
+                between(left, right).is_some(),
+                has_room,
+                "{left:?} {right:?}"
+            );
+        }
+    }
+    for (left, right) in [("a", "a"), ("a", "a0"), ("b", "a")] {
+        assert_eq!(between(Some(left), Some(right)), None, "{left} {right}");
+    }
+}
+
+#[test]
+fn a_column_can_be_put_in_the_same_gap_many_times() {
+    let (left, mut right) = (rank("001"), rank("002"));
+    for _ in 0..200 {
+        right = Rank::between(Some(&left), Some(&right)).unwrap();
+    }
+}

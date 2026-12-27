@@ -2,11 +2,17 @@
 
 mod common;
 
+use std::collections::BTreeSet;
+
 use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
-use common::{actions::GARDEN, issuer::AUDIENCE, *};
+use common::{
+    actions::{GARDEN, every_kind_of_action},
+    issuer::AUDIENCE,
+    *,
+};
 use serde_json::{Value, json};
 use server::{KeyRefresh, McpUrl, SignIn, TrustedIssuer};
 use sqlx::PgPool;
@@ -43,7 +49,7 @@ async fn call_with(api: &Api, token: &str, tool: &str, arguments: Value) -> Valu
 }
 
 async fn call(api: &Api, user: u128, tool: &str, arguments: Value) -> Value {
-    let token = mcp_token(api, user, "sysler:read sysler:write");
+    let token = mcp_token(api, user, "sysler:read sysler:write sysler:share");
     call_with(api, &token, tool, arguments).await
 }
 
@@ -289,6 +295,24 @@ fn every_change() -> Vec<(&'static str, Value)> {
             json!({"task": task, "label": uuid(URGENT), "on": true}),
         ),
         (
+            "add_column",
+            json!({"project": uuid(HOME), "name": "Waiting"}),
+        ),
+        (
+            "update_column",
+            json!({"project": uuid(HOME), "column": uuid(DOING), "name": "Busy"}),
+        ),
+        ("add_label", json!({"project": uuid(HOME), "name": "Soon"})),
+        (
+            "rename_label",
+            json!({"project": uuid(HOME), "label": uuid(URGENT), "name": "Now"}),
+        ),
+        (
+            "rename_checklist_item",
+            json!({"task": task, "item": uuid(0x500), "text": "Fill the can"}),
+        ),
+        ("merge_notes", json!({"task": task, "text": "Not too much"})),
+        (
             "set_assignee",
             json!({"task": task, "person": uuid(EDITOR), "assigned": true}),
         ),
@@ -301,11 +325,235 @@ fn every_change() -> Vec<(&'static str, Value)> {
             json!({"task": task, "item": uuid(0x500), "done": true}),
         ),
         ("move_task", json!({"task": task, "column": uuid(DOING)})),
+        (
+            "remove_checklist_item",
+            json!({"task": task, "item": uuid(0x500)}),
+        ),
+        (
+            "remove_column",
+            json!({"project": uuid(HOME), "column": uuid(DOING)}),
+        ),
+        (
+            "remove_label",
+            json!({"project": uuid(HOME), "label": uuid(URGENT)}),
+        ),
         ("complete_task", json!({"task": task})),
         ("reopen_task", json!({"task": task})),
         ("delete_task", json!({"task": task})),
         ("restore_task", json!({"task": task})),
     ]
+}
+
+fn every_change_for_owners() -> Vec<(&'static str, Value)> {
+    vec![
+        (
+            "update_project",
+            json!({"project": uuid(HOME), "name": "House"}),
+        ),
+        (
+            "share_project",
+            json!({"project": uuid(HOME), "person": uuid(STRANGER), "role": "viewer"}),
+        ),
+        (
+            "remove_member",
+            json!({"project": uuid(HOME), "person": uuid(STRANGER)}),
+        ),
+    ]
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn only_owners_can_share_or_rename_a_project_from_claude(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let path = format!("/v1/projects/{}/sync", uuid(HOME));
+    for (tool, arguments) in every_change_for_owners() {
+        let before = api.get(ALLAN, &path).await.body;
+        let hidden = call(&api, OUTSIDER, tool, arguments.clone()).await;
+        assert_eq!(complaint(&hidden), "not found", "{tool}");
+        for member in [VIEWER, EDITOR] {
+            let refused = call(&api, member, tool, arguments.clone()).await;
+            assert!(complaint(&refused).contains("your role"), "{tool}");
+        }
+        assert_eq!(api.get(ALLAN, &path).await.body, before, "{tool}");
+        must_call(&api, ALLAN, tool, arguments).await;
+        assert_ne!(api.get(ALLAN, &path).await.body, before, "{tool}");
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn sharing_needs_its_own_permission_from_claude_and_over_rest(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let with_person = json!({"project": uuid(HOME), "person": uuid(STRANGER), "role": "editor"});
+    let write = mcp_token(&api, ALLAN, "sysler:read sysler:write");
+    let sharing = [
+        ("share_project", with_person.clone()),
+        (
+            "remove_member",
+            json!({"project": uuid(HOME), "person": uuid(PARTNER)}),
+        ),
+        ("list_people", json!({})),
+    ];
+    for (tool, arguments) in sharing {
+        let refused = call_with(&api, &write, tool, arguments).await;
+        assert!(complaint(&refused).contains("sysler:share"), "{tool}");
+    }
+    let share_only = mcp_token(&api, ALLAN, "sysler:read sysler:share");
+    let shared = call_with(&api, &share_only, "share_project", with_person).await;
+    assert!(is_success(&shared), "{shared}");
+    let new = json!({"project": uuid(HOME), "title": "New"});
+    let refused = call_with(&api, &share_only, "create_task", new).await;
+    assert!(complaint(&refused).contains("sysler:write"));
+
+    let mut claims = api.issuer.claims(&uuid(ALLAN));
+    let mut rest = |scope: &str| {
+        claims["scope"] = json!(scope);
+        api.issuer.token(&claims)
+    };
+    let (write, share_only) = (rest("sysler:write"), rest("sysler:share"));
+    let sharing = share(HOME, OUTSIDER, "viewer");
+    let writing = create_task(HOME, 0x900, "New");
+    for (id, token, action, expected) in [
+        (900, &write, &sharing, StatusCode::FORBIDDEN),
+        (901, &share_only, &writing, StatusCode::FORBIDDEN),
+        (902, &write, &writing, StatusCode::OK),
+        (903, &share_only, &sharing, StatusCode::OK),
+    ] {
+        let reply = api.act_with(token, id, action.clone()).await;
+        assert_eq!(reply.status, expected, "{id}: {}", reply.body);
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn claude_has_a_tool_for_every_kind_of_action(pool: PgPool) {
+    let api = Api::new(pool.clone()).await;
+    let new = json!({"name": "Home", "columns": ["To do", "Done"], "last_column_means_done": true, "labels": ["Urgent"]});
+    let project = must_call(&api, ALLAN, "create_project", new).await["project"].clone();
+    let (home, column, label) = (
+        &project["id"],
+        &project["columns"][0]["id"],
+        &project["labels"][0]["id"],
+    );
+    let garden =
+        must_call(&api, ALLAN, "create_project", json!({"name": "Garden"})).await["project"]["id"]
+            .clone();
+    let due = json!({"date": "2027-01-31", "zone": "Europe/Copenhagen"});
+    let new = json!({
+        "project": home, "title": "Bins", "notes": "Both", "priority": "high", "due": due,
+        "repeat": {"every": 1, "unit": "weeks"}, "reminder": {"minutes_before": 0},
+        "labels": [label], "assignees": [uuid(ALLAN)], "checklist": ["Paper"],
+    });
+    let task = must_call(&api, ALLAN, "create_task", new).await["task"].clone();
+    let (id, item) = (&task["id"], &task["checklist"][0]["id"]);
+    for (tool, arguments) in [
+        (
+            "update_task",
+            json!({"task": id, "title": "Take out the bins"}),
+        ),
+        (
+            "rename_checklist_item",
+            json!({"task": id, "item": item, "text": "Glass"}),
+        ),
+        (
+            "set_checklist_item_done",
+            json!({"task": id, "item": item, "done": true}),
+        ),
+        ("remove_checklist_item", json!({"task": id, "item": item})),
+        ("merge_notes", json!({"task": id, "text": "Every week"})),
+        ("move_task", json!({"task": id, "column": column})),
+        ("move_task", json!({"task": id, "project": garden})),
+        ("complete_task", json!({"task": id})),
+        ("reopen_task", json!({"task": id})),
+        ("delete_task", json!({"task": id})),
+        ("restore_task", json!({"task": id})),
+        (
+            "undo",
+            json!({"actions": task["notes"]["current"]["written_by"]}),
+        ),
+        (
+            "share_project",
+            json!({"project": home, "person": uuid(PARTNER), "role": "editor"}),
+        ),
+        (
+            "remove_member",
+            json!({"project": home, "person": uuid(PARTNER)}),
+        ),
+        (
+            "update_column",
+            json!({"project": home, "column": column, "name": "Soon", "after": project["columns"][1]["id"]}),
+        ),
+        ("remove_column", json!({"project": home, "column": column})),
+        (
+            "rename_label",
+            json!({"project": home, "label": label, "name": "Now"}),
+        ),
+        ("remove_label", json!({"project": home, "label": label})),
+        (
+            "update_project",
+            json!({"project": home, "name": "House", "archived": true}),
+        ),
+    ] {
+        let reply = call(&api, ALLAN, tool, arguments).await;
+        assert!(is_success(&reply) || tool == "undo", "{tool}: {reply}");
+    }
+    let new = json!({"project": garden, "title": "Mistake"});
+    let mistake = must_call(&api, ALLAN, "create_task", new).await;
+    must_call(&api, ALLAN, "undo", json!({"actions": mistake["actions"]})).await;
+
+    let used: BTreeSet<String> =
+        sqlx::query_scalar("SELECT DISTINCT submission -> 'action' ->> 'type' FROM actions")
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+            .into_iter()
+            .collect();
+    let every_kind: BTreeSet<String> = every_kind_of_action()
+        .iter()
+        .map(|action| action["type"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(used, every_kind);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn columns_go_where_they_are_put_and_one_can_mean_done(pool: PgPool) {
+    let api = Api::new(pool).await;
+    let new = json!({"name": "Work", "columns": ["To do", "Done"]});
+    let project = must_call(&api, ALLAN, "create_project", new).await["project"].clone();
+    let (home, to_do, done) = (
+        &project["id"],
+        &project["columns"][0]["id"],
+        &project["columns"][1]["id"],
+    );
+    let doing = json!({"project": home, "name": "Doing", "after": to_do});
+    must_call(&api, ALLAN, "add_column", doing).await;
+    let last = json!({"project": home, "name": "Someday"});
+    let project = must_call(&api, ALLAN, "add_column", last).await["project"].clone();
+    let someday = &project["columns"][3]["id"];
+    let first = json!({"project": home, "column": someday, "first": true});
+    must_call(&api, ALLAN, "update_column", first).await;
+    let means_done = json!({"project": home, "column": done, "means_done": true});
+    let project = must_call(&api, ALLAN, "update_column", means_done).await["project"].clone();
+    let columns: Vec<_> = project["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|column| {
+            (
+                column["name"].as_str().unwrap(),
+                column["means_done"] == true,
+            )
+        })
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            ("Someday", false),
+            ("To do", false),
+            ("Doing", false),
+            ("Done", true)
+        ]
+    );
+    let after_itself = json!({"project": home, "column": done, "after": done});
+    let refused = call(&api, ALLAN, "update_column", after_itself).await;
+    assert_eq!(complaint(&refused), "not found");
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
@@ -379,7 +627,7 @@ async fn no_tool_reveals_another_persons_private_project(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
-async fn tools_are_marked_and_none_manages_members_or_access(pool: PgPool) {
+async fn tools_are_marked_so_that_claude_knows_what_to_ask_about(pool: PgPool) {
     let api = Api::new(pool).await;
     let token = mcp_token(&api, ALLAN, "sysler:read");
     let reply = rpc(&api, Some(&token), "tools/list", json!({})).await.body;
@@ -398,6 +646,7 @@ async fn tools_are_marked_and_none_manages_members_or_access(pool: PgPool) {
         [
             "get_reminder_channel",
             "get_task",
+            "list_people",
             "list_projects",
             "list_tasks",
             "search_tasks"
@@ -405,13 +654,29 @@ async fn tools_are_marked_and_none_manages_members_or_access(pool: PgPool) {
     );
     assert_eq!(
         named("destructiveHint"),
-        ["delete_task", "undo", "update_task"]
+        [
+            "delete_task",
+            "merge_notes",
+            "remove_checklist_item",
+            "remove_column",
+            "remove_label",
+            "remove_member",
+            "rename_checklist_item",
+            "rename_label",
+            "share_project",
+            "undo",
+            "update_column",
+            "update_project",
+            "update_task"
+        ]
     );
     let mut expected: Vec<_> = every_change().iter().map(|(tool, _)| *tool).collect();
+    expected.extend(every_change_for_owners().iter().map(|(tool, _)| *tool));
     expected.extend([
         "create_project",
         "get_reminder_channel",
         "get_task",
+        "list_people",
         "list_projects",
         "list_tasks",
         "search_tasks",
@@ -475,7 +740,7 @@ async fn without_a_token_claude_is_told_where_to_sign_in(pool: PgPool) {
     assert_eq!(metadata["authorization_servers"], json!([api.issuer.url]));
     assert_eq!(
         metadata["scopes_supported"],
-        json!(["sysler:read", "sysler:write"])
+        json!(["sysler:read", "sysler:write", "sysler:share"])
     );
 }
 

@@ -169,13 +169,14 @@ pub fn router(pool: PgPool, sign_in: SignIn, ntfy: Option<Ntfy>) -> Router {
 )]
 async fn submit_action(
     State(store): State<Store>,
-    Writer(actor): Writer,
+    Writer(caller): Writer,
     body: Result<Json<NewAction>, JsonRejection>,
 ) -> Result<Json<Outcome>, ApiError> {
     let Json(NewAction { id, action }) = body?;
+    caller.check_may_submit(&action)?;
     let submission = Submission {
         id,
-        actor,
+        actor: caller.user,
         at: Timestamp::now(),
         action,
     };

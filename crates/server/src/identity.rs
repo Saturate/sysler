@@ -2,7 +2,7 @@ use axum::{
     extract::{FromRef, FromRequestParts},
     http::{HeaderMap, header::AUTHORIZATION, request::Parts},
 };
-use domain::UserId;
+use domain::{Action, UserId};
 
 use crate::{
     auth::{AuthError, Authenticator},
@@ -11,10 +11,11 @@ use crate::{
 };
 
 pub struct Reader(pub UserId);
-pub struct Writer(pub UserId);
+pub struct Writer(pub SignedIn);
 
 pub const READ: &str = "sysler:read";
 pub const WRITE: &str = "sysler:write";
+pub const SHARE: &str = "sysler:share";
 
 impl<S> FromRequestParts<S> for Reader
 where
@@ -25,7 +26,9 @@ where
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
-        signed_in(parts, state, READ).await.map(Self)
+        signed_in(parts, state, &[READ])
+            .await
+            .map(|caller| Self(caller.user))
     }
 }
 
@@ -38,31 +41,55 @@ where
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
-        signed_in(parts, state, WRITE).await.map(Self)
+        signed_in(parts, state, &[WRITE, SHARE]).await.map(Self)
     }
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct SignedIn {
     pub user: UserId,
-    pub may_write: bool,
+    may_write: bool,
+    may_share: bool,
 }
 
-async fn signed_in<S>(parts: &Parts, state: &S, scope: &'static str) -> Result<UserId, ApiError>
+impl SignedIn {
+    pub fn check_may_share(&self) -> Result<(), ApiError> {
+        if self.may_share {
+            Ok(())
+        } else {
+            Err(ApiError::MissingScope(SHARE))
+        }
+    }
+
+    pub fn check_may_submit(&self, action: &Action) -> Result<(), ApiError> {
+        if action.changes_access() {
+            self.check_may_share()
+        } else if self.may_write {
+            Ok(())
+        } else {
+            Err(ApiError::MissingScope(WRITE))
+        }
+    }
+}
+
+async fn signed_in<S>(
+    parts: &Parts,
+    state: &S,
+    any_of: &[&'static str],
+) -> Result<SignedIn, ApiError>
 where
     Store: FromRef<S>,
     Authenticator: FromRef<S>,
 {
     let (authenticator, store) = (Authenticator::from_ref(state), Store::from_ref(state));
-    let caller = sign_in(&authenticator, &store, &parts.headers, scope).await?;
-    Ok(caller.user)
+    sign_in(&authenticator, &store, &parts.headers, any_of).await
 }
 
 pub async fn sign_in(
     authenticator: &Authenticator,
     store: &Store,
     headers: &HeaderMap,
-    scope: &'static str,
+    any_of: &[&'static str],
 ) -> Result<SignedIn, ApiError> {
     let token = bearer_token(headers).ok_or(ApiError::SignInNeeded)?;
     let identity = authenticator
@@ -72,12 +99,14 @@ pub async fn sign_in(
             AuthError::InvalidToken => ApiError::InvalidToken,
             AuthError::SignInUnavailable => ApiError::SignInUnavailable,
         })?;
-    if !identity.may(scope) {
-        return Err(ApiError::MissingScope(scope));
+    if !any_of.iter().any(|scope| identity.may(scope)) {
+        let missing = any_of.first().copied().unwrap_or(READ);
+        return Err(ApiError::MissingScope(missing));
     }
     Ok(SignedIn {
         user: store.user_for(&identity).await?,
         may_write: identity.may(WRITE),
+        may_share: identity.may(SHARE),
     })
 }
 

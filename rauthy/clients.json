@@ -18,7 +18,8 @@
       "profile",
       "email",
       "sysler:read",
-      "sysler:write"
+      "sysler:write",
+      "sysler:share"
     ],
     "default_scopes": [
       "openid"
@@ -51,14 +52,16 @@
       "profile",
       "email",
       "sysler:read",
-      "sysler:write"
+      "sysler:write",
+      "sysler:share"
     ],
     "default_scopes": [
       "openid",
       "profile",
       "email",
       "sysler:read",
-      "sysler:write"
+      "sysler:write",
+      "sysler:share"
     ],
     "restrict_group_prefix": "household",
     "enabled": true,

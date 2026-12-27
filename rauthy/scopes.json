@@ -4,5 +4,8 @@
   },
   {
     "name": "sysler:write"
+  },
+  {
+    "name": "sysler:share"
   }
 ]

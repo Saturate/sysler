@@ -20,7 +20,13 @@ It listens on `127.0.0.1:8445`, set by `LISTEN_ADDRESS`. The API is described at
 
 ## Sign in
 
-Sysler stores no passwords. Every request needs an access token from a sign-in server listed in `TRUSTED_ISSUERS`, with the scope `sysler:read` or `sysler:write`. You can share a project with anyone who has signed in once.
+Sysler stores no passwords. Every request needs an access token from a sign-in server listed in `TRUSTED_ISSUERS`, with the permission for what it does:
+
+- `sysler:read`: see your projects and tasks
+- `sysler:write`: change projects, boards and tasks
+- `sysler:share`: add and remove project members and change their roles
+
+A permission never gives more than your role in a project does: only an owner can share it. You can share a project with anyone who has signed in once.
 
 The `rauthy` container is for local use only. Its people, passwords and client secrets are test values in `rauthy/`, and recreating it gives everyone a new ID. To get a token:
 
@@ -40,7 +46,9 @@ claude mcp add --transport http sysler http://localhost:8445/mcp
 claude mcp login sysler
 ```
 
-Claude acts as the person who signs in. A token for the REST API is refused at `/mcp`, and the other way around. Claude cannot add or remove project members. `delete_task` puts a task in the trash, where it stays for 30 days.
+The sign-in page always lets Claude read. Open "transmission of my data" on that page and tick `sysler:write` and `sysler:share` if you want to allow those too. To change it later, sign in again.
+
+Claude acts as the person who signs in. A token for the REST API is refused at `/mcp`, and the other way around. `delete_task` puts a task in the trash, where it stays for 30 days.
 
 ## Sync
 
