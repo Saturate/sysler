@@ -1,0 +1,325 @@
+#![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
+
+mod common;
+
+use std::collections::BTreeSet;
+
+use common::*;
+use domain::{
+    Action, Cadence, ChecklistItemId, Every, Priority, Refusal, RepeatRule, Role, State, UserId,
+};
+use uuid::Uuid;
+
+fn user(n: u128) -> UserId {
+    UserId::from(Uuid::from_u128(n))
+}
+
+const OWNER: u128 = 1;
+const EDITOR: u128 = 2;
+const VIEWER: u128 = 3;
+const FORMER_MEMBER: u128 = 4;
+const STRANGER: u128 = 5;
+const SECOND_OWNER: u128 = 6;
+
+fn item(n: u128) -> ChecklistItemId {
+    ChecklistItemId::from(Uuid::from_u128(n))
+}
+
+fn act(state: &mut State, id: u128, actor: UserId, action: Action) {
+    state.apply(submission(id, actor, action)).unwrap();
+}
+
+fn set_member(n: u128, role: Role) -> Action {
+    Action::SetMember {
+        project: project_id(1),
+        user: user(n),
+        role,
+    }
+}
+
+fn add_item(n: u128) -> Action {
+    Action::AddChecklistItem {
+        task: task_id(1),
+        item: item(n),
+        text: title("Step"),
+    }
+}
+
+fn shared_project() -> State {
+    let mut state = State::default();
+    let owner = user(OWNER);
+    let create = Action::CreateProject {
+        project: project_id(1),
+        name: title("Home"),
+    };
+    act(&mut state, 1, owner, create);
+    let task = Action::CreateTask {
+        project: project_id(1),
+        task: task_id(1),
+        title: title("Water plants"),
+    };
+    act(&mut state, 2, owner, task);
+    let due = Action::SetDue {
+        task: task_id(1),
+        due: edit(None, Some(all_day("2027-01-08"))),
+    };
+    act(&mut state, 3, owner, due);
+    for n in [EDITOR, VIEWER, FORMER_MEMBER] {
+        act(&mut state, 10 + n, owner, set_member(n, Role::Editor));
+    }
+    act(&mut state, 20, owner, set_member(SECOND_OWNER, Role::Owner));
+    for n in [OWNER, EDITOR, VIEWER, FORMER_MEMBER] {
+        act(&mut state, 100 + n, user(n), add_item(n));
+    }
+    act(&mut state, 30, owner, set_member(VIEWER, Role::Viewer));
+    let remove = Action::RemoveMember {
+        project: project_id(1),
+        user: user(FORMER_MEMBER),
+    };
+    act(&mut state, 31, owner, remove);
+    state
+}
+
+struct Rule {
+    lowest_role: Role,
+    action: fn(actor: u128) -> Action,
+}
+
+fn rule(lowest_role: Role, action: fn(u128) -> Action) -> Rule {
+    Rule {
+        lowest_role,
+        action,
+    }
+}
+
+fn rules() -> Vec<Rule> {
+    vec![
+        rule(Role::Owner, |_| Action::RenameProject {
+            project: project_id(1),
+            name: edit(title("Home"), title("House")),
+        }),
+        rule(Role::Owner, |_| Action::ArchiveProject {
+            project: project_id(1),
+            archived: true,
+        }),
+        rule(Role::Owner, |_| set_member(STRANGER, Role::Viewer)),
+        rule(Role::Owner, |_| Action::RemoveMember {
+            project: project_id(1),
+            user: user(SECOND_OWNER),
+        }),
+        rule(Role::Viewer, |actor| Action::RemoveMember {
+            project: project_id(1),
+            user: user(actor),
+        }),
+        rule(Role::Editor, |_| Action::CreateTask {
+            project: project_id(1),
+            task: task_id(2),
+            title: title("Buy soil"),
+        }),
+        rule(Role::Editor, |_| Action::SetTitle {
+            task: task_id(1),
+            title: edit(title("Water plants"), title("Water cactus")),
+        }),
+        rule(Role::Editor, |_| Action::SetDue {
+            task: task_id(1),
+            due: edit(Some(all_day("2027-01-08")), None),
+        }),
+        rule(Role::Editor, |_| Action::SetRepeat {
+            task: task_id(1),
+            repeat: edit(
+                None,
+                Some(RepeatRule::FromDue {
+                    every: Every::new(1).unwrap(),
+                    cadence: Cadence::Daily,
+                }),
+            ),
+        }),
+        rule(Role::Editor, |_| Action::SetPriority {
+            task: task_id(1),
+            priority: edit(Priority::Normal, Priority::High),
+        }),
+        rule(Role::Editor, |_| Action::CompleteTask {
+            task: task_id(1),
+            completed_at: at(NOON),
+        }),
+        rule(Role::Editor, |_| Action::ReopenTask { task: task_id(1) }),
+        rule(Role::Editor, |_| add_item(50)),
+        rule(Role::Editor, |_| Action::RenameChecklistItem {
+            task: task_id(1),
+            item: item(OWNER),
+            text: edit(title("Step"), title("First step")),
+        }),
+        rule(Role::Editor, |_| Action::SetChecklistItemDone {
+            task: task_id(1),
+            item: item(OWNER),
+            done: true,
+        }),
+        rule(Role::Editor, |_| Action::RemoveChecklistItem {
+            task: task_id(1),
+            item: item(OWNER),
+        }),
+        rule(Role::Editor, |actor| Action::Undo {
+            action: action_id(100 + actor),
+        }),
+    ]
+}
+
+const ACTIONS_THAT_NEED_A_ROLE: usize = 16;
+
+fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
+    Some(match action {
+        Action::CreateProject { .. } => return None,
+        Action::RenameProject { .. } => 0,
+        Action::ArchiveProject { .. } => 1,
+        Action::SetMember { .. } => 2,
+        Action::RemoveMember { .. } => 3,
+        Action::CreateTask { .. } => 4,
+        Action::SetTitle { .. } => 5,
+        Action::SetDue { .. } => 6,
+        Action::SetRepeat { .. } => 7,
+        Action::SetPriority { .. } => 8,
+        Action::CompleteTask { .. } => 9,
+        Action::ReopenTask { .. } => 10,
+        Action::AddChecklistItem { .. } => 11,
+        Action::RenameChecklistItem { .. } => 12,
+        Action::SetChecklistItemDone { .. } => 13,
+        Action::RemoveChecklistItem { .. } => 14,
+        Action::Undo { .. } => 15,
+    })
+}
+
+#[test]
+fn the_permission_table_covers_every_action() {
+    let covered: BTreeSet<_> = rules()
+        .iter()
+        .filter_map(|rule| number_among_actions_that_need_a_role(&(rule.action)(OWNER)))
+        .collect();
+    assert_eq!(covered, (0..ACTIONS_THAT_NEED_A_ROLE).collect());
+}
+
+#[test]
+fn every_action_is_allowed_from_its_lowest_role_and_up() {
+    let members = [
+        (OWNER, Role::Owner),
+        (EDITOR, Role::Editor),
+        (VIEWER, Role::Viewer),
+    ];
+    for rule in rules() {
+        for (actor, role) in members {
+            let action = (rule.action)(actor);
+            let result = shared_project().apply(submission(500, user(actor), action.clone()));
+            if role >= rule.lowest_role {
+                assert!(result.is_ok(), "{role:?} {action:?}: {result:?}");
+            } else {
+                assert_eq!(result, Err(Refusal::NotAllowed), "{role:?} {action:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn someone_without_access_gets_the_same_answer_as_for_something_that_does_not_exist() {
+    for rule in rules() {
+        for outsider in [FORMER_MEMBER, STRANGER] {
+            let action = (rule.action)(outsider);
+            let attempt = || submission(500, user(outsider), action.clone());
+            let hidden = shared_project().apply(attempt());
+            let missing = State::default().apply(attempt());
+            if outsider == FORMER_MEMBER && matches!(action, Action::Undo { .. }) {
+                assert_eq!(hidden, Err(Refusal::NotFound));
+            } else {
+                assert!(hidden.is_err(), "{action:?}");
+                assert_eq!(hidden, missing, "{action:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_new_project_is_private_to_the_person_who_made_it() {
+    let mut state = State::default();
+    let create = Action::CreateProject {
+        project: project_id(9),
+        name: title("Surprise party"),
+    };
+    act(&mut state, 1, user(OWNER), create);
+    let task = Action::CreateTask {
+        project: project_id(9),
+        task: task_id(9),
+        title: title("Order cake"),
+    };
+    act(&mut state, 2, user(OWNER), task);
+
+    let owner = state.viewed_by(user(OWNER));
+    assert_eq!(
+        owner.project(project_id(9)).unwrap().role_of(user(OWNER)),
+        Some(Role::Owner)
+    );
+    assert_eq!(owner.tasks().count(), 1);
+    assert_eq!(owner.history(task_id(9)).count(), 1);
+
+    let other = state.viewed_by(user(EDITOR));
+    assert_eq!(other.projects().count(), 0);
+    assert_eq!(other.project(project_id(9)), None);
+    assert_eq!(other.tasks().count(), 0);
+    assert_eq!(other.task(task_id(9)), None);
+    assert_eq!(other.history(task_id(9)).count(), 0);
+}
+
+#[test]
+fn a_viewer_can_read_and_a_removed_member_cannot() {
+    let state = shared_project();
+    assert!(state.viewed_by(user(VIEWER)).task(task_id(1)).is_some());
+    assert!(
+        state
+            .viewed_by(user(FORMER_MEMBER))
+            .task(task_id(1))
+            .is_none()
+    );
+    assert_eq!(state.viewed_by(user(FORMER_MEMBER)).projects().count(), 0);
+}
+
+#[test]
+fn a_project_always_keeps_an_owner() {
+    let mut state = State::default();
+    let create = Action::CreateProject {
+        project: project_id(1),
+        name: title("Home"),
+    };
+    act(&mut state, 1, user(OWNER), create);
+    act(&mut state, 2, user(OWNER), set_member(EDITOR, Role::Editor));
+    let leave = Action::RemoveMember {
+        project: project_id(1),
+        user: user(OWNER),
+    };
+    let step_down = set_member(OWNER, Role::Editor);
+    assert_eq!(
+        state.apply(submission(3, user(OWNER), leave.clone())),
+        Err(Refusal::LastOwner)
+    );
+    assert_eq!(
+        state.apply(submission(4, user(OWNER), step_down)),
+        Err(Refusal::LastOwner)
+    );
+    act(&mut state, 5, user(OWNER), set_member(EDITOR, Role::Owner));
+    act(&mut state, 6, user(OWNER), leave);
+    assert_eq!(state.viewed_by(user(OWNER)).projects().count(), 0);
+}
+
+#[test]
+fn undo_does_not_change_who_has_access() {
+    let mut state = shared_project();
+    act(
+        &mut state,
+        500,
+        user(OWNER),
+        set_member(STRANGER, Role::Viewer),
+    );
+    let undo = Action::Undo {
+        action: action_id(500),
+    };
+    assert_eq!(
+        state.apply(submission(501, user(OWNER), undo)),
+        Err(Refusal::NothingToUndo)
+    );
+}

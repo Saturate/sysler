@@ -1,21 +1,27 @@
+mod access;
 mod action;
 mod change;
 mod checklist;
 mod id;
+mod plan;
+mod project;
 mod repeat;
 mod series;
 mod state;
 mod task;
 mod title;
+mod view;
 
 pub use action::{Action, Edit, Submission};
-pub use change::{Change, ChangeKind, Conflict, Field, Outcome, Swap, TaskEdit};
+pub use change::{Change, Conflict, Field, Outcome, Swap, TaskChange, TaskChangeKind, TaskEdit};
 pub use checklist::{ChecklistChange, ChecklistItem};
-pub use id::{ActionId, ChecklistItemId, SeriesId, TaskId, UserId};
+pub use id::{ActionId, ChecklistItemId, ProjectId, SeriesId, TaskId, UserId};
+pub use project::{Project, ProjectChange, ProjectChangeKind, Role};
 pub use repeat::{
     Cadence, DayOfMonth, DayOfYear, Every, OutsideCalendar, RepeatRule, Unit, Weekdays,
 };
 pub use series::Repeat;
-pub use state::{HistoryEntry, Refusal, State};
+pub use state::{Refusal, State};
 pub use task::{Due, Priority, Status, Task};
 pub use title::{InvalidTitle, Title};
+pub use view::{HistoryEntry, View};

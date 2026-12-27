@@ -5,7 +5,8 @@
 #![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
 
 use domain::{
-    Action, ActionId, Due, Edit, Outcome, Refusal, State, Submission, TaskId, Title, UserId,
+    Action, ActionId, Due, Edit, Outcome, ProjectId, Refusal, Role, State, Submission, TaskId,
+    Title, UserId,
 };
 use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use uuid::Uuid;
@@ -20,6 +21,30 @@ pub fn task_id(n: u128) -> TaskId {
 
 pub fn allan() -> UserId {
     UserId::from(Uuid::from_u128(1))
+}
+
+pub fn partner() -> UserId {
+    UserId::from(Uuid::from_u128(2))
+}
+
+pub fn project_id(n: u128) -> ProjectId {
+    ProjectId::from(Uuid::from_u128(n))
+}
+
+pub fn home() -> State {
+    let mut state = State::default();
+    let create = Action::CreateProject {
+        project: project_id(1),
+        name: title("Home"),
+    };
+    let share = Action::SetMember {
+        project: project_id(1),
+        user: partner(),
+        role: Role::Editor,
+    };
+    submit(&mut state, 1001, create).unwrap();
+    submit(&mut state, 1002, share).unwrap();
+    state
 }
 
 pub fn title(text: &str) -> Title {

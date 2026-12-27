@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use domain::{
     Action, Cadence, ChecklistItemId, DayOfMonth, Due, Every, Outcome, Refusal, RepeatRule, State,
-    Status, Task, Unit, UserId, Weekdays,
+    Status, Task, Unit, Weekdays,
 };
 use jiff::civil::Weekday;
 use uuid::Uuid;
@@ -72,8 +72,9 @@ fn tick(n: u128) -> Action {
 }
 
 fn repeating(due: Due, rule: RepeatRule) -> State {
-    let mut state = State::default();
+    let mut state = home();
     let create = Action::CreateTask {
+        project: project_id(1),
         task: task_id(1),
         title: title("Clean filter"),
     };
@@ -84,11 +85,12 @@ fn repeating(due: Due, rule: RepeatRule) -> State {
 }
 
 fn snapshot(state: &State) -> Vec<Task> {
-    state.tasks().cloned().collect()
+    state.viewed_by(allan()).tasks().cloned().collect()
 }
 
 fn open_tasks(state: &State) -> Vec<&Task> {
     state
+        .viewed_by(allan())
         .tasks()
         .filter(|task| task.status == Status::Open)
         .collect()
@@ -114,7 +116,7 @@ fn completing_a_repeating_task_opens_the_next_one() {
     assert_eq!(next.title, title("Clean filter"));
     assert!(next.repeat.is_some());
     assert!(matches!(
-        state.task(task_id(1)).unwrap().status,
+        state.viewed_by(allan()).task(task_id(1)).unwrap().status,
         Status::Done { .. }
     ));
 }
@@ -122,12 +124,12 @@ fn completing_a_repeating_task_opens_the_next_one() {
 #[test]
 fn two_devices_completing_the_same_repeat_create_one_next_task() {
     let mut state = repeating(all_day("2026-12-31"), monthly_on_31());
-    let partner = UserId::from(Uuid::from_u128(2));
+    let partner = partner();
     submit(&mut state, 10, complete(task_id(1), "2026-12-31T12:00:00Z")).unwrap();
     let other = submission(11, partner, complete(task_id(1), "2026-12-31T12:05:00Z"));
     let outcome = state.apply(other).unwrap();
     assert_eq!(outcome, Outcome::default());
-    assert_eq!(state.tasks().count(), 2);
+    assert_eq!(state.viewed_by(allan()).tasks().count(), 2);
 }
 
 #[test]
@@ -151,7 +153,7 @@ fn completing_a_task_moved_back_a_cycle_still_creates_the_next() {
     submit(&mut state, 11, move_back).unwrap();
     complete_open(&mut state, 12, "2026-12-19T13:00:00Z");
     assert_ne!(only_open(&state).id, second);
-    assert_eq!(state.tasks().count(), 3);
+    assert_eq!(state.viewed_by(allan()).tasks().count(), 3);
 }
 
 #[test]
@@ -165,7 +167,7 @@ fn checklist_resets_on_the_next_occurrence() {
     let next = only_open(&state);
     assert_eq!(next.checklist.len(), 2);
     assert!(next.checklist.iter().all(|item| !item.done));
-    assert!(state.task(task_id(1)).unwrap().checklist[0].done);
+    assert!(state.viewed_by(allan()).task(task_id(1)).unwrap().checklist[0].done);
 }
 
 #[test]
@@ -186,7 +188,7 @@ fn a_task_can_be_completed_again_after_an_undo() {
     complete_open(&mut state, 10, "2026-12-31T12:00:00Z");
     submit(&mut state, 11, undo(10)).unwrap();
     complete_open(&mut state, 12, "2026-12-31T12:30:00Z");
-    assert_eq!(state.tasks().count(), 2);
+    assert_eq!(state.viewed_by(allan()).tasks().count(), 2);
     assert_eq!(only_open(&state).due, Some(all_day("2027-01-31")));
 }
 
@@ -214,7 +216,7 @@ fn undo_leaves_later_changes_to_other_fields_alone() {
     submit(&mut state, 4, rename).unwrap();
     submit(&mut state, 5, add_item(1, "Unplug")).unwrap();
     submit(&mut state, 6, undo(4)).unwrap();
-    let task = state.task(task_id(1)).unwrap();
+    let task = state.viewed_by(allan()).task(task_id(1)).unwrap();
     assert_eq!(task.title, title("Clean filter"));
     assert_eq!(task.checklist.len(), 1);
 }
@@ -234,7 +236,7 @@ fn an_action_is_undone_once() {
 #[test]
 fn you_can_only_undo_your_own_actions() {
     let mut state = repeating(all_day("2026-12-31"), monthly_on_31());
-    let partner = UserId::from(Uuid::from_u128(2));
+    let partner = partner();
     let theirs = state.apply(submission(20, partner, undo(3)));
     let unknown = state.apply(submission(21, partner, undo(999)));
     assert_eq!(theirs, Err(Refusal::NothingToUndo));
@@ -253,7 +255,15 @@ fn undoing_a_removed_checklist_item_puts_it_back_in_place() {
         item: item(2),
     };
     submit(&mut state, 10, remove).unwrap();
-    assert_eq!(state.task(task_id(1)).unwrap().checklist.len(), 2);
+    assert_eq!(
+        state
+            .viewed_by(allan())
+            .task(task_id(1))
+            .unwrap()
+            .checklist
+            .len(),
+        2
+    );
     submit(&mut state, 11, undo(10)).unwrap();
     assert_eq!(snapshot(&state), before);
 }
@@ -269,7 +279,7 @@ fn a_checklist_item_can_be_renamed() {
     };
     submit(&mut state, 5, rename).unwrap();
     assert_eq!(
-        state.task(task_id(1)).unwrap().checklist[0].text,
+        state.viewed_by(allan()).task(task_id(1)).unwrap().checklist[0].text,
         title("Switch off")
     );
 }
@@ -340,7 +350,7 @@ fn reopening_an_old_occurrence_does_not_start_a_second_series() {
     complete_open(&mut state, 10, "2026-12-31T12:00:00Z");
     submit(&mut state, 11, Action::ReopenTask { task: task_id(1) }).unwrap();
     submit(&mut state, 12, complete(task_id(1), "2027-01-02T12:00:00Z")).unwrap();
-    assert_eq!(state.tasks().count(), 2);
+    assert_eq!(state.viewed_by(allan()).tasks().count(), 2);
 }
 
 #[test]

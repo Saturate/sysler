@@ -1,4 +1,6 @@
-use crate::{ChecklistChange, Due, Priority, Repeat, Status, Task, TaskId, Title};
+use crate::{
+    ChecklistChange, Due, Priority, ProjectChange, ProjectId, Repeat, Status, Task, TaskId, Title,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Outcome {
@@ -7,13 +9,20 @@ pub struct Outcome {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Change {
-    pub task: TaskId,
-    pub kind: ChangeKind,
+pub enum Change {
+    Project(ProjectChange),
+    Task(TaskChange),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ChangeKind {
+pub struct TaskChange {
+    pub project: ProjectId,
+    pub task: TaskId,
+    pub kind: TaskChangeKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TaskChangeKind {
     Created(Box<Task>),
     Removed(Box<Task>),
     Edited(TaskEdit),
@@ -47,6 +56,7 @@ pub enum Field {
     Repeat,
     Priority,
     ChecklistItem,
+    ProjectName,
 }
 
 impl<T: Clone> Swap<T> {
@@ -58,24 +68,24 @@ impl<T: Clone> Swap<T> {
     }
 }
 
-impl Change {
-    pub(crate) fn inverse(&self) -> Self {
+impl TaskChange {
+    pub(crate) fn inverse(&self, project: ProjectId) -> Self {
         Self {
+            project,
             task: self.task,
             kind: match &self.kind {
-                ChangeKind::Created(task) => ChangeKind::Removed(task.clone()),
-                ChangeKind::Removed(task) => ChangeKind::Created(task.clone()),
-                ChangeKind::Edited(edit) => ChangeKind::Edited(edit.inverse()),
+                TaskChangeKind::Created(task) => TaskChangeKind::Removed(task.clone()),
+                TaskChangeKind::Removed(task) => TaskChangeKind::Created(task.clone()),
+                TaskChangeKind::Edited(edit) => TaskChangeKind::Edited(edit.inverse()),
             },
         }
     }
 
-    pub(crate) fn starts_from(&self, current: Option<&Task>) -> bool {
-        match (&self.kind, current) {
-            (ChangeKind::Created(_), None) => true,
-            (ChangeKind::Removed(expected), Some(task)) => **expected == *task,
-            (ChangeKind::Edited(edit), Some(task)) => edit.starts_from(task),
-            _ => false,
+    pub(crate) fn starts_from(&self, current: &Task) -> bool {
+        match &self.kind {
+            TaskChangeKind::Created(_) => false,
+            TaskChangeKind::Removed(expected) => **expected == *current,
+            TaskChangeKind::Edited(edit) => edit.starts_from(current),
         }
     }
 }
@@ -116,12 +126,31 @@ impl TaskEdit {
 }
 
 impl Outcome {
-    pub(crate) fn changed(task: TaskId, edit: TaskEdit) -> Self {
-        Self::default().and(task, ChangeKind::Edited(edit))
+    pub fn task_changes(&self) -> impl DoubleEndedIterator<Item = &TaskChange> {
+        self.changes.iter().filter_map(|change| match change {
+            Change::Task(change) => Some(change),
+            Change::Project(_) => None,
+        })
     }
 
-    pub(crate) fn and(mut self, task: TaskId, kind: ChangeKind) -> Self {
-        self.changes.push(Change { task, kind });
+    pub(crate) fn changed(task: &Task, edit: TaskEdit) -> Self {
+        Self::default().editing(task, edit)
+    }
+
+    pub(crate) fn editing(self, task: &Task, edit: TaskEdit) -> Self {
+        self.with(task, TaskChangeKind::Edited(edit))
+    }
+
+    pub(crate) fn creating(self, task: Task) -> Self {
+        self.with(&task, TaskChangeKind::Created(Box::new(task.clone())))
+    }
+
+    fn with(mut self, task: &Task, kind: TaskChangeKind) -> Self {
+        self.changes.push(Change::Task(TaskChange {
+            project: task.project,
+            task: task.id,
+            kind,
+        }));
         self
     }
 

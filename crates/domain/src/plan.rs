@@ -1,0 +1,324 @@
+use jiff::Timestamp;
+
+use crate::{
+    Action, ActionId, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Edit, Field,
+    Outcome, Project, ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat, RepeatRule,
+    Role, SeriesId, State, Status, Submission, Swap, Task, TaskEdit, UserId,
+};
+
+impl State {
+    pub(crate) fn plan(&self, submission: &Submission) -> Result<Outcome, Refusal> {
+        match &submission.action {
+            Action::CreateProject { project, name } => {
+                if self.projects.contains_key(project) {
+                    return Err(Refusal::IdTaken);
+                }
+                let created = Project::new(*project, name.clone(), submission.actor);
+                Ok(project_changed(
+                    *project,
+                    ProjectChangeKind::Created(Box::new(created)),
+                ))
+            }
+            Action::RenameProject { project, name } => {
+                let current = &self.existing_project(*project)?.name;
+                if *current == name.to {
+                    return Ok(Outcome::default());
+                }
+                let swap = Swap {
+                    from: current.clone(),
+                    to: name.to.clone(),
+                };
+                Ok(project_changed(*project, ProjectChangeKind::Name(swap))
+                    .overwriting(Field::ProjectName, *current != name.seen))
+            }
+            Action::ArchiveProject { project, archived } => {
+                let from = self.existing_project(*project)?.archived;
+                if from == *archived {
+                    return Ok(Outcome::default());
+                }
+                let swap = Swap {
+                    from,
+                    to: *archived,
+                };
+                Ok(project_changed(*project, ProjectChangeKind::Archived(swap)))
+            }
+            Action::SetMember {
+                project,
+                user,
+                role,
+            } => set_member(self.existing_project(*project)?, *user, Some(*role)),
+            Action::RemoveMember { project, user } => {
+                set_member(self.existing_project(*project)?, *user, None)
+            }
+            Action::CreateTask {
+                project,
+                task,
+                title,
+            } => {
+                if self.tasks.contains_key(task) {
+                    return Err(Refusal::IdTaken);
+                }
+                Ok(Outcome::default().creating(Task::new(*task, *project, title.clone())))
+            }
+            Action::SetTitle { task, title } => {
+                let task = self.existing(*task)?;
+                Ok(edited(
+                    task,
+                    &task.title,
+                    title,
+                    Field::Title,
+                    TaskEdit::Title,
+                ))
+            }
+            Action::SetDue { task, due } => {
+                let task = self.existing(*task)?;
+                if task.repeat.is_some() && due.to.is_none() {
+                    return Err(Refusal::RepeatNeedsDueDate);
+                }
+                Ok(edited(task, &task.due, due, Field::Due, TaskEdit::Due))
+            }
+            Action::SetRepeat { task, repeat } => {
+                set_repeat(self.existing(*task)?, repeat, submission.id)
+            }
+            Action::SetPriority { task, priority } => {
+                let task = self.existing(*task)?;
+                Ok(edited(
+                    task,
+                    &task.priority,
+                    priority,
+                    Field::Priority,
+                    TaskEdit::Priority,
+                ))
+            }
+            Action::CompleteTask { task, completed_at } => {
+                let completed_at = (*completed_at).min(submission.at);
+                self.complete(self.existing(*task)?, completed_at, submission.actor)
+            }
+            Action::ReopenTask { task } => {
+                let task = self.existing(*task)?;
+                Ok(match task.status {
+                    Status::Open => Outcome::default(),
+                    from @ Status::Done { .. } => {
+                        let to = Status::Open;
+                        Outcome::changed(task, TaskEdit::Status(Swap { from, to }))
+                    }
+                })
+            }
+            Action::AddChecklistItem { task, item, text } => {
+                let task = self.existing(*task)?;
+                if task.checklist.iter().any(|existing| existing.id == *item) {
+                    return Err(Refusal::IdTaken);
+                }
+                let added = ChecklistItem {
+                    id: *item,
+                    text: text.clone(),
+                    done: false,
+                };
+                Ok(checklist_changed(
+                    task,
+                    *item,
+                    task.checklist.len(),
+                    None,
+                    Some(added),
+                ))
+            }
+            Action::RenameChecklistItem { task, item, text } => {
+                let task = self.existing(*task)?;
+                let (position, current) = checklist_item(task, *item)?;
+                let renamed = ChecklistItem {
+                    text: text.to.clone(),
+                    ..current.clone()
+                };
+                let overwrites = current.text != text.seen && current.text != text.to;
+                Ok(
+                    checklist_changed(task, *item, position, Some(current), Some(renamed))
+                        .overwriting(Field::ChecklistItem, overwrites),
+                )
+            }
+            Action::SetChecklistItemDone { task, item, done } => {
+                let task = self.existing(*task)?;
+                let (position, current) = checklist_item(task, *item)?;
+                let ticked = ChecklistItem {
+                    done: *done,
+                    ..current.clone()
+                };
+                Ok(checklist_changed(
+                    task,
+                    *item,
+                    position,
+                    Some(current),
+                    Some(ticked),
+                ))
+            }
+            Action::RemoveChecklistItem { task, item } => {
+                let task = self.existing(*task)?;
+                let (position, current) = checklist_item(task, *item)?;
+                Ok(checklist_changed(
+                    task,
+                    *item,
+                    position,
+                    Some(current),
+                    None,
+                ))
+            }
+            Action::Undo { action } => self.undo(*action, submission.actor),
+        }
+    }
+
+    fn complete(&self, task: &Task, at: Timestamp, by: UserId) -> Result<Outcome, Refusal> {
+        if task.status != Status::Open {
+            return Ok(Outcome::default());
+        }
+        let done = TaskEdit::Status(Swap {
+            from: Status::Open,
+            to: Status::Done { at, by },
+        });
+        let outcome = Outcome::changed(task, done);
+        let (Some(repeat), Some(due)) = (&task.repeat, &task.due) else {
+            return Ok(outcome);
+        };
+        let upcoming = repeat.after(due, at)?;
+        let next = task.following(upcoming.task_id_following(task.id), upcoming);
+        if self.tasks.contains_key(&next.id) {
+            return Err(Refusal::IdTaken);
+        }
+        let handed_over = TaskEdit::Repeat(Swap {
+            from: Some(repeat.clone()),
+            to: None,
+        });
+        Ok(outcome.editing(task, handed_over).creating(next))
+    }
+
+    fn undo(&self, action: ActionId, actor: UserId) -> Result<Outcome, Refusal> {
+        let changes = self
+            .undoable(action, actor)?
+            .task_changes()
+            .rev()
+            .map(|change| {
+                let current = self.existing(change.task)?;
+                let inverse = change.inverse(current.project);
+                if inverse.starts_from(current) {
+                    Ok(Change::Task(inverse))
+                } else {
+                    Err(Refusal::ChangedSince)
+                }
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Outcome {
+            changes,
+            conflicts: Vec::new(),
+        })
+    }
+}
+
+fn project_changed(project: ProjectId, kind: ProjectChangeKind) -> Outcome {
+    Outcome {
+        changes: vec![Change::Project(ProjectChange { project, kind })],
+        conflicts: Vec::new(),
+    }
+}
+
+fn set_member(project: &Project, user: UserId, to: Option<Role>) -> Result<Outcome, Refusal> {
+    let from = project.role_of(user);
+    if from == to {
+        return Ok(Outcome::default());
+    }
+    if project.is_only_owner(user) {
+        return Err(Refusal::LastOwner);
+    }
+    let role = Swap { from, to };
+    Ok(project_changed(
+        project.id,
+        ProjectChangeKind::Member { user, role },
+    ))
+}
+
+fn set_repeat(
+    task: &Task,
+    edit: &Edit<Option<RepeatRule>>,
+    action: ActionId,
+) -> Result<Outcome, Refusal> {
+    let current = task.repeat.as_ref().map(|repeat| repeat.rule);
+    let overwrites = current != edit.seen && current != edit.to;
+    let mut outcome = Outcome::default();
+    let repeat = match edit.to {
+        None => None,
+        Some(_) if task.status != Status::Open => return Err(Refusal::TaskIsDone),
+        Some(rule) => {
+            let due = task.due.as_ref().ok_or(Refusal::RepeatNeedsDueDate)?;
+            let scheduled = rule.first_due(due)?;
+            if scheduled != *due {
+                outcome = Outcome::changed(
+                    task,
+                    TaskEdit::Due(Swap {
+                        from: Some(due.clone()),
+                        to: Some(scheduled.clone()),
+                    }),
+                );
+            }
+            Some(Repeat {
+                series: task
+                    .repeat
+                    .as_ref()
+                    .map_or_else(|| SeriesId::from(action.as_uuid()), |repeat| repeat.series),
+                rule,
+                scheduled,
+            })
+        }
+    };
+    if repeat != task.repeat {
+        let swap = Swap {
+            from: task.repeat.clone(),
+            to: repeat,
+        };
+        outcome = outcome.editing(task, TaskEdit::Repeat(swap));
+    }
+    Ok(outcome.overwriting(Field::Repeat, overwrites))
+}
+
+fn checklist_item(task: &Task, id: ChecklistItemId) -> Result<(usize, &ChecklistItem), Refusal> {
+    task.checklist
+        .iter()
+        .enumerate()
+        .find(|(_, item)| item.id == id)
+        .ok_or(Refusal::NotFound)
+}
+
+fn checklist_changed(
+    task: &Task,
+    item: ChecklistItemId,
+    position: usize,
+    from: Option<&ChecklistItem>,
+    to: Option<ChecklistItem>,
+) -> Outcome {
+    if from == to.as_ref() {
+        return Outcome::default();
+    }
+    let swap = Swap {
+        from: from.cloned(),
+        to,
+    };
+    let change = ChecklistChange {
+        item,
+        position,
+        swap,
+    };
+    Outcome::changed(task, TaskEdit::Checklist(change))
+}
+
+fn edited<T: Clone + PartialEq>(
+    task: &Task,
+    current: &T,
+    edit: &Edit<T>,
+    field: Field,
+    kind: fn(Swap<T>) -> TaskEdit,
+) -> Outcome {
+    if *current == edit.to {
+        return Outcome::default();
+    }
+    let swap = Swap {
+        from: current.clone(),
+        to: edit.to.clone(),
+    };
+    Outcome::changed(task, kind(swap)).overwriting(field, *current != edit.seen)
+}

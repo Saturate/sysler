@@ -4,11 +4,12 @@ use jiff::{
     tz::TimeZone,
 };
 
-use crate::{ChecklistItem, OutsideCalendar, Repeat, TaskId, Title, UserId};
+use crate::{ChecklistItem, OutsideCalendar, ProjectId, Repeat, TaskId, Title, UserId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
     pub id: TaskId,
+    pub project: ProjectId,
     pub title: Title,
     pub status: Status,
     pub due: Option<Due>,
@@ -39,9 +40,10 @@ pub enum Priority {
 }
 
 impl Task {
-    pub(crate) fn new(id: TaskId, title: Title) -> Self {
+    pub(crate) fn new(id: TaskId, project: ProjectId, title: Title) -> Self {
         Self {
             id,
+            project,
             title,
             status: Status::Open,
             due: None,

@@ -1,6 +1,8 @@
 use jiff::Timestamp;
 
-use crate::{ActionId, ChecklistItemId, Due, Priority, RepeatRule, TaskId, Title, UserId};
+use crate::{
+    ActionId, ChecklistItemId, Due, Priority, ProjectId, RepeatRule, Role, TaskId, Title, UserId,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Submission {
@@ -18,7 +20,29 @@ pub struct Edit<T> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
+    CreateProject {
+        project: ProjectId,
+        name: Title,
+    },
+    RenameProject {
+        project: ProjectId,
+        name: Edit<Title>,
+    },
+    ArchiveProject {
+        project: ProjectId,
+        archived: bool,
+    },
+    SetMember {
+        project: ProjectId,
+        user: UserId,
+        role: Role,
+    },
+    RemoveMember {
+        project: ProjectId,
+        user: UserId,
+    },
     CreateTask {
+        project: ProjectId,
         task: TaskId,
         title: Title,
     },

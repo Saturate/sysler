@@ -4,13 +4,14 @@ mod common;
 
 use common::*;
 use domain::{
-    Action, ChangeKind, Conflict, Field, Priority, Refusal, State, Status, Swap, TaskEdit, Title,
-    UserId,
+    Action, Conflict, Field, Priority, Refusal, State, Status, Swap, TaskChangeKind, TaskEdit,
+    Title, UserId,
 };
 use uuid::Uuid;
 
 fn create(task: u128, text: &str) -> Action {
     Action::CreateTask {
+        project: project_id(1),
         task: task_id(task),
         title: title(text),
     }
@@ -24,7 +25,7 @@ fn rename(seen: &str, to: &str) -> Action {
 }
 
 fn with_task() -> State {
-    let mut state = State::default();
+    let mut state = home();
     submit(&mut state, 1, create(1, "Water plants")).unwrap();
     state
 }
@@ -32,7 +33,7 @@ fn with_task() -> State {
 #[test]
 fn a_new_task_is_open_with_no_due_date() {
     let state = with_task();
-    let task = state.task(task_id(1)).unwrap();
+    let task = state.viewed_by(allan()).task(task_id(1)).unwrap();
     assert_eq!(task.title, title("Water plants"));
     assert_eq!(task.status, Status::Open);
     assert_eq!(task.due, None);
@@ -40,12 +41,12 @@ fn a_new_task_is_open_with_no_due_date() {
 
 #[test]
 fn resent_create_makes_one_task() {
-    let mut state = State::default();
+    let mut state = home();
     let first = submit(&mut state, 1, create(1, "Water plants"));
     let resent = submit(&mut state, 1, create(1, "Water plants"));
     assert!(first.is_ok());
     assert_eq!(first, resent);
-    assert_eq!(state.tasks().count(), 1);
+    assert_eq!(state.viewed_by(allan()).tasks().count(), 1);
 }
 
 #[test]
@@ -60,7 +61,7 @@ fn resending_an_old_edit_does_not_undo_a_newer_one() {
     .unwrap();
     submit(&mut state, 2, rename("Water plants", "Water the plants")).unwrap();
     assert_eq!(
-        state.task(task_id(1)).unwrap().title,
+        state.viewed_by(allan()).task(task_id(1)).unwrap().title,
         title("Water the cactus")
     );
 }
@@ -89,7 +90,10 @@ fn a_task_id_cannot_be_taken_twice() {
         submit(&mut state, 2, create(1, "Other")),
         Err(Refusal::IdTaken)
     );
-    assert_eq!(state.task(task_id(1)).unwrap().title, title("Water plants"));
+    assert_eq!(
+        state.viewed_by(allan()).task(task_id(1)).unwrap().title,
+        title("Water plants")
+    );
 }
 
 #[test]
@@ -105,7 +109,7 @@ fn changes_to_different_fields_are_both_kept() {
         },
     )
     .unwrap();
-    let task = state.task(task_id(1)).unwrap();
+    let task = state.viewed_by(allan()).task(task_id(1)).unwrap();
     assert_eq!(task.title, title("Water the cactus"));
     assert_eq!(task.due, Some(all_day("2027-01-08")));
     assert!(outcome.conflicts.is_empty());
@@ -118,16 +122,16 @@ fn the_last_edit_to_a_field_wins_and_history_keeps_the_old_value() {
     let outcome = submit(&mut state, 3, rename("Water plants", "Water the ferns")).unwrap();
 
     assert_eq!(
-        state.task(task_id(1)).unwrap().title,
+        state.viewed_by(allan()).task(task_id(1)).unwrap().title,
         title("Water the ferns")
     );
     assert_eq!(outcome.conflicts, [Conflict::Overwrote(Field::Title)]);
 
-    let last = state.history(task_id(1)).last().unwrap();
+    let last = state.viewed_by(allan()).history(task_id(1)).last().unwrap();
     assert_eq!(last.submission.actor, allan());
     assert_eq!(
         last.change.kind,
-        ChangeKind::Edited(TaskEdit::Title(Swap {
+        TaskChangeKind::Edited(TaskEdit::Title(Swap {
             from: title("Water the cactus"),
             to: title("Water the ferns"),
         }))
@@ -152,7 +156,7 @@ fn completing_records_who_and_when() {
     };
     submit(&mut state, 2, complete).unwrap();
     assert_eq!(
-        state.task(task_id(1)).unwrap().status,
+        state.viewed_by(allan()).task(task_id(1)).unwrap().status,
         Status::Done {
             at: at("2027-01-05T09:00:00Z"),
             by: allan(),
@@ -169,7 +173,7 @@ fn a_phone_with_a_fast_clock_cannot_complete_in_the_future() {
     };
     submit(&mut state, 2, complete).unwrap();
     assert_eq!(
-        state.task(task_id(1)).unwrap().status,
+        state.viewed_by(allan()).task(task_id(1)).unwrap().status,
         Status::Done {
             at: at(NOON),
             by: allan(),
@@ -193,7 +197,7 @@ fn completing_twice_keeps_the_first_completion() {
         );
     }
     assert_eq!(
-        state.task(task_id(1)).unwrap().status,
+        state.viewed_by(allan()).task(task_id(1)).unwrap().status,
         Status::Done {
             at: at("2027-01-05T09:00:00Z"),
             by: allan(),
@@ -210,7 +214,10 @@ fn a_completed_task_can_be_reopened() {
     };
     submit(&mut state, 2, complete).unwrap();
     submit(&mut state, 3, Action::ReopenTask { task: task_id(1) }).unwrap();
-    assert_eq!(state.task(task_id(1)).unwrap().status, Status::Open);
+    assert_eq!(
+        state.viewed_by(allan()).task(task_id(1)).unwrap().status,
+        Status::Open
+    );
 }
 
 #[test]
@@ -221,12 +228,15 @@ fn priority_can_be_set() {
         priority: edit(Priority::Normal, Priority::High),
     };
     submit(&mut state, 2, urgent).unwrap();
-    assert_eq!(state.task(task_id(1)).unwrap().priority, Priority::High);
+    assert_eq!(
+        state.viewed_by(allan()).task(task_id(1)).unwrap().priority,
+        Priority::High
+    );
 }
 
 #[test]
 fn a_refused_action_changes_nothing_and_can_be_sent_again() {
-    let mut state = State::default();
+    let mut state = home();
     let early = rename("Water plants", "Water the cactus");
     assert_eq!(submit(&mut state, 2, early.clone()), Err(Refusal::NotFound));
     submit(&mut state, 1, create(1, "Water plants")).unwrap();
