@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use common::*;
 use domain::{
-    Action, Cadence, ChecklistItemId, DayOfMonth, Every, Priority, RepeatRule, State, Submission,
-    Task, TaskId, Unit, UserId,
+    Action, Cadence, ChecklistItemId, DayOfMonth, Every, Priority, RepeatRule, State, Status,
+    Submission, Task, TaskId, Unit, UserId,
 };
 use jiff::SignedDuration;
 use proptest::prelude::*;
@@ -232,7 +232,7 @@ proptest! {
     }
 
     #[test]
-    fn a_series_has_one_live_task_and_it_always_has_a_date(steps in steps()) {
+    fn a_series_has_one_live_task_which_is_open_and_has_a_date(steps in steps()) {
         let mut state = two_projects();
         for (position, step) in steps.iter().enumerate() {
             let submission = to_submission(&state, position, step);
@@ -241,6 +241,7 @@ proptest! {
             for task in everything(&state) {
                 if let Some(repeat) = task.repeat {
                     prop_assert!(task.due.is_some());
+                    prop_assert_eq!(task.status, Status::Open);
                     *live.entry(repeat.series).or_insert(0) += 1;
                 }
             }

@@ -44,6 +44,10 @@ pub enum Priority {
 const TRASH_KEEPS: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 impl Task {
+    pub(crate) fn has_what_its_repeat_needs(&self) -> bool {
+        self.repeat.is_none() || (self.due.is_some() && self.status == Status::Open)
+    }
+
     pub(crate) fn is_gone_from_trash(&self, now: Timestamp) -> bool {
         self.trashed_at
             .is_some_and(|trashed| now.duration_since(trashed) > TRASH_KEEPS)

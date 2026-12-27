@@ -360,3 +360,27 @@ fn a_finished_task_cannot_be_given_a_repeat() {
     let again = set_repeat(None, Some(monthly_on_31()));
     assert_eq!(submit(&mut state, 11, again), Err(Refusal::TaskIsDone));
 }
+
+#[test]
+fn undoing_the_due_date_is_refused_once_a_repeat_depends_on_it() {
+    let mut state = repeating(all_day("2027-01-09"), saturdays(1));
+    let before = snapshot(&state);
+    assert_eq!(submit(&mut state, 4, undo(2)), Err(Refusal::ChangedSince));
+    assert_eq!(snapshot(&state), before);
+}
+
+#[test]
+fn a_removed_repeat_does_not_come_back_without_a_due_date() {
+    let mut state = repeating(all_day("2027-01-09"), saturdays(1));
+    submit(&mut state, 4, set_repeat(Some(saturdays(1)), None)).unwrap();
+    submit(&mut state, 5, set_due(Some(all_day("2027-01-09")), None)).unwrap();
+    assert_eq!(submit(&mut state, 6, undo(4)), Err(Refusal::ChangedSince));
+}
+
+#[test]
+fn a_removed_repeat_does_not_come_back_on_a_finished_task() {
+    let mut state = repeating(all_day("2027-01-09"), saturdays(1));
+    submit(&mut state, 4, set_repeat(Some(saturdays(1)), None)).unwrap();
+    submit(&mut state, 5, complete(task_id(1), NOON)).unwrap();
+    assert_eq!(submit(&mut state, 6, undo(4)), Err(Refusal::ChangedSince));
+}

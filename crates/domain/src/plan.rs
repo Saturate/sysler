@@ -1,9 +1,12 @@
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 
 use crate::{
     Action, ActionId, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Conflict, Edit,
     Field, Notes, Outcome, Project, ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat,
-    RepeatRule, Role, SeriesId, State, Status, Submission, Swap, Task, TaskEdit, UserId,
+    RepeatRule, Role, SeriesId, State, Status, Submission, Swap, Task, TaskChangeKind, TaskEdit,
+    UserId,
 };
 
 impl State {
@@ -256,11 +259,25 @@ impl State {
                 if current.trashed_at.is_some() && !inverse.is_about_trash() {
                     return Err(Refusal::TaskInTrash);
                 }
-                Ok(Change::Task(inverse))
+                Ok(inverse)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut touched = BTreeMap::new();
+        for change in &changes {
+            if let TaskChangeKind::Edited(edit) = &change.kind {
+                let current = self.existing(change.task, submission.at)?;
+                edit.apply_to(
+                    touched
+                        .entry(change.task)
+                        .or_insert_with(|| current.clone()),
+                );
+            }
+        }
+        if !touched.values().all(Task::has_what_its_repeat_needs) {
+            return Err(Refusal::ChangedSince);
+        }
         Ok(Outcome {
-            changes,
+            changes: changes.into_iter().map(Change::Task).collect(),
             conflicts: Vec::new(),
         })
     }
