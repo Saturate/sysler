@@ -1,32 +1,50 @@
 use std::collections::BTreeSet;
 
 use jiff::Timestamp;
+use serde::{Deserialize, Deserializer, Serialize};
+use utoipa::ToSchema;
 
 use crate::{
-    ActionId, ChecklistItemId, Due, Priority, ProjectId, RepeatRule, Role, TaskId, Title, UserId,
+    ActionId, ChecklistItemId, Due, NotesText, Priority, ProjectId, RepeatRule, Role, TaskId,
+    Title, UserId,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Submission {
     pub id: ActionId,
     pub actor: UserId,
+    #[schema(value_type = String, format = DateTime)]
     pub at: Timestamp,
     pub action: Action,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct Edit<T> {
+    #[serde(deserialize_with = "must_be_present")]
+    #[schema(required = true)]
     pub seen: T,
+    #[serde(deserialize_with = "must_be_present")]
+    #[schema(required = true)]
     pub to: T,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+fn must_be_present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<T, D::Error> {
+    T::deserialize(deserializer)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum AppliesTo {
     ThisOccurrence,
     WholeSeries,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     CreateProject {
         project: ProjectId,
@@ -73,6 +91,7 @@ pub enum Action {
     },
     CompleteTask {
         task: TaskId,
+        #[schema(value_type = String, format = DateTime)]
         completed_at: Timestamp,
     },
     ReopenTask {
@@ -100,12 +119,12 @@ pub enum Action {
     EditNotes {
         task: TaskId,
         based_on: ActionId,
-        text: String,
+        text: NotesText,
     },
     ResolveNotes {
         task: TaskId,
         resolves: BTreeSet<ActionId>,
-        text: String,
+        text: NotesText,
     },
     MoveTask {
         task: TaskId,
@@ -120,4 +139,52 @@ pub enum Action {
     Undo {
         action: ActionId,
     },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct References {
+    pub projects: BTreeSet<ProjectId>,
+    pub tasks: BTreeSet<TaskId>,
+    pub undoes: Option<ActionId>,
+}
+
+impl Action {
+    pub fn references(&self) -> References {
+        let mut references = References::default();
+        match self {
+            Self::CreateProject { project, .. }
+            | Self::RenameProject { project, .. }
+            | Self::ArchiveProject { project, .. }
+            | Self::SetMember { project, .. }
+            | Self::RemoveMember { project, .. } => {
+                references.projects.insert(*project);
+            }
+            Self::CreateTask { project, task, .. } => {
+                references.projects.insert(*project);
+                references.tasks.insert(*task);
+            }
+            Self::MoveTask { task, project } => {
+                references.projects.insert(project.to);
+                references.tasks.insert(*task);
+            }
+            Self::SetTitle { task, .. }
+            | Self::SetDue { task, .. }
+            | Self::SetRepeat { task, .. }
+            | Self::SetPriority { task, .. }
+            | Self::CompleteTask { task, .. }
+            | Self::ReopenTask { task }
+            | Self::AddChecklistItem { task, .. }
+            | Self::RenameChecklistItem { task, .. }
+            | Self::SetChecklistItemDone { task, .. }
+            | Self::RemoveChecklistItem { task, .. }
+            | Self::EditNotes { task, .. }
+            | Self::ResolveNotes { task, .. }
+            | Self::DeleteTask { task }
+            | Self::RestoreTask { task } => {
+                references.tasks.insert(*task);
+            }
+            Self::Undo { action } => references.undoes = Some(*action),
+        }
+        references
+    }
 }

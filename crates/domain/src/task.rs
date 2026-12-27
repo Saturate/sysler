@@ -1,12 +1,15 @@
 use jiff::{
     SignedDuration, Timestamp,
     civil::{Date, Time},
-    tz::TimeZone,
+};
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
+use crate::{
+    ChecklistItem, Notes, OutsideCalendar, ProjectId, Repeat, TaskId, Title, UserId, Zone,
 };
 
-use crate::{ChecklistItem, Notes, OutsideCalendar, ProjectId, Repeat, TaskId, Title, UserId};
-
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Task {
     pub id: TaskId,
     pub project: ProjectId,
@@ -17,23 +20,35 @@ pub struct Task {
     pub repeat: Option<Repeat>,
     pub priority: Priority,
     pub checklist: Vec<ChecklistItem>,
+    #[schema(value_type = Option<String>, format = DateTime)]
     pub trashed_at: Option<Timestamp>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Due {
+    #[schema(value_type = String, format = Date)]
     pub date: Date,
+    #[schema(value_type = Option<String>, example = "08:00:00")]
     pub time: Option<Time>,
-    pub zone: TimeZone,
+    pub zone: Zone,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "state", rename_all = "snake_case")]
 pub enum Status {
     Open,
-    Done { at: Timestamp, by: UserId },
+    Done {
+        #[schema(value_type = String, format = DateTime)]
+        at: Timestamp,
+        by: UserId,
+    },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize, ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum Priority {
     Low,
     #[default]
@@ -90,13 +105,16 @@ impl Task {
 impl Due {
     pub fn instant(&self) -> Result<Timestamp, OutsideCalendar> {
         let time = self.time.unwrap_or(Time::midnight());
-        Ok(self.zone.to_timestamp(self.date.to_datetime(time))?)
+        Ok(self
+            .zone
+            .rules()
+            .to_timestamp(self.date.to_datetime(time))?)
     }
 
     pub fn is_after(&self, moment: Timestamp) -> Result<bool, OutsideCalendar> {
         match self.time {
             Some(_) => Ok(self.instant()? > moment),
-            None => Ok(self.date > self.zone.to_datetime(moment).date()),
+            None => Ok(self.date > self.zone.rules().to_datetime(moment).date()),
         }
     }
 

@@ -177,12 +177,12 @@ fn rules() -> Vec<Rule> {
         rule(Role::Editor, |_| Action::EditNotes {
             task: task_id(1),
             based_on: action_id(2),
-            text: "Twice a week".to_owned(),
+            text: notes("Twice a week"),
         }),
         rule(Role::Editor, |_| Action::ResolveNotes {
             task: task_id(1),
             resolves: BTreeSet::from([action_id(2)]),
-            text: "Twice a week".to_owned(),
+            text: notes("Twice a week"),
         }),
         rule(Role::Editor, |_| Action::DeleteTask { task: task_id(1) }),
         rule(Role::Editor, |_| Action::RestoreTask { task: task_id(1) }),

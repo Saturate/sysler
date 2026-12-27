@@ -1,6 +1,11 @@
-use std::{collections::BTreeMap, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 use crate::{
     Action, ActionId, Change, Outcome, OutsideCalendar, Project, ProjectChangeKind, ProjectId,
@@ -16,13 +21,14 @@ pub struct State {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Applied {
-    pub(crate) submission: Submission,
-    pub(crate) outcome: Outcome,
-    undone: bool,
+pub struct Applied {
+    pub submission: Submission,
+    pub outcome: Outcome,
+    pub undone: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Refusal {
     NotFound,
     NotAllowed,
@@ -37,7 +43,55 @@ pub enum Refusal {
     ChangedSince,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum Write<'a> {
+    SaveProject(&'a Project),
+    SaveTask(&'a Task),
+    RemoveTask(TaskId),
+}
+
 impl State {
+    pub fn from_parts(
+        projects: impl IntoIterator<Item = Project>,
+        tasks: impl IntoIterator<Item = Task>,
+        log: Vec<Applied>,
+    ) -> Self {
+        Self {
+            projects: projects
+                .into_iter()
+                .map(|project| (project.id, project))
+                .collect(),
+            tasks: tasks.into_iter().map(|task| (task.id, task)).collect(),
+            log_index: log
+                .iter()
+                .enumerate()
+                .map(|(position, applied)| (applied.submission.id, position))
+                .collect(),
+            log,
+        }
+    }
+
+    pub fn writes_for(&self, outcome: &Outcome) -> Vec<Write<'_>> {
+        let changed_projects: BTreeSet<_> = outcome
+            .changes
+            .iter()
+            .filter_map(|change| match change {
+                Change::Project(change) => Some(change.project),
+                Change::Task(_) => None,
+            })
+            .collect();
+        let changed_tasks: BTreeSet<_> = outcome.task_changes().map(|change| change.task).collect();
+        let projects = changed_projects
+            .iter()
+            .filter_map(|id| self.projects.get(id))
+            .map(Write::SaveProject);
+        let tasks = changed_tasks.iter().map(|id| match self.tasks.get(id) {
+            Some(task) => Write::SaveTask(task),
+            None => Write::RemoveTask(*id),
+        });
+        projects.chain(tasks).collect()
+    }
+
     pub fn apply(&mut self, submission: Submission) -> Result<Outcome, Refusal> {
         if let Some(first) = self.applied(submission.id) {
             let is_resend = first.submission.actor == submission.actor

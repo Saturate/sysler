@@ -1,37 +1,42 @@
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 use crate::{
-    ChecklistChange, Due, Notes, Priority, ProjectChange, ProjectId, Repeat, Status, Task, TaskId,
-    Title,
+    ChecklistChange, Due, Notes, Priority, ProjectChange, ProjectId, References, Repeat, Status,
+    Task, TaskId, Title,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
 pub struct Outcome {
     pub changes: Vec<Change>,
     pub conflicts: Vec<Conflict>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "of", rename_all = "snake_case")]
 pub enum Change {
     Project(ProjectChange),
     Task(TaskChange),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct TaskChange {
     pub project: ProjectId,
     pub task: TaskId,
     pub kind: TaskChangeKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum TaskChangeKind {
     Created(Box<Task>),
     Removed(Box<Task>),
     Edited(TaskEdit),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "field", rename_all = "snake_case")]
 pub enum TaskEdit {
     Title(Swap<Title>),
     Due(Swap<Option<Due>>),
@@ -41,22 +46,25 @@ pub enum TaskEdit {
     Checklist(ChecklistChange),
     Notes(Swap<Notes>),
     Project(Swap<ProjectId>),
+    #[schema(value_type = Swap<Option<String>>)]
     Trashed(Swap<Option<Timestamp>>),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Swap<T> {
     pub from: T,
     pub to: T,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum Conflict {
-    Overwrote(Field),
+    Overwrote { field: Field },
     KeptBothNotes,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Field {
     Title,
     Due,
@@ -147,6 +155,25 @@ impl TaskEdit {
 }
 
 impl Outcome {
+    pub fn references(&self) -> References {
+        let mut references = References::default();
+        for change in &self.changes {
+            match change {
+                Change::Project(change) => {
+                    references.projects.insert(change.project);
+                }
+                Change::Task(change) => {
+                    references.projects.insert(change.project);
+                    references.tasks.insert(change.task);
+                    if let TaskChangeKind::Edited(TaskEdit::Project(moved)) = &change.kind {
+                        references.projects.extend([moved.from, moved.to]);
+                    }
+                }
+            }
+        }
+        references
+    }
+
     pub fn task_changes(&self) -> impl DoubleEndedIterator<Item = &TaskChange> {
         self.changes.iter().filter_map(|change| match change {
             Change::Task(change) => Some(change),
@@ -177,7 +204,7 @@ impl Outcome {
 
     pub(crate) fn overwriting(mut self, field: Field, overwrites: bool) -> Self {
         if overwrites {
-            self.conflicts.push(Conflict::Overwrote(field));
+            self.conflicts.push(Conflict::Overwrote { field });
         }
         self
     }

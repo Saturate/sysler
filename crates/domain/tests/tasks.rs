@@ -126,7 +126,12 @@ fn the_last_edit_to_a_field_wins_and_history_keeps_the_old_value() {
         state.viewed_by(allan()).task(task_id(1)).unwrap().title,
         title("Water the ferns")
     );
-    assert_eq!(outcome.conflicts, [Conflict::Overwrote(Field::Title)]);
+    assert_eq!(
+        outcome.conflicts,
+        [Conflict::Overwrote {
+            field: Field::Title
+        }]
+    );
 
     let last = state.viewed_by(allan()).history(task_id(1)).last().unwrap();
     assert_eq!(last.submission.actor, allan());

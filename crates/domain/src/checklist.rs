@@ -1,13 +1,16 @@
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
 use crate::{ChecklistItemId, Swap, Title};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ChecklistItem {
     pub id: ChecklistItemId,
     pub text: Title,
     pub done: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ChecklistChange {
     pub item: ChecklistItemId,
     pub position: usize,

@@ -5,10 +5,10 @@
 #![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
 
 use domain::{
-    Action, ActionId, Due, Edit, Outcome, ProjectId, Refusal, Role, State, Submission, TaskId,
-    Title, UserId,
+    Action, ActionId, Due, Edit, NotesText, Outcome, ProjectId, Refusal, Role, State, Submission,
+    TaskId, Title, UserId, Zone,
 };
-use jiff::{Timestamp, civil::Date, tz::TimeZone};
+use jiff::{Timestamp, civil::Date};
 use uuid::Uuid;
 
 pub fn action_id(n: u128) -> ActionId {
@@ -47,6 +47,10 @@ pub fn home() -> State {
     state
 }
 
+pub fn notes(text: &str) -> NotesText {
+    NotesText::new(text).unwrap()
+}
+
 pub fn title(text: &str) -> Title {
     Title::new(text).unwrap()
 }
@@ -59,8 +63,8 @@ pub fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
 }
 
-pub fn copenhagen() -> TimeZone {
-    TimeZone::get("Europe/Copenhagen").unwrap()
+pub fn copenhagen() -> Zone {
+    Zone::named("Europe/Copenhagen").unwrap()
 }
 
 pub fn all_day(date: &str) -> Due {

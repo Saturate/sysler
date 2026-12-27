@@ -1,29 +1,35 @@
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
 use crate::{ProjectId, Swap, Title, UserId};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Project {
     pub id: ProjectId,
     pub name: Title,
     pub archived: bool,
+    #[schema(value_type = HashMap<String, Role>)]
     members: BTreeMap<UserId, Role>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Role {
     Viewer,
     Editor,
     Owner,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ProjectChange {
     pub project: ProjectId,
     pub kind: ProjectChangeKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum ProjectChangeKind {
     Created(Box<Project>),
     Name(Swap<Title>),
@@ -41,6 +47,20 @@ impl Project {
             name,
             archived: false,
             members: BTreeMap::from([(owner, Role::Owner)]),
+        }
+    }
+
+    pub fn from_parts(
+        id: ProjectId,
+        name: Title,
+        archived: bool,
+        members: impl IntoIterator<Item = (UserId, Role)>,
+    ) -> Self {
+        Self {
+            id,
+            name,
+            archived,
+            members: members.into_iter().collect(),
         }
     }
 

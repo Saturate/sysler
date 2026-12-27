@@ -64,7 +64,9 @@ fn task_actions() -> impl Strategy<Value = Build> {
         None,
         Some(RepeatRule::FromDue {
             every: Every::new(1).unwrap(),
-            cadence: Cadence::MonthlyOn(DayOfMonth::new(31).unwrap()),
+            cadence: Cadence::MonthlyOn {
+                day: DayOfMonth::new(31).unwrap(),
+            },
         }),
         Some(RepeatRule::FromCompletion {
             every: Every::new(3).unwrap(),
@@ -134,7 +136,7 @@ fn task_actions() -> impl Strategy<Value = Build> {
             build(move |task| Action::EditNotes {
                 task,
                 based_on: action_id(based_on),
-                text: text.to_owned(),
+                text: notes(text),
             })
         }),
         (1_u128..3).prop_map(|to| -> Build {
@@ -193,7 +195,26 @@ fn to_submission(state: &State, position: usize, step: &Step) -> Submission {
     }
 }
 
+fn through_json<T: serde::Serialize + serde::de::DeserializeOwned>(value: &T) -> T {
+    serde_json::from_value(serde_json::to_value(value).unwrap()).unwrap()
+}
+
 proptest! {
+    #[test]
+    fn nothing_is_lost_when_stored_as_json(steps in steps()) {
+        let mut state = two_projects();
+        for (position, step) in steps.iter().enumerate() {
+            let submission = to_submission(&state, position, step);
+            prop_assert_eq!(&through_json(&submission), &submission);
+            if let Ok(outcome) = state.apply(submission) {
+                prop_assert_eq!(&through_json(&outcome), &outcome);
+            }
+        }
+        for task in everything(&state) {
+            prop_assert_eq!(&through_json(&task), &task);
+        }
+    }
+
     #[test]
     fn any_action_can_be_undone_exactly_or_was_refused(steps in steps()) {
         let mut state = two_projects();
@@ -280,7 +301,7 @@ proptest! {
             0 => Action::SetTitle { task, title: edit(title("Start"), title("One")) },
             1 => Action::SetDue { task, due: edit(None, Some(all_day("2027-01-05"))), applies_to: AppliesTo::ThisOccurrence },
             2 => Action::SetPriority { task, priority: edit(Priority::Normal, Priority::High) },
-            3 => Action::EditNotes { task, based_on: action_id(1011), text: "Note".to_owned() },
+            3 => Action::EditNotes { task, based_on: action_id(1011), text: notes("Note") },
             _ => Action::AddChecklistItem { task, item: item(1), text: title("Step") },
         };
         let run = |order: &[u128]| {

@@ -27,7 +27,7 @@ fn write(based_on: u128, text: &str) -> Action {
     Action::EditNotes {
         task: task_id(1),
         based_on: action_id(based_on),
-        text: text.to_owned(),
+        text: notes(text),
     }
 }
 
@@ -35,7 +35,7 @@ fn resolve(versions: &[u128], text: &str) -> Action {
     Action::ResolveNotes {
         task: task_id(1),
         resolves: versions.iter().copied().map(action_id).collect(),
-        text: text.to_owned(),
+        text: notes(text),
     }
 }
 
@@ -357,7 +357,12 @@ fn moving_to_two_places_at_once_reports_the_conflict() {
     add_project(&mut state, 3, allan());
     submit(&mut state, 2, move_to(1, 2)).unwrap();
     let outcome = submit(&mut state, 3, move_to(1, 3)).unwrap();
-    assert_eq!(outcome.conflicts, [Conflict::Overwrote(Field::Project)]);
+    assert_eq!(
+        outcome.conflicts,
+        [Conflict::Overwrote {
+            field: Field::Project
+        }]
+    );
     assert_eq!(task(&state).project, project_id(3));
 }
 
@@ -381,7 +386,7 @@ fn resolving_with_no_versions_is_kept_as_an_extra_version() {
     let blind = Action::ResolveNotes {
         task: task_id(1),
         resolves: BTreeSet::new(),
-        text: "Norway".to_owned(),
+        text: notes("Norway"),
     };
     submit(&mut state, 3, blind).unwrap();
     assert_eq!(all_notes(&state), ["Italy", "Norway"]);

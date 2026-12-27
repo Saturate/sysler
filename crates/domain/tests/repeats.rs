@@ -26,11 +26,15 @@ fn after_done(n: u16, unit: Unit) -> RepeatRule {
 }
 
 fn on(days: &[Weekday]) -> Cadence {
-    Cadence::Weekly(Weekdays::new(days.iter().copied()).unwrap())
+    Cadence::Weekly {
+        days: Weekdays::new(days.iter().copied()).unwrap(),
+    }
 }
 
 fn day(n: i8) -> Cadence {
-    Cadence::MonthlyOn(DayOfMonth::new(n).unwrap())
+    Cadence::MonthlyOn {
+        day: DayOfMonth::new(n).unwrap(),
+    }
 }
 
 fn next(rule: &RepeatRule, due: &Due, completed: &str) -> Due {
@@ -300,13 +304,13 @@ fn cadences() -> impl Strategy<Value = Cadence> {
     prop_oneof![
         Just(Cadence::Daily),
         prop::collection::vec(0_i8..7, 1..7).prop_map(|days| {
-            Cadence::Weekly(
-                Weekdays::new(
+            Cadence::Weekly {
+                days: Weekdays::new(
                     days.into_iter()
                         .map(|offset| Weekday::from_monday_zero_offset(offset).unwrap()),
                 )
                 .unwrap(),
-            )
+            }
         }),
         (1_i8..=31).prop_map(day),
         Just(Cadence::MonthlyOnLastDay),

@@ -13,14 +13,18 @@ use uuid::Uuid;
 fn monthly_on_31() -> RepeatRule {
     RepeatRule::FromDue {
         every: Every::new(1).unwrap(),
-        cadence: Cadence::MonthlyOn(DayOfMonth::new(31).unwrap()),
+        cadence: Cadence::MonthlyOn {
+            day: DayOfMonth::new(31).unwrap(),
+        },
     }
 }
 
 fn saturdays(every: u16) -> RepeatRule {
     RepeatRule::FromDue {
         every: Every::new(every).unwrap(),
-        cadence: Cadence::Weekly(Weekdays::new([Weekday::Saturday]).unwrap()),
+        cadence: Cadence::Weekly {
+            days: Weekdays::new([Weekday::Saturday]).unwrap(),
+        },
     }
 }
 
@@ -440,7 +444,9 @@ fn moving_the_whole_series_to_another_weekday_keeps_that_weekday() {
 fn moving_a_series_with_two_weekdays_only_replaces_the_moved_one() {
     let rule = RepeatRule::FromDue {
         every: Every::new(1).unwrap(),
-        cadence: Cadence::Weekly(Weekdays::new([Weekday::Monday, Weekday::Thursday]).unwrap()),
+        cadence: Cadence::Weekly {
+            days: Weekdays::new([Weekday::Monday, Weekday::Thursday]).unwrap(),
+        },
     };
     let mut state = repeating(all_day("2026-12-31"), rule);
     submit(

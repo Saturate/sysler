@@ -1,29 +1,32 @@
 use std::collections::BTreeSet;
 
-use crate::ActionId;
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+use crate::{ActionId, NotesText};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Notes {
     pub current: NotesVersion,
     pub others: Vec<NotesVersion>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct NotesVersion {
-    pub text: String,
+    pub text: NotesText,
     pub written_by: BTreeSet<ActionId>,
 }
 
 impl Notes {
     pub(crate) fn blank(created_by: ActionId) -> Self {
         Self {
-            current: NotesVersion::new(created_by, String::new()),
+            current: NotesVersion::new(created_by, NotesText::default()),
             others: Vec::new(),
         }
     }
 
-    pub(crate) fn edited(&self, action: ActionId, based_on: ActionId, text: &str) -> Self {
-        let edited = NotesVersion::new(action, text.to_owned());
+    pub(crate) fn edited(&self, action: ActionId, based_on: ActionId, text: &NotesText) -> Self {
+        let edited = NotesVersion::new(action, text.clone());
         let mut notes = self.clone();
         if notes.current.is_from(based_on) {
             notes.current = notes.current.replaced_by(edited);
@@ -43,9 +46,9 @@ impl Notes {
         &self,
         action: ActionId,
         resolves: &BTreeSet<ActionId>,
-        text: &str,
+        text: &NotesText,
     ) -> Self {
-        let merged = NotesVersion::new(action, text.to_owned());
+        let merged = NotesVersion::new(action, text.clone());
         let is_resolved = |version: &NotesVersion| !version.written_by.is_disjoint(resolves);
         let mut notes = self.clone();
         notes.others.retain(|other| !is_resolved(other));
@@ -76,7 +79,7 @@ impl Notes {
 }
 
 impl NotesVersion {
-    fn new(action: ActionId, text: String) -> Self {
+    fn new(action: ActionId, text: NotesText) -> Self {
         Self {
             text,
             written_by: BTreeSet::from([action]),
