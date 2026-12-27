@@ -36,6 +36,11 @@ pub struct Person {
     pub label: String,
 }
 
+struct Stored {
+    projects: BTreeSet<ProjectId>,
+    tasks: BTreeSet<TaskId>,
+}
+
 enum Attempt {
     Settled(Result<Outcome, Refusal>),
     TaskMovedMeanwhile,
@@ -93,6 +98,10 @@ impl Store {
             .iter()
             .any(|applied| applied.submission.id == submission.id);
 
+        let stored = Stored {
+            projects: projects.iter().map(|project| project.id).collect(),
+            tasks: tasks.iter().map(|task| task.id).collect(),
+        };
         let mut state = State::from_parts(projects, tasks, log);
         let result = state.apply(submission.clone());
         if let (Ok(outcome), false) = (&result, is_resend) {
@@ -103,7 +112,7 @@ impl Store {
             }
             record_action(&mut transaction, &submission, outcome).await?;
             for write in state.writes_for(outcome) {
-                save(&mut transaction, write).await?;
+                save(&mut transaction, write, &stored).await?;
             }
             transaction.commit().await?;
         }
@@ -319,15 +328,49 @@ async fn record_action(
     Ok(())
 }
 
-async fn save(connection: &mut PgConnection, write: Write<'_>) -> Result<(), sqlx::Error> {
+async fn save(
+    connection: &mut PgConnection,
+    write: Write<'_>,
+    stored: &Stored,
+) -> Result<(), sqlx::Error> {
     match write {
-        Write::SaveProject(project) => save_project(connection, project).await,
+        Write::SaveProject(project) => {
+            let id = project.id.as_uuid();
+            let name = project.name.as_str();
+            if stored.projects.contains(&project.id) {
+                sqlx::query!(
+                    "UPDATE projects SET name = $2, archived = $3 WHERE id = $1",
+                    id,
+                    name,
+                    project.archived
+                )
+                .execute(&mut *connection)
+                .await?;
+            } else {
+                sqlx::query!(
+                    "INSERT INTO projects (id, name, archived) VALUES ($1, $2, $3)",
+                    id,
+                    name,
+                    project.archived
+                )
+                .execute(&mut *connection)
+                .await?;
+            }
+            save_members(connection, project).await
+        }
+        Write::SaveTask(task) if stored.tasks.contains(&task.id) => {
+            sqlx::query!(
+                "UPDATE tasks SET body = $2 WHERE id = $1",
+                task.id.as_uuid(),
+                Json(task) as _
+            )
+            .execute(connection)
+            .await?;
+            Ok(())
+        }
         Write::SaveTask(task) => {
             sqlx::query!(
-                r#"
-                INSERT INTO tasks (id, body) VALUES ($1, $2)
-                ON CONFLICT (id) DO UPDATE SET body = excluded.body
-                "#,
+                "INSERT INTO tasks (id, body) VALUES ($1, $2)",
                 task.id.as_uuid(),
                 Json(task) as _
             )
@@ -344,19 +387,8 @@ async fn save(connection: &mut PgConnection, write: Write<'_>) -> Result<(), sql
     }
 }
 
-async fn save_project(connection: &mut PgConnection, project: &Project) -> Result<(), sqlx::Error> {
+async fn save_members(connection: &mut PgConnection, project: &Project) -> Result<(), sqlx::Error> {
     let id = project.id.as_uuid();
-    sqlx::query!(
-        r#"
-        INSERT INTO projects (id, name, archived) VALUES ($1, $2, $3)
-        ON CONFLICT (id) DO UPDATE SET name = excluded.name, archived = excluded.archived
-        "#,
-        id,
-        project.name.as_str(),
-        project.archived
-    )
-    .execute(&mut *connection)
-    .await?;
     sqlx::query!("DELETE FROM members WHERE project_id = $1", id)
         .execute(&mut *connection)
         .await?;

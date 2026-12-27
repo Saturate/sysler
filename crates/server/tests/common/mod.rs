@@ -4,6 +4,7 @@
 )]
 #![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
 
+pub mod gate;
 pub mod issuer;
 
 use std::time::Duration;
