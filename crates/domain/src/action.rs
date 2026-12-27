@@ -20,6 +20,12 @@ pub struct Edit<T> {
     pub to: T,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppliesTo {
+    ThisOccurrence,
+    WholeSeries,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     CreateProject {
@@ -55,6 +61,7 @@ pub enum Action {
     SetDue {
         task: TaskId,
         due: Edit<Option<Due>>,
+        applies_to: AppliesTo,
     },
     SetRepeat {
         task: TaskId,

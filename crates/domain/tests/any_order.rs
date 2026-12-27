@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use common::*;
 use domain::{
-    Action, Cadence, ChecklistItemId, DayOfMonth, Every, Priority, RepeatRule, State, Status,
-    Submission, Task, TaskId, Unit, UserId,
+    Action, AppliesTo, Cadence, ChecklistItemId, DayOfMonth, Every, Priority, RepeatRule, State,
+    Status, Submission, Task, TaskId, Unit, UserId,
 };
 use jiff::SignedDuration;
 use proptest::prelude::*;
@@ -78,10 +78,15 @@ fn task_actions() -> impl Strategy<Value = Build> {
                 title: edit(title(seen), title(to)),
             })
         }),
-        days.prop_map(|to| -> Build {
+        (days, any::<bool>()).prop_map(|(to, whole_series)| -> Build {
             build(move |task| Action::SetDue {
                 task,
                 due: edit(None, to.map(all_day)),
+                applies_to: if whole_series {
+                    AppliesTo::WholeSeries
+                } else {
+                    AppliesTo::ThisOccurrence
+                },
             })
         }),
         repeats.prop_map(|to| -> Build {
@@ -273,7 +278,7 @@ proptest! {
         let task = task_id(1);
         let edits = |n: u128| match n {
             0 => Action::SetTitle { task, title: edit(title("Start"), title("One")) },
-            1 => Action::SetDue { task, due: edit(None, Some(all_day("2027-01-05"))) },
+            1 => Action::SetDue { task, due: edit(None, Some(all_day("2027-01-05"))), applies_to: AppliesTo::ThisOccurrence },
             2 => Action::SetPriority { task, priority: edit(Priority::Normal, Priority::High) },
             3 => Action::EditNotes { task, based_on: action_id(1011), text: "Note".to_owned() },
             _ => Action::AddChecklistItem { task, item: item(1), text: title("Step") },

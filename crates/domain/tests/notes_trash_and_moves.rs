@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 use common::*;
 use domain::{
-    Action, Cadence, Conflict, Every, Field, Refusal, RepeatRule, Role, State, Task, UserId,
+    Action, AppliesTo, Cadence, Conflict, Every, Field, Refusal, RepeatRule, Role, State, Task,
+    UserId,
 };
 use jiff::SignedDuration;
 use uuid::Uuid;
@@ -182,6 +183,7 @@ fn a_stale_client_cannot_roll_back_newer_data() {
             Action::SetDue {
                 task: task_id(1),
                 due: edit(None, Some(all_day("2027-05-01"))),
+                applies_to: AppliesTo::ThisOccurrence,
             },
         ),
     ];
@@ -192,6 +194,7 @@ fn a_stale_client_cannot_roll_back_newer_data() {
     let newer_due = Action::SetDue {
         task: task_id(1),
         due: edit(Some(all_day("2027-05-01")), Some(all_day("2027-06-01"))),
+        applies_to: AppliesTo::ThisOccurrence,
     };
     submit(&mut state, 5, newer_due).unwrap();
     let newest = task(&state).clone();
@@ -248,6 +251,7 @@ fn deleting_a_repeating_task_stops_it_until_it_is_restored() {
     let due = Action::SetDue {
         task: task_id(1),
         due: edit(None, Some(all_day("2027-01-05"))),
+        applies_to: AppliesTo::ThisOccurrence,
     };
     let daily = RepeatRule::FromDue {
         every: Every::new(1).unwrap(),

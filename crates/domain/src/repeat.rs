@@ -73,6 +73,11 @@ impl Weekdays {
         chosen.contains(&true).then_some(Self(chosen))
     }
 
+    fn replacing(self, old: Weekday, new: Weekday) -> Self {
+        let days = self.iter().map(|day| if day == old { new } else { day });
+        Self::new(days).unwrap_or(self)
+    }
+
     pub fn iter(self) -> impl Iterator<Item = Weekday> {
         monday_to_sunday()
             .zip(self.0)
@@ -107,6 +112,16 @@ impl DayOfYear {
 }
 
 impl RepeatRule {
+    pub(crate) fn moved(self, from: Date, to: Date) -> Self {
+        match self {
+            Self::FromCompletion { .. } => self,
+            Self::FromDue { every, cadence } => Self::FromDue {
+                every,
+                cadence: cadence.moved(from, to),
+            },
+        }
+    }
+
     pub fn first_due(&self, start: &Due) -> Result<Due, OutsideCalendar> {
         let date = match self {
             Self::FromCompletion { .. } => start.date,
@@ -155,6 +170,19 @@ fn first_match(
 }
 
 impl Cadence {
+    fn moved(self, from: Date, to: Date) -> Self {
+        match self {
+            Self::Daily => self,
+            Self::Weekly(days) => Self::Weekly(days.replacing(from.weekday(), to.weekday())),
+            Self::MonthlyOnLastDay if to == to.last_of_month() => self,
+            Self::MonthlyOnLastDay | Self::MonthlyOn(_) => Self::MonthlyOn(DayOfMonth(to.day())),
+            Self::YearlyOn(_) => Self::YearlyOn(DayOfYear {
+                month: to.month(),
+                day: to.day(),
+            }),
+        }
+    }
+
     fn units_between(self, anchor: Date, other: Date) -> i64 {
         match self {
             Self::Daily => days_between(anchor, other),

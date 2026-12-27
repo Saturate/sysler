@@ -22,6 +22,20 @@ impl Repeat {
         })
     }
 
+    pub(crate) fn moved(&self, from: &Due, to: &Due) -> Self {
+        if from.date == to.date {
+            return Self {
+                scheduled: to.on(self.scheduled.date),
+                ..self.clone()
+            };
+        }
+        Self {
+            series: self.series,
+            rule: self.rule.moved(self.scheduled.date, to.date),
+            scheduled: to.clone(),
+        }
+    }
+
     pub(crate) fn task_id_following(&self, completed: TaskId) -> TaskId {
         let name = format!("{}/{}", completed.as_uuid(), self.scheduled.date);
         TaskId::from(Uuid::new_v5(&self.series.as_uuid(), name.as_bytes()))

@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 
 use crate::{
-    Action, ActionId, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Conflict, Edit,
-    Field, Notes, Outcome, Project, ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat,
-    RepeatRule, Role, SeriesId, State, Status, Submission, Swap, Task, TaskChangeKind, TaskEdit,
-    UserId,
+    Action, ActionId, AppliesTo, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Conflict,
+    Due, Edit, Field, Notes, Outcome, Project, ProjectChange, ProjectChangeKind, ProjectId,
+    Refusal, Repeat, RepeatRule, Role, SeriesId, State, Status, Submission, Swap, Task,
+    TaskChangeKind, TaskEdit, UserId,
 };
 
 impl State {
@@ -78,12 +78,20 @@ impl State {
                     TaskEdit::Title,
                 ))
             }
-            Action::SetDue { task, due } => {
+            Action::SetDue {
+                task,
+                due,
+                applies_to,
+            } => {
                 let task = self.active(*task, submission.at)?;
                 if task.repeat.is_some() && due.to.is_none() {
                     return Err(Refusal::RepeatNeedsDueDate);
                 }
-                Ok(edited(task, &task.due, due, Field::Due, TaskEdit::Due))
+                let outcome = edited(task, &task.due, due, Field::Due, TaskEdit::Due);
+                Ok(match applies_to {
+                    AppliesTo::ThisOccurrence => outcome,
+                    AppliesTo::WholeSeries => move_series(outcome, task, due.to.as_ref()),
+                })
             }
             Action::SetRepeat { task, repeat } => {
                 set_repeat(self.active(*task, submission.at)?, repeat, submission.id)
@@ -303,6 +311,21 @@ fn set_member(project: &Project, user: UserId, to: Option<Role>) -> Result<Outco
         project.id,
         ProjectChangeKind::Member { user, role },
     ))
+}
+
+fn move_series(outcome: Outcome, task: &Task, to: Option<&Due>) -> Outcome {
+    let (Some(repeat), Some(from), Some(to)) = (&task.repeat, &task.due, to) else {
+        return outcome;
+    };
+    let moved = repeat.moved(from, to);
+    if moved == *repeat {
+        return outcome;
+    }
+    let swap = Swap {
+        from: Some(repeat.clone()),
+        to: Some(moved),
+    };
+    outcome.editing(task, TaskEdit::Repeat(swap))
 }
 
 fn set_repeat(

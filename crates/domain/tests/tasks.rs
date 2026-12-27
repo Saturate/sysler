@@ -4,8 +4,8 @@ mod common;
 
 use common::*;
 use domain::{
-    Action, Conflict, Field, Priority, Refusal, State, Status, Swap, TaskChangeKind, TaskEdit,
-    Title, UserId,
+    Action, AppliesTo, Conflict, Field, Priority, Refusal, State, Status, Swap, TaskChangeKind,
+    TaskEdit, Title, UserId,
 };
 use uuid::Uuid;
 
@@ -106,6 +106,7 @@ fn changes_to_different_fields_are_both_kept() {
         Action::SetDue {
             task: task_id(1),
             due: edit(None, Some(all_day("2027-01-08"))),
+            applies_to: AppliesTo::ThisOccurrence,
         },
     )
     .unwrap();

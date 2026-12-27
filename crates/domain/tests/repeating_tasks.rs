@@ -4,8 +4,8 @@ mod common;
 
 use common::*;
 use domain::{
-    Action, Cadence, ChecklistItemId, DayOfMonth, Due, Every, Outcome, Refusal, RepeatRule, State,
-    Status, Task, Unit, Weekdays,
+    Action, AppliesTo, Cadence, ChecklistItemId, DayOfMonth, Due, Every, Outcome, Refusal,
+    RepeatRule, State, Status, Task, Unit, Weekdays,
 };
 use jiff::civil::Weekday;
 use uuid::Uuid;
@@ -32,6 +32,7 @@ fn set_due(seen: Option<Due>, to: Option<Due>) -> Action {
     Action::SetDue {
         task: task_id(1),
         due: edit(seen, to),
+        applies_to: AppliesTo::ThisOccurrence,
     }
 }
 
@@ -149,6 +150,7 @@ fn completing_a_task_moved_back_a_cycle_still_creates_the_next() {
     let move_back = Action::SetDue {
         task: second,
         due: edit(Some(all_day("2026-12-26")), Some(all_day("2026-12-19"))),
+        applies_to: AppliesTo::ThisOccurrence,
     };
     submit(&mut state, 11, move_back).unwrap();
     complete_open(&mut state, 12, "2026-12-19T13:00:00Z");
@@ -383,4 +385,132 @@ fn a_removed_repeat_does_not_come_back_on_a_finished_task() {
     submit(&mut state, 4, set_repeat(Some(saturdays(1)), None)).unwrap();
     submit(&mut state, 5, complete(task_id(1), NOON)).unwrap();
     assert_eq!(submit(&mut state, 6, undo(4)), Err(Refusal::ChangedSince));
+}
+
+fn set_series_due(seen: Due, to: Due) -> Action {
+    Action::SetDue {
+        task: task_id(1),
+        due: edit(Some(seen), Some(to)),
+        applies_to: AppliesTo::WholeSeries,
+    }
+}
+
+fn next_after_moving_series(rule: RepeatRule, from: Due, to: Due, done: &str) -> Option<Due> {
+    let mut state = repeating(from.clone(), rule);
+    submit(&mut state, 4, set_series_due(from, to)).unwrap();
+    complete_open(&mut state, 10, done);
+    only_open(&state).due.clone()
+}
+
+#[test]
+fn a_new_time_for_one_occurrence_returns_to_the_old_time() {
+    let mut state = repeating(due_at("2027-01-02", "08:00"), saturdays(1));
+    let later = set_due(
+        Some(due_at("2027-01-02", "08:00")),
+        Some(due_at("2027-01-02", "09:00")),
+    );
+    submit(&mut state, 4, later).unwrap();
+    complete_open(&mut state, 10, "2027-01-02T12:00:00Z");
+    assert_eq!(only_open(&state).due, Some(due_at("2027-01-09", "08:00")));
+}
+
+#[test]
+fn a_new_time_for_the_whole_series_is_kept() {
+    let next = next_after_moving_series(
+        saturdays(1),
+        due_at("2027-01-02", "08:00"),
+        due_at("2027-01-02", "09:00"),
+        "2027-01-02T12:00:00Z",
+    );
+    assert_eq!(next, Some(due_at("2027-01-09", "09:00")));
+}
+
+#[test]
+fn moving_the_whole_series_to_another_weekday_keeps_that_weekday() {
+    let next = next_after_moving_series(
+        saturdays(2),
+        all_day("2027-01-02"),
+        all_day("2027-01-03"),
+        "2027-01-03T12:00:00Z",
+    );
+    assert_eq!(next, Some(all_day("2027-01-17")));
+}
+
+#[test]
+fn moving_a_series_with_two_weekdays_only_replaces_the_moved_one() {
+    let rule = RepeatRule::FromDue {
+        every: Every::new(1).unwrap(),
+        cadence: Cadence::Weekly(Weekdays::new([Weekday::Monday, Weekday::Thursday]).unwrap()),
+    };
+    let mut state = repeating(all_day("2026-12-31"), rule);
+    submit(
+        &mut state,
+        4,
+        set_series_due(all_day("2026-12-31"), all_day("2027-01-01")),
+    )
+    .unwrap();
+    complete_open(&mut state, 10, "2027-01-01T12:00:00Z");
+    assert_eq!(only_open(&state).due, Some(all_day("2027-01-04")));
+    complete_open(&mut state, 11, "2027-01-04T12:00:00Z");
+    assert_eq!(only_open(&state).due, Some(all_day("2027-01-08")));
+}
+
+#[test]
+fn moving_a_monthly_series_changes_its_day_of_the_month() {
+    let next = next_after_moving_series(
+        monthly_on_31(),
+        all_day("2026-12-31"),
+        all_day("2027-01-05"),
+        "2027-01-05T12:00:00Z",
+    );
+    assert_eq!(next, Some(all_day("2027-02-05")));
+}
+
+#[test]
+fn a_new_time_for_the_series_in_february_does_not_lose_the_31st() {
+    let mut state = repeating(all_day("2027-02-28"), monthly_on_31());
+    submit(
+        &mut state,
+        4,
+        set_series_due(all_day("2027-02-28"), due_at("2027-02-28", "09:00")),
+    )
+    .unwrap();
+    let mut done = submission(10, allan(), complete(task_id(1), "2027-02-28T12:00:00Z"));
+    done.at = at("2027-02-28T12:00:00Z");
+    state.apply(done).unwrap();
+    assert_eq!(only_open(&state).due, Some(due_at("2027-03-31", "09:00")));
+}
+
+#[test]
+fn a_new_series_time_does_not_make_a_moved_date_permanent() {
+    let mut state = repeating(due_at("2027-01-02", "08:00"), saturdays(1));
+    let sunday = due_at("2027-01-03", "08:00");
+    submit(
+        &mut state,
+        4,
+        set_due(Some(due_at("2027-01-02", "08:00")), Some(sunday.clone())),
+    )
+    .unwrap();
+    submit(
+        &mut state,
+        5,
+        set_series_due(sunday, due_at("2027-01-03", "09:00")),
+    )
+    .unwrap();
+    complete_open(&mut state, 10, "2027-01-03T12:00:00Z");
+    assert_eq!(only_open(&state).due, Some(due_at("2027-01-09", "09:00")));
+}
+
+#[test]
+fn moving_the_whole_series_can_be_undone() {
+    let mut state = repeating(all_day("2027-01-02"), saturdays(1));
+    let before = snapshot(&state);
+    submit(
+        &mut state,
+        4,
+        set_series_due(all_day("2027-01-02"), all_day("2027-01-03")),
+    )
+    .unwrap();
+    submit(&mut state, 5, undo(4)).unwrap();
+    assert_eq!(snapshot(&state), before);
 }

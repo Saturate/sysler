@@ -13,7 +13,7 @@ mod task;
 mod title;
 mod view;
 
-pub use action::{Action, Edit, Submission};
+pub use action::{Action, AppliesTo, Edit, Submission};
 pub use change::{Change, Conflict, Field, Outcome, Swap, TaskChange, TaskChangeKind, TaskEdit};
 pub use checklist::{ChecklistChange, ChecklistItem};
 pub use id::{ActionId, ChecklistItemId, ProjectId, SeriesId, TaskId, UserId};

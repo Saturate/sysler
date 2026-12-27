@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 use common::*;
 use domain::{
-    Action, Cadence, ChecklistItemId, Every, Priority, Refusal, RepeatRule, Role, State, UserId,
+    Action, AppliesTo, Cadence, ChecklistItemId, Every, Priority, Refusal, RepeatRule, Role, State,
+    UserId,
 };
 use uuid::Uuid;
 
@@ -62,6 +63,7 @@ fn shared_project() -> State {
     let due = Action::SetDue {
         task: task_id(1),
         due: edit(None, Some(all_day("2027-01-08"))),
+        applies_to: AppliesTo::ThisOccurrence,
     };
     act(&mut state, 3, owner, due);
     for n in [EDITOR, VIEWER, FORMER_MEMBER] {
@@ -136,6 +138,7 @@ fn rules() -> Vec<Rule> {
         rule(Role::Editor, |_| Action::SetDue {
             task: task_id(1),
             due: edit(Some(all_day("2027-01-08")), None),
+            applies_to: AppliesTo::ThisOccurrence,
         }),
         rule(Role::Editor, |_| Action::SetRepeat {
             task: task_id(1),
