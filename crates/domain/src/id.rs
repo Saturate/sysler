@@ -19,4 +19,4 @@ macro_rules! ids {
     )+};
 }
 
-ids!(ActionId, TaskId, UserId);
+ids!(ActionId, ChecklistItemId, SeriesId, TaskId, UserId);

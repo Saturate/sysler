@@ -1,0 +1,29 @@
+use jiff::Timestamp;
+use uuid::Uuid;
+
+use crate::{Due, OutsideCalendar, RepeatRule, SeriesId, TaskId};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Repeat {
+    pub series: SeriesId,
+    pub rule: RepeatRule,
+    pub scheduled: Due,
+}
+
+impl Repeat {
+    pub(crate) fn after(&self, due: &Due, completed: Timestamp) -> Result<Self, OutsideCalendar> {
+        let passed = match self.rule {
+            RepeatRule::FromDue { .. } => completed.max(due.instant()?),
+            RepeatRule::FromCompletion { .. } => completed,
+        };
+        Ok(Self {
+            scheduled: self.rule.next_due(&self.scheduled, passed)?,
+            ..self.clone()
+        })
+    }
+
+    pub(crate) fn task_id_following(&self, completed: TaskId) -> TaskId {
+        let name = format!("{}/{}", completed.as_uuid(), self.scheduled.date);
+        TaskId::from(Uuid::new_v5(&self.series.as_uuid(), name.as_bytes()))
+    }
+}

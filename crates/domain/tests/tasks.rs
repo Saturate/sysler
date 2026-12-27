@@ -4,7 +4,8 @@ mod common;
 
 use common::*;
 use domain::{
-    Action, ChangeKind, Conflict, Field, Priority, Refusal, State, Status, Swap, Title, UserId,
+    Action, ChangeKind, Conflict, Field, Priority, Refusal, State, Status, Swap, TaskEdit, Title,
+    UserId,
 };
 use uuid::Uuid;
 
@@ -126,10 +127,10 @@ fn the_last_edit_to_a_field_wins_and_history_keeps_the_old_value() {
     assert_eq!(last.submission.actor, allan());
     assert_eq!(
         last.change.kind,
-        ChangeKind::Title(Swap {
+        ChangeKind::Edited(TaskEdit::Title(Swap {
             from: title("Water the cactus"),
             to: title("Water the ferns"),
-        })
+        }))
     );
 }
 

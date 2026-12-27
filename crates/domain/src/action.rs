@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 
-use crate::{ActionId, Due, Priority, TaskId, Title, UserId};
+use crate::{ActionId, ChecklistItemId, Due, Priority, RepeatRule, TaskId, Title, UserId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Submission {
@@ -30,6 +30,10 @@ pub enum Action {
         task: TaskId,
         due: Edit<Option<Due>>,
     },
+    SetRepeat {
+        task: TaskId,
+        repeat: Edit<Option<RepeatRule>>,
+    },
     SetPriority {
         task: TaskId,
         priority: Edit<Priority>,
@@ -40,5 +44,27 @@ pub enum Action {
     },
     ReopenTask {
         task: TaskId,
+    },
+    AddChecklistItem {
+        task: TaskId,
+        item: ChecklistItemId,
+        text: Title,
+    },
+    RenameChecklistItem {
+        task: TaskId,
+        item: ChecklistItemId,
+        text: Edit<Title>,
+    },
+    SetChecklistItemDone {
+        task: TaskId,
+        item: ChecklistItemId,
+        done: bool,
+    },
+    RemoveChecklistItem {
+        task: TaskId,
+        item: ChecklistItemId,
+    },
+    Undo {
+        action: ActionId,
     },
 }

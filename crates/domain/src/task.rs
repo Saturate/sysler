@@ -4,7 +4,7 @@ use jiff::{
     tz::TimeZone,
 };
 
-use crate::{OutsideCalendar, TaskId, Title, UserId};
+use crate::{ChecklistItem, OutsideCalendar, Repeat, TaskId, Title, UserId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
@@ -12,7 +12,9 @@ pub struct Task {
     pub title: Title,
     pub status: Status,
     pub due: Option<Due>,
+    pub repeat: Option<Repeat>,
     pub priority: Priority,
+    pub checklist: Vec<ChecklistItem>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,7 +45,27 @@ impl Task {
             title,
             status: Status::Open,
             due: None,
+            repeat: None,
+            checklist: Vec::new(),
             priority: Priority::default(),
+        }
+    }
+
+    pub(crate) fn following(&self, id: TaskId, repeat: Repeat) -> Self {
+        Self {
+            id,
+            status: Status::Open,
+            due: Some(repeat.scheduled.clone()),
+            repeat: Some(repeat),
+            checklist: self
+                .checklist
+                .iter()
+                .map(|item| ChecklistItem {
+                    done: false,
+                    ..item.clone()
+                })
+                .collect(),
+            ..self.clone()
         }
     }
 }
