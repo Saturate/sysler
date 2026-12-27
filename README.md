@@ -4,14 +4,14 @@ A planner for a household: your own tasks, and the ones you share. "Sysler" is D
 
 The server is headless, with a REST API and MCP. Every client is optional and uses the same public API. Projects are private until you share them.
 
-Status: early. Sign-in, sharing, boards, search and sync work over REST, and Claude Code can use it through MCP.
+Status: early. Sign-in, sharing, boards, search, sync and reminders work over REST and from Claude Code.
 
 ## Run
 
 ```
 cp .env.example .env
 docker compose up -d --wait postgres
-docker compose up -d rauthy
+docker compose up -d rauthy ntfy
 set -a; . ./.env; set +a
 cargo run -p server
 ```
@@ -57,6 +57,17 @@ Each project is one board with its own columns and labels. A task's `placement` 
 A board can have a done column (`set_done_column`). A card dragged into it is completed, and one dragged out is open again. Completing a task from anywhere moves its card there.
 
 Removing a column, a label or a member does not touch the tasks. Ignore a column, label or assignee that the project no longer has.
+
+## Reminders
+
+The server sends reminders through [ntfy](https://ntfy.sh), whether or not a client is open. Set `NTFY_URL` to the ntfy server, and `NTFY_TOKEN` if it needs one. Without `NTFY_URL` no reminders are sent. The ntfy server sees task titles, project names and due dates.
+
+Everyone has a private topic. `GET /v1/me/reminders`, or asking Claude, shows yours. Add the server and topic in the ntfy app. Anyone who knows a topic can read its reminders, so keep it to yourself.
+
+- `set_reminder` takes `minutes_before`, and `nag_every_minutes` to repeat until the task is done. A task without a time counts as due at 09:00.
+- Assignees are reminded. A task without any reminds everyone in the project except viewers.
+- Completing, deleting or moving the task cancels the reminder.
+- If the server or ntfy was down, one reminder is sent afterwards, marked late.
 
 ## Develop
 

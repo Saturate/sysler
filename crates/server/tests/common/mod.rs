@@ -7,6 +7,7 @@
 pub mod actions;
 pub mod gate;
 pub mod issuer;
+pub mod ntfy;
 
 use std::time::Duration;
 
@@ -17,7 +18,7 @@ use axum::{
 };
 use issuer::{AUDIENCE, TestIssuer};
 use serde_json::{Value, json};
-use server::{KeyRefresh, McpUrl, SignIn, TrustedIssuer};
+use server::{KeyRefresh, McpUrl, Ntfy, SignIn, TrustedIssuer};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -29,6 +30,7 @@ pub const EDITOR: u128 = 0xd;
 pub const VIEWER: u128 = 0xe;
 pub const OUTSIDER: u128 = 0xf;
 
+pub const NTFY_URL: &str = "https://ntfy.example.test/";
 pub const MCP_URL: &str = "http://localhost:8080/mcp";
 
 pub const HOME: u128 = 0x100;
@@ -76,8 +78,9 @@ impl Api {
         let trusted = TrustedIssuer::new(&issuer.url, [AUDIENCE]).unwrap();
         let mcp_url = McpUrl::new(MCP_URL).unwrap();
         let sign_in = SignIn::new(vec![trusted], mcp_url, refresh).unwrap();
+        let ntfy = Ntfy::new(NTFY_URL, None).unwrap();
         Self {
-            router: server::router(pool, sign_in),
+            router: server::router(pool, sign_in, Some(ntfy)),
             issuer,
         }
     }

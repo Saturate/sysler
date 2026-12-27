@@ -7,6 +7,7 @@ mod id;
 mod notes;
 mod plan;
 mod project;
+mod reminder;
 mod repeat;
 mod search;
 mod series;
@@ -23,6 +24,9 @@ pub use checklist::{ChecklistChange, ChecklistItem};
 pub use id::{ActionId, ChecklistItemId, ColumnId, LabelId, ProjectId, SeriesId, TaskId, UserId};
 pub use notes::{Notes, NotesVersion};
 pub use project::{Project, ProjectChange, ProjectChangeKind, Role};
+pub use reminder::{
+    InvalidReminder, MinutesBefore, NagInterval, Notice, NoticeKind, Reminded, Reminder,
+};
 pub use repeat::{
     Cadence, DayOfMonth, DayOfYear, Every, InvalidRepeat, OutsideCalendar, RepeatRule, Unit,
     WeekdayName, Weekdays,

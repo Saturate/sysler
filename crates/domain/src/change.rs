@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 use crate::{
     ChecklistChange, Due, LabelId, Notes, Placement, Priority, ProjectChange, ProjectId,
-    References, Repeat, Status, Task, TaskId, Title, UserId,
+    References, Reminder, Repeat, Status, Task, TaskId, Title, UserId,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
@@ -44,6 +44,7 @@ pub enum TaskEdit {
     Due(Swap<Option<Due>>),
     Repeat(Swap<Option<Repeat>>),
     Priority(Swap<Priority>),
+    Reminder(Swap<Option<Reminder>>),
     Status(Swap<Status>),
     Checklist(ChecklistChange),
     Notes(Swap<Notes>),
@@ -81,6 +82,7 @@ pub enum Field {
     Due,
     Repeat,
     Priority,
+    Reminder,
     ChecklistItem,
     ProjectName,
     Project,
@@ -133,6 +135,7 @@ impl TaskEdit {
             Self::Due(swap) => Self::Due(swap.inverse()),
             Self::Repeat(swap) => Self::Repeat(swap.inverse()),
             Self::Priority(swap) => Self::Priority(swap.inverse()),
+            Self::Reminder(swap) => Self::Reminder(swap.inverse()),
             Self::Status(swap) => Self::Status(swap.inverse()),
             Self::Checklist(change) => Self::Checklist(change.inverse()),
             Self::Notes(swap) => Self::Notes(swap.inverse()),
@@ -156,6 +159,7 @@ impl TaskEdit {
             Self::Due(swap) => swap.from == task.due,
             Self::Repeat(swap) => swap.from == task.repeat,
             Self::Priority(swap) => swap.from == task.priority,
+            Self::Reminder(swap) => swap.from == task.reminder,
             Self::Status(swap) => swap.from == task.status,
             Self::Checklist(change) => change.starts_from(&task.checklist),
             Self::Notes(swap) => swap.from == task.notes,
@@ -173,6 +177,7 @@ impl TaskEdit {
             Self::Due(swap) => task.due = swap.to.clone(),
             Self::Repeat(swap) => task.repeat = swap.to.clone(),
             Self::Priority(swap) => task.priority = swap.to,
+            Self::Reminder(swap) => task.reminder = swap.to,
             Self::Status(swap) => task.status = swap.to,
             Self::Checklist(change) => change.apply_to(&mut task.checklist),
             Self::Notes(swap) => task.notes = swap.to.clone(),

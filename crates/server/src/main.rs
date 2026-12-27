@@ -1,13 +1,21 @@
-use std::{env, error::Error, io};
+use std::{
+    env,
+    error::Error,
+    future::{self, IntoFuture},
+    io,
+    time::Duration,
+};
 
-use server::{KeyRefresh, McpUrl, SignIn, TrustedIssuer};
+use server::{KeyRefresh, McpUrl, Ntfy, Reminders, SignIn, TrustedIssuer};
 use sqlx::PgPool;
 use tokio::{
     net::TcpListener,
     signal::unix::{SignalKind, signal},
+    task::JoinError,
 };
 use tracing_subscriber::EnvFilter;
 
+const LOOK_FOR_REMINDERS_EVERY: Duration = Duration::from_secs(10);
 const DEFAULT_ADDRESS: &str = "127.0.0.1:8080";
 
 #[tokio::main]
@@ -29,15 +37,34 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let listener = TcpListener::bind(&address).await?;
     tracing::info!(address = %listener.local_addr()?, "listening");
     let mut terminate = signal(SignalKind::terminate())?;
-    axum::serve(listener, server::router(pool, sign_in))
+    let ntfy = ntfy_from_environment()?;
+    let reminding = keep_reminding(pool.clone(), ntfy.clone());
+    let serving = axum::serve(listener, server::router(pool, sign_in, ntfy))
         .with_graceful_shutdown(async move {
             tokio::select! {
                 _ = terminate.recv() => {}
                 _ = interrupted() => {}
             }
-        })
-        .await?;
-    Ok(())
+        });
+    tokio::select! {
+        served = serving.into_future() => Ok(served?),
+        _ = reminding => Err("the reminders stopped".into()),
+    }
+}
+
+fn ntfy_from_environment() -> Result<Option<Ntfy>, Box<dyn Error>> {
+    let Ok(url) = env::var("NTFY_URL") else {
+        tracing::warn!("NTFY_URL is not set, so no reminders are sent");
+        return Ok(None);
+    };
+    Ok(Some(Ntfy::new(&url, env::var("NTFY_TOKEN").ok())?))
+}
+
+async fn keep_reminding(pool: PgPool, ntfy: Option<Ntfy>) -> Result<(), JoinError> {
+    match ntfy {
+        Some(ntfy) => tokio::spawn(Reminders::new(pool, ntfy).run(LOOK_FOR_REMINDERS_EVERY)).await,
+        None => future::pending().await,
+    }
 }
 
 async fn interrupted() -> io::Result<()> {

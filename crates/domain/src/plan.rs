@@ -204,6 +204,19 @@ impl State {
                     TaskEdit::Priority,
                 ))
             }
+            Action::SetReminder { task, reminder } => {
+                let task = self.active(*task, submission.at)?;
+                if reminder.to.is_some() && task.due.is_none() {
+                    return Err(Refusal::ReminderNeedsDueDate);
+                }
+                Ok(edited(
+                    task,
+                    &task.reminder,
+                    reminder,
+                    Field::Reminder,
+                    TaskEdit::Reminder,
+                ))
+            }
             Action::CompleteTask { task, completed_at } => {
                 let completed_at = (*completed_at).min(submission.at);
                 self.complete(

@@ -53,5 +53,6 @@ pub fn every_kind_of_action() -> Vec<Value> {
         json!({"type": "set_done_column", "project": uuid(HOME), "column": {"seen": null, "to": uuid(0x600)}}),
         json!({"type": "remove_column", "project": uuid(HOME), "column": uuid(0x600)}),
         json!({"type": "remove_label", "project": uuid(HOME), "label": uuid(0x700)}),
+        json!({"type": "set_reminder", "task": task, "reminder": {"seen": null, "to": {"minutes_before": 30, "nag_every_minutes": 10}}}),
     ]
 }

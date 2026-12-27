@@ -72,7 +72,7 @@ async fn people_and_scripts_sign_in_through_rauthy_and_share_a_project(pool: PgP
     let sign_in = SignIn::new(vec![trusted], mcp_url, KeyRefresh::default()).unwrap();
     let api = Api::new(pool.clone())
         .await
-        .served_by(server::router(pool, sign_in));
+        .served_by(server::router(pool, sign_in, None));
 
     let allan = person("allan").await;
     let created = api

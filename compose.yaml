@@ -31,5 +31,13 @@ services:
       - "127.0.0.1:8444:8080"
     volumes:
       - ./rauthy:/app/bootstrap:ro
+  ntfy:
+    image: binwiederhier/ntfy:v2.39.0
+    command: serve
+    environment:
+      NTFY_BASE_URL: http://localhost:8446
+    ports:
+      - "127.0.0.1:8446:80"
+
 volumes:
   postgres:

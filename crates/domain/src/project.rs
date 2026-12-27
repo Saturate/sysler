@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{Board, Column, ColumnId, LabelId, ProjectId, Swap, Title, UserId};
+use crate::{Board, Column, ColumnId, LabelId, ProjectId, Swap, Task, Title, UserId};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Project {
@@ -85,6 +85,23 @@ impl Project {
 
     pub fn members(&self) -> impl Iterator<Item = (UserId, Role)> {
         self.members.iter().map(|(user, role)| (*user, *role))
+    }
+
+    pub fn people_to_remind(&self, task: &Task) -> Vec<UserId> {
+        if self.archived {
+            return Vec::new();
+        }
+        let assigned = task.assignees.iter().copied();
+        let still_here: Vec<_> = assigned
+            .filter(|user| self.role_of(*user).is_some())
+            .collect();
+        if !still_here.is_empty() {
+            return still_here;
+        }
+        self.members()
+            .filter(|(_, role)| *role >= Role::Editor)
+            .map(|(user, _)| user)
+            .collect()
     }
 
     pub(crate) fn is_only_owner(&self, user: UserId) -> bool {

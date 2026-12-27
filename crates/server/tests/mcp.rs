@@ -237,6 +237,42 @@ async fn changing_the_date_of_a_repeating_task_must_say_what_it_applies_to(pool:
     assert_eq!(stopped["title"], "Water once");
 }
 
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn reminders_can_be_set_changed_and_found_from_claude(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let created = must_call(
+        &api,
+        ALLAN,
+        "create_task",
+        json!({
+            "project": uuid(HOME), "title": "Bins",
+            "due": {"date": "2027-01-31", "time": "08:00", "zone": "Europe/Copenhagen"},
+            "reminder": {"minutes_before": 30, "nag_every_minutes": 15},
+        }),
+    )
+    .await;
+    let task = &created["task"];
+    assert_eq!(
+        task["reminder"],
+        json!({"minutes_before": 30, "nag_every_minutes": 15})
+    );
+    let once = json!({"task": task["id"], "reminder": {"minutes_before": 60}});
+    let changed = must_call(&api, ALLAN, "update_task", once).await;
+    assert_eq!(changed["task"]["reminder"]["minutes_before"], 60);
+    assert_eq!(changed["conflicts"], json!([]));
+    let off = json!({"task": task["id"], "remove_reminder": true});
+    let off = must_call(&api, ALLAN, "update_task", off).await;
+    assert_eq!(off["task"]["reminder"], Value::Null);
+    let undated =
+        json!({"project": uuid(HOME), "title": "Someday", "reminder": {"minutes_before": 0}});
+    let refused = call(&api, ALLAN, "create_task", undated).await;
+    assert_eq!(complaint(&refused), "a reminder needs a due date");
+
+    let channel = must_call(&api, ALLAN, "get_reminder_channel", json!({})).await;
+    assert_eq!(channel, api.get(ALLAN, "/v1/me/reminders").await.body);
+    assert_eq!(channel["ntfy"]["server"], NTFY_URL);
+}
+
 fn every_change() -> Vec<(&'static str, Value)> {
     let task = uuid(PLANTS);
     vec![
@@ -359,7 +395,13 @@ async fn tools_are_marked_and_none_manages_members_or_access(pool: PgPool) {
     };
     assert_eq!(
         named("readOnlyHint"),
-        ["get_task", "list_projects", "list_tasks", "search_tasks"]
+        [
+            "get_reminder_channel",
+            "get_task",
+            "list_projects",
+            "list_tasks",
+            "search_tasks"
+        ]
     );
     assert_eq!(
         named("destructiveHint"),
@@ -368,6 +410,7 @@ async fn tools_are_marked_and_none_manages_members_or_access(pool: PgPool) {
     let mut expected: Vec<_> = every_change().iter().map(|(tool, _)| *tool).collect();
     expected.extend([
         "create_project",
+        "get_reminder_channel",
         "get_task",
         "list_projects",
         "list_tasks",

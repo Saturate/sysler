@@ -4,11 +4,11 @@ use std::{
 };
 
 use domain::{
-    Action, ActionId, Applied, Board, Outcome, Project, ProjectId, Refusal, Role, State,
+    Action, ActionId, Applied, Board, Outcome, Project, ProjectId, Refusal, Reminded, Role, State,
     Submission, Task, TaskId, Title, UserId, Write,
 };
 use serde::Serialize;
-use sqlx::{PgConnection, PgPool, types::Json};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction, types::Json};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -43,6 +43,15 @@ pub struct Changes {
     pub is_snapshot: bool,
     pub changed: BTreeSet<TaskId>,
 }
+
+pub struct Reminding {
+    pub projects: BTreeMap<ProjectId, Project>,
+    pub tasks: Vec<Task>,
+    pub topics: BTreeMap<UserId, String>,
+    pub sent: BTreeMap<(TaskId, UserId), Reminded>,
+}
+
+pub struct SentReminder(Transaction<'static, Postgres>);
 
 struct Stored {
     projects: BTreeSet<ProjectId>,
@@ -195,12 +204,97 @@ impl Store {
         Ok(State::from_parts(projects, tasks, Vec::new()))
     }
 
+    pub async fn topic_of(&self, user: UserId) -> Result<String, StoreError> {
+        let topic =
+            sqlx::query_scalar!("SELECT ntfy_topic FROM users WHERE id = $1", user.as_uuid())
+                .fetch_one(&self.pool)
+                .await?;
+        Ok(topic)
+    }
+
+    pub async fn reminding(&self, only: Option<TaskId>) -> Result<Reminding, StoreError> {
+        let mut transaction = self.pool.begin_with(ONE_POINT_IN_TIME).await?;
+        let tasks: Vec<Task> = sqlx::query_scalar!(
+            r#"
+            SELECT body AS "body: Json<Task>" FROM tasks
+            WHERE body ->> 'reminder' IS NOT NULL
+                AND body -> 'status' ->> 'state' = 'open'
+                AND ($1::uuid IS NULL OR id = $1)
+            "#,
+            only.map(|task| task.as_uuid())
+        )
+        .fetch_all(&mut *transaction)
+        .await?
+        .into_iter()
+        .map(|Json(task)| task)
+        .collect();
+        let sent = sqlx::query!(
+            r#"
+            SELECT task_id, user_id, last AS "last: Json<Reminded>" FROM reminders_sent
+            WHERE task_id = ANY($1)
+            "#,
+            &uuids(tasks.iter().map(|task| task.id.as_uuid()))
+        )
+        .fetch_all(&mut *transaction)
+        .await?;
+        let topics = sqlx::query!("SELECT id, ntfy_topic FROM users WHERE kind = 'person'")
+            .fetch_all(&mut *transaction)
+            .await?;
+        let ids = tasks.iter().map(|task| task.project).collect();
+        let projects = load_projects(&mut transaction, &ids).await?;
+        Ok(Reminding {
+            projects: projects
+                .into_iter()
+                .map(|project| (project.id, project))
+                .collect(),
+            tasks,
+            topics: topics
+                .into_iter()
+                .map(|row| (UserId::from(row.id), row.ntfy_topic))
+                .collect(),
+            sent: sent
+                .into_iter()
+                .map(|row| {
+                    let to = (TaskId::from(row.task_id), UserId::from(row.user_id));
+                    (to, row.last.0)
+                })
+                .collect(),
+        })
+    }
+
+    pub async fn prepare_sent(
+        &self,
+        task: TaskId,
+        user: UserId,
+        last: Reminded,
+    ) -> Result<SentReminder, StoreError> {
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query!(
+            r#"
+            INSERT INTO reminders_sent (task_id, user_id, last) VALUES ($1, $2, $3)
+            ON CONFLICT (task_id, user_id) DO UPDATE SET last = excluded.last
+            "#,
+            task.as_uuid(),
+            user.as_uuid(),
+            Json(last) as _
+        )
+        .execute(&mut *transaction)
+        .await?;
+        Ok(SentReminder(transaction))
+    }
+
     pub async fn task_with_project(&self, task: TaskId) -> Result<State, StoreError> {
         let mut connection = self.pool.acquire().await?;
         let tasks = load_tasks(&mut connection, &[task.as_uuid()]).await?;
         let ids = tasks.iter().map(|task| task.project).collect();
         let projects = load_projects(&mut connection, &ids).await?;
         Ok(State::from_parts(projects, tasks, Vec::new()))
+    }
+}
+
+impl SentReminder {
+    pub async fn save(self) -> Result<(), StoreError> {
+        Ok(self.0.commit().await?)
     }
 }
 

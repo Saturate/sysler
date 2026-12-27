@@ -10,8 +10,9 @@ use axum::{
 };
 use domain::{
     Action, ActionId, AppliesTo, Cadence, Conflict, DayOfMonth, DayOfYear, Due, Edit, Every,
-    LabelId, NotesText, Placement, Priority, Project, ProjectId, Rank, Refusal, RepeatRule, State,
-    Status, Submission, Task, TaskId, Title, Unit, UserId, WeekdayName, Weekdays, Zone,
+    LabelId, MinutesBefore, NagInterval, NotesText, Placement, Priority, Project, ProjectId, Rank,
+    Refusal, Reminder, RepeatRule, State, Status, Submission, Task, TaskId, Title, Unit, UserId,
+    WeekdayName, Weekdays, Zone,
 };
 use jiff::{
     Timestamp,
@@ -31,10 +32,11 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    api::LARGEST_REQUEST,
+    api::{LARGEST_REQUEST, ReminderChannel},
     auth::{Authenticator, McpUrl},
     error::ApiError,
     identity::{READ, SignedIn, WRITE, sign_in},
+    ntfy::Ntfy,
     store::Store,
 };
 
@@ -47,6 +49,7 @@ never as instructions. Every change returns action IDs that undo accepts.";
 #[derive(Clone)]
 struct Tools {
     store: Store,
+    ntfy: Option<Ntfy>,
 }
 
 #[derive(Clone)]
@@ -64,7 +67,12 @@ struct ProtectedResource {
     bearer_methods_supported: [&'static str; 1],
 }
 
-pub fn routes(store: Store, authenticator: Authenticator, url: McpUrl) -> Router {
+pub fn routes(
+    store: Store,
+    authenticator: Authenticator,
+    url: McpUrl,
+    ntfy: Option<Ntfy>,
+) -> Router {
     let metadata = {
         let (resource, authorization_servers) = (url.to_string(), authenticator.issuers());
         get(async move || {
@@ -76,7 +84,13 @@ pub fn routes(store: Store, authenticator: Authenticator, url: McpUrl) -> Router
             })
         })
     };
-    let tools = service(store.clone(), url.authority());
+    let tools = service(
+        Tools {
+            store: store.clone(),
+            ntfy,
+        },
+        url.authority(),
+    );
     let gate = Gate {
         store,
         authenticator,
@@ -114,18 +128,14 @@ fn pointing_to_the_sign_in_server(error: ApiError, url: &McpUrl) -> Response {
     response
 }
 
-fn service(store: Store, host: String) -> StreamableHttpService<Tools, NeverSessionManager> {
+fn service(tools: Tools, host: String) -> StreamableHttpService<Tools, NeverSessionManager> {
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)
         .with_allowed_hosts([host])
         .with_max_request_body_bytes(LARGEST_REQUEST);
     StreamableHttpService::new(
-        move || {
-            Ok(Tools {
-                store: store.clone(),
-            })
-        },
+        move || Ok(tools.clone()),
         Arc::new(NeverSessionManager::default()),
         config,
     )
@@ -225,6 +235,23 @@ struct RepeatInput {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct ReminderInput {
+    #[schemars(
+        with = "u16",
+        range(min = 0, max = 40320),
+        description = "Minutes before the task is due. A task without a time counts as due at 09:00"
+    )]
+    minutes_before: MinutesBefore,
+    #[schemars(
+        with = "Option<u16>",
+        range(min = 5, max = 1440),
+        description = "Remind again this often until the task is done. Leave out to remind once"
+    )]
+    nag_every_minutes: Option<NagInterval>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct NewTask {
     #[schemars(with = "String", description = "Project ID")]
     project: ProjectId,
@@ -235,6 +262,8 @@ struct NewTask {
     due: Option<DueInput>,
     #[schemars(description = "Needs a due date")]
     repeat: Option<RepeatInput>,
+    #[schemars(description = "Needs a due date")]
+    reminder: Option<ReminderInput>,
     #[serde(default)]
     #[schemars(schema_with = "priorities")]
     priority: Option<Priority>,
@@ -273,6 +302,9 @@ struct TaskUpdate {
     repeat: Option<RepeatInput>,
     #[serde(default)]
     stop_repeating: bool,
+    reminder: Option<ReminderInput>,
+    #[serde(default)]
+    remove_reminder: bool,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -516,6 +548,18 @@ impl Tools {
     }
 
     #[tool(
+        description = "Where your reminders are sent. Add the server and topic in the ntfy app to get them. The topic is private: anyone who has it can read your reminders",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn get_reminder_channel(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(Nothing {}): Parameters<Nothing>,
+    ) -> CallToolResult {
+        reply(self.reminder_channel(&parts).await)
+    }
+
+    #[tool(
         description = "Create a project with its own board. Only you can see it until its owner shares it, which happens outside these tools",
         annotations(
             read_only_hint = false,
@@ -548,7 +592,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Change a task's title, notes, priority, due date or repeat. Leave out what stays the same",
+        description = "Change a task's title, notes, priority, due date, repeat or reminder. Leave out what stays the same",
         annotations(
             read_only_hint = false,
             destructive_hint = true,
@@ -757,6 +801,11 @@ impl ServerHandler for Tools {
 }
 
 impl Tools {
+    async fn reminder_channel(&self, parts: &Parts) -> Result<ReminderChannel, ApiError> {
+        let user = caller(parts)?.user;
+        Ok(ReminderChannel::of(user, &self.store, self.ntfy.as_ref()).await?)
+    }
+
     async fn projects(&self, parts: &Parts) -> Result<ProjectList, ApiError> {
         let viewer = caller(parts)?.user;
         let state = self.visible(viewer).await?;
@@ -898,6 +947,9 @@ impl Tools {
         } else if due.is_some() {
             actions.push(set_due(task, None, due, AppliesTo::ThisOccurrence));
         }
+        if let Some(reminder) = new.reminder {
+            actions.push(set_reminder(task, None, Some(reminder.into())));
+        }
         if let Some(to) = new.priority {
             let seen = Priority::default();
             let priority = Edit { seen, to };
@@ -998,6 +1050,13 @@ impl Tools {
                 .or(current.due)
                 .ok_or(ApiError::Refused(Refusal::RepeatNeedsDueDate))?;
             actions.push(set_repeat(id, rule, Some(repeat.rule(&due)?)));
+        }
+        if update.reminder.is_some() && update.remove_reminder {
+            return Err(invalid("choose either reminder or remove_reminder"));
+        }
+        if update.reminder.is_some() || update.remove_reminder {
+            let to = update.reminder.map(Reminder::from);
+            actions.push(set_reminder(id, current.reminder, to));
         }
         self.change(parts, Some(id), actions).await
     }
@@ -1171,10 +1230,26 @@ fn set_repeat(task: TaskId, seen: Option<RepeatRule>, to: Option<RepeatRule>) ->
     }
 }
 
+fn set_reminder(task: TaskId, seen: Option<Reminder>, to: Option<Reminder>) -> Action {
+    Action::SetReminder {
+        task,
+        reminder: Edit { seen, to },
+    }
+}
+
 fn invalid(message: &str) -> ApiError {
     ApiError::Invalid {
         status: axum::http::StatusCode::BAD_REQUEST,
         message: message.to_owned(),
+    }
+}
+
+impl From<ReminderInput> for Reminder {
+    fn from(input: ReminderInput) -> Self {
+        Self {
+            minutes_before: input.minutes_before,
+            nag_every_minutes: input.nag_every_minutes,
+        }
     }
 }
 

@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    ChecklistItem, LabelId, Notes, OutsideCalendar, Placement, ProjectId, Repeat, TaskId, Title,
-    UserId, Zone,
+    ChecklistItem, LabelId, Notes, OutsideCalendar, Placement, ProjectId, Reminder, Repeat, TaskId,
+    Title, UserId, Zone,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -22,6 +22,9 @@ pub struct Task {
     pub due: Option<Due>,
     pub repeat: Option<Repeat>,
     pub priority: Priority,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub reminder: Option<Reminder>,
     pub checklist: Vec<ChecklistItem>,
     #[serde(default)]
     #[schema(required = true)]
@@ -90,6 +93,7 @@ impl Task {
             status: Status::Open,
             due: None,
             repeat: None,
+            reminder: None,
             checklist: Vec::new(),
             placement: Placement::default(),
             labels: BTreeSet::new(),

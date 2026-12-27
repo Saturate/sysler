@@ -146,7 +146,7 @@ impl TrustedIssuer {
     }
 }
 
-fn is_private_to_us(url: &Url) -> bool {
+pub(crate) fn is_private_to_us(url: &Url) -> bool {
     let is_this_computer = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     url.scheme() == "https" || (url.scheme() == "http" && is_this_computer)
 }

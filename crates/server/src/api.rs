@@ -6,7 +6,9 @@ use axum::{
     },
     routing::{get, post},
 };
-use domain::{Action, ActionId, Outcome, Project, ProjectId, Refusal, Submission, Task, TaskId};
+use domain::{
+    Action, ActionId, Outcome, Project, ProjectId, Refusal, Submission, Task, TaskId, UserId,
+};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -17,7 +19,8 @@ use crate::{
     error::{ApiError, ErrorBody},
     identity::{Reader, Writer},
     mcp,
-    store::{Person, Store},
+    ntfy::Ntfy,
+    store::{Person, Store, StoreError},
 };
 
 pub const LARGEST_REQUEST: usize = 1024 * 1024;
@@ -34,6 +37,7 @@ const MOST_SEARCH_RESULTS: usize = 100;
         read_task,
         search,
         read_me,
+        read_reminder_channel,
         list_people
     )
 )]
@@ -77,8 +81,35 @@ struct ProjectSync {
     removed: Vec<TaskId>,
 }
 
+#[derive(Serialize, ToSchema)]
+pub struct ReminderChannel {
+    ntfy: Option<NtfyTopic>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct NtfyTopic {
+    #[schema(example = "https://ntfy.sh/")]
+    server: String,
+    topic: String,
+}
+
+impl ReminderChannel {
+    pub async fn of(user: UserId, store: &Store, ntfy: Option<&Ntfy>) -> Result<Self, StoreError> {
+        let Some(ntfy) = ntfy else {
+            return Ok(Self { ntfy: None });
+        };
+        Ok(Self {
+            ntfy: Some(NtfyTopic {
+                server: ntfy.server().to_owned(),
+                topic: store.topic_of(user).await?,
+            }),
+        })
+    }
+}
+
 #[derive(Clone)]
 struct AppState {
+    ntfy: Option<Ntfy>,
     store: Store,
     authenticator: Authenticator,
 }
@@ -89,15 +120,21 @@ impl FromRef<AppState> for Store {
     }
 }
 
+impl FromRef<AppState> for Option<Ntfy> {
+    fn from_ref(state: &AppState) -> Self {
+        state.ntfy.clone()
+    }
+}
+
 impl FromRef<AppState> for Authenticator {
     fn from_ref(state: &AppState) -> Self {
         state.authenticator.clone()
     }
 }
 
-pub fn router(pool: PgPool, sign_in: SignIn) -> Router {
+pub fn router(pool: PgPool, sign_in: SignIn, ntfy: Option<Ntfy>) -> Router {
     let store = Store::new(pool);
-    let mcp = mcp::routes(store.clone(), sign_in.mcp, sign_in.mcp_url);
+    let mcp = mcp::routes(store.clone(), sign_in.mcp, sign_in.mcp_url, ntfy.clone());
     Router::new()
         .route("/v1/actions", post(submit_action))
         .route("/v1/projects", get(list_projects))
@@ -110,10 +147,12 @@ pub fn router(pool: PgPool, sign_in: SignIn) -> Router {
         )
         .route("/v1/search", get(search))
         .route("/v1/me", get(read_me))
+        .route("/v1/me/reminders", get(read_reminder_channel))
         .route("/v1/people", get(list_people))
         .route("/healthz", get(async || "ok"))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(AppState {
+            ntfy,
             store,
             authenticator: sign_in.web,
         })
@@ -257,6 +296,20 @@ async fn read_me(
     let people = store.people().await?;
     let me = people.into_iter().find(|person| person.id == viewer);
     me.map(Json).ok_or(ApiError::Refused(Refusal::NotFound))
+}
+
+#[utoipa::path(
+    get, path = "/v1/me/reminders",
+    responses((status = 200, body = ReminderChannel), (status = "4XX", body = ErrorBody))
+)]
+async fn read_reminder_channel(
+    State(store): State<Store>,
+    State(ntfy): State<Option<Ntfy>>,
+    Reader(viewer): Reader,
+) -> Result<Json<ReminderChannel>, ApiError> {
+    Ok(Json(
+        ReminderChannel::of(viewer, &store, ntfy.as_ref()).await?,
+    ))
 }
 
 #[utoipa::path(

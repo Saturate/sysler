@@ -31,6 +31,7 @@ impl State {
             | Action::SetDue { task, .. }
             | Action::SetRepeat { task, .. }
             | Action::SetPriority { task, .. }
+            | Action::SetReminder { task, .. }
             | Action::CompleteTask { task, .. }
             | Action::ReopenTask { task }
             | Action::AddChecklistItem { task, .. }

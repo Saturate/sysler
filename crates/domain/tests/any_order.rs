@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 
 use common::*;
 use domain::{
-    Action, AppliesTo, Cadence, ChecklistItemId, DayOfMonth, Every, Placement, Priority,
-    RepeatRule, State, Status, Submission, Task, TaskId, Unit, UserId,
+    Action, AppliesTo, Cadence, ChecklistItemId, DayOfMonth, Every, MinutesBefore, NagInterval,
+    Placement, Priority, Reminder, RepeatRule, State, Status, Submission, Task, TaskId, Unit,
+    UserId,
 };
 use jiff::SignedDuration;
 use proptest::prelude::*;
@@ -109,6 +110,16 @@ fn task_actions() -> impl Strategy<Value = Build> {
             build(|task| Action::SetPriority {
                 task,
                 priority: edit(Priority::Normal, Priority::High),
+            })
+        }),
+        prop::option::of(5_u16..60).prop_map(|minutes| -> Build {
+            let to = minutes.map(|minutes| Reminder {
+                minutes_before: MinutesBefore::new(minutes).unwrap(),
+                nag_every_minutes: NagInterval::new(minutes),
+            });
+            build(move |task| Action::SetReminder {
+                task,
+                reminder: edit(None, to),
             })
         }),
         Just(()).prop_map(|()| -> Build {

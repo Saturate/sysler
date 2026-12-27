@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use common::*;
 use domain::{
-    Action, AppliesTo, Cadence, ChecklistItemId, Every, Placement, Priority, Refusal, RepeatRule,
-    Role, State, UserId,
+    Action, AppliesTo, Cadence, ChecklistItemId, Every, MinutesBefore, NagInterval, Placement,
+    Priority, Refusal, Reminder, RepeatRule, Role, State, UserId,
 };
 use uuid::Uuid;
 
@@ -156,6 +156,16 @@ fn rules() -> Vec<Rule> {
             task: task_id(1),
             priority: edit(Priority::Normal, Priority::High),
         }),
+        rule(Role::Editor, |_| Action::SetReminder {
+            task: task_id(1),
+            reminder: edit(
+                None,
+                Some(Reminder {
+                    minutes_before: MinutesBefore::new(30).unwrap(),
+                    nag_every_minutes: NagInterval::new(10),
+                }),
+            ),
+        }),
         rule(Role::Editor, |_| Action::CompleteTask {
             task: task_id(1),
             completed_at: at(NOON),
@@ -251,7 +261,7 @@ fn rules() -> Vec<Rule> {
     ]
 }
 
-const ACTIONS_THAT_NEED_A_ROLE: usize = 32;
+const ACTIONS_THAT_NEED_A_ROLE: usize = 33;
 
 fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
     Some(match action {
@@ -288,6 +298,7 @@ fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
         Action::SetLabel { .. } => 29,
         Action::SetAssignee { .. } => 30,
         Action::SetDoneColumn { .. } => 31,
+        Action::SetReminder { .. } => 32,
     })
 }
 
