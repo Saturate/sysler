@@ -1,0 +1,54 @@
+[
+  {
+    "email": "allan@example.test",
+    "preferred_username": "allan",
+    "given_name": "Allan",
+    "family_name": "Test",
+    "language": "en",
+    "password": {
+      "Plain": "local-Only-password-1"
+    },
+    "roles": [
+      "user"
+    ],
+    "groups": [
+      "household"
+    ],
+    "enabled": true,
+    "email_verified": true
+  },
+  {
+    "email": "partner@example.test",
+    "preferred_username": "partner",
+    "given_name": "Partner",
+    "family_name": "Test",
+    "language": "en",
+    "password": {
+      "Plain": "local-Only-password-1"
+    },
+    "roles": [
+      "user"
+    ],
+    "groups": [
+      "household"
+    ],
+    "enabled": true,
+    "email_verified": true
+  },
+  {
+    "email": "outsider@example.test",
+    "preferred_username": "outsider",
+    "given_name": "Outsider",
+    "family_name": "Test",
+    "language": "en",
+    "password": {
+      "Plain": "local-Only-password-1"
+    },
+    "roles": [
+      "user"
+    ],
+    "groups": [],
+    "enabled": true,
+    "email_verified": true
+  }
+]

@@ -1,0 +1,98 @@
+[
+  {
+    "id": "sysler-web",
+    "name": "Sysler",
+    "secret": null,
+    "redirect_uris": [
+      "http://localhost:5173/callback"
+    ],
+    "allowed_origins": [
+      "http://localhost:5173"
+    ],
+    "flows_enabled": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "scopes": [
+      "openid",
+      "profile",
+      "email",
+      "sysler:read",
+      "sysler:write"
+    ],
+    "default_scopes": [
+      "openid"
+    ],
+    "challenges": [
+      "S256"
+    ],
+    "restrict_group_prefix": "household",
+    "enabled": true,
+    "access_token_alg": "EdDSA",
+    "id_token_alg": "EdDSA",
+    "auth_code_lifetime": 60,
+    "access_token_lifetime": 900,
+    "force_mfa": false
+  },
+  {
+    "id": "sysler-dev",
+    "name": "Sysler local testing",
+    "secret": {
+      "Plain": "localonlydddddddddddddddddddddddddddddddddddddddddddddddddddddxx"
+    },
+    "redirect_uris": [
+      "http://localhost:5173/callback"
+    ],
+    "flows_enabled": [
+      "password"
+    ],
+    "scopes": [
+      "openid",
+      "profile",
+      "email",
+      "sysler:read",
+      "sysler:write"
+    ],
+    "default_scopes": [
+      "openid",
+      "profile",
+      "email",
+      "sysler:read",
+      "sysler:write"
+    ],
+    "restrict_group_prefix": "household",
+    "enabled": true,
+    "access_token_alg": "EdDSA",
+    "id_token_alg": "EdDSA",
+    "auth_code_lifetime": 60,
+    "access_token_lifetime": 900,
+    "force_mfa": false
+  },
+  {
+    "id": "sysler-script",
+    "name": "Sysler script",
+    "secret": {
+      "Plain": "localonlysssssssssssssssssssssssssssssssssssssssssssssssssssssxx"
+    },
+    "redirect_uris": [
+      "http://localhost:5173/callback"
+    ],
+    "flows_enabled": [
+      "client_credentials"
+    ],
+    "scopes": [
+      "sysler:read",
+      "sysler:write"
+    ],
+    "default_scopes": [
+      "sysler:read",
+      "sysler:write"
+    ],
+    "enabled": true,
+    "access_token_alg": "EdDSA",
+    "id_token_alg": "EdDSA",
+    "auth_code_lifetime": 60,
+    "access_token_lifetime": 900,
+    "force_mfa": false
+  }
+]

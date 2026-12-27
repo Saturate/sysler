@@ -60,6 +60,7 @@ fn contents(state: &State) -> (Vec<Project>, Vec<Task>) {
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
 async fn the_database_gives_the_same_result_as_the_rules_for_every_action(pool: PgPool) {
+    Api::new(pool.clone()).await;
     let store = Store::new(pool);
     let mut rules = State::default();
     let actions = every_kind_of_action();

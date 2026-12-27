@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO users (issuer, kind, external_id, label) VALUES ($1, $2, $3, $4)\n            ON CONFLICT (issuer, kind, external_id) DO UPDATE SET label = excluded.label\n            RETURNING id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a71d439aba31f53071cb2cd7fbce0b6c85cc66910e2f1478afe28bda01f46317"
+}

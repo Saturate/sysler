@@ -7,8 +7,12 @@ use domain::{
     Action, ActionId, Applied, Outcome, Project, ProjectId, Refusal, Role, State, Submission, Task,
     TaskId, Title, UserId, Write,
 };
+use serde::Serialize;
 use sqlx::{PgConnection, PgPool, types::Json};
+use utoipa::ToSchema;
 use uuid::Uuid;
+
+use crate::auth::{Identity, UserKind};
 
 const ATTEMPTS: usize = 5;
 
@@ -22,6 +26,14 @@ pub enum StoreError {
     Refused(Refusal),
     Busy,
     Database(sqlx::Error),
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct Person {
+    pub id: UserId,
+    #[schema(example = "person")]
+    pub kind: String,
+    pub label: String,
 }
 
 enum Attempt {
@@ -84,6 +96,11 @@ impl Store {
         let mut state = State::from_parts(projects, tasks, log);
         let result = state.apply(submission.clone());
         if let (Ok(outcome), false) = (&result, is_resend) {
+            if let Action::SetMember { user, .. } = &submission.action
+                && !user_exists(&mut transaction, *user).await?
+            {
+                return Ok(Attempt::Settled(Err(Refusal::UnknownPerson)));
+            }
             record_action(&mut transaction, &submission, outcome).await?;
             for write in state.writes_for(outcome) {
                 save(&mut transaction, write).await?;
@@ -91,6 +108,47 @@ impl Store {
             transaction.commit().await?;
         }
         Ok(Attempt::Settled(result))
+    }
+
+    pub async fn user_for(&self, identity: &Identity) -> Result<UserId, StoreError> {
+        let kind = kind_name(identity.kind);
+        let known = sqlx::query!(
+            "SELECT id, label FROM users WHERE issuer = $1 AND kind = $2 AND external_id = $3",
+            identity.issuer,
+            kind,
+            identity.external_id
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        if let Some(user) = known
+            && user.label == identity.label
+        {
+            return Ok(UserId::from(user.id));
+        }
+        let id = sqlx::query_scalar!(
+            r#"
+            INSERT INTO users (issuer, kind, external_id, label) VALUES ($1, $2, $3, $4)
+            ON CONFLICT (issuer, kind, external_id) DO UPDATE SET label = excluded.label
+            RETURNING id
+            "#,
+            identity.issuer,
+            kind,
+            identity.external_id,
+            identity.label
+        )
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(UserId::from(id))
+    }
+
+    pub async fn people(&self) -> Result<Vec<Person>, StoreError> {
+        let people = sqlx::query_as!(
+            Person,
+            r#"SELECT id AS "id: Uuid", kind, label FROM users ORDER BY label, id"#
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(people)
     }
 
     pub async fn projects_of(&self, user: UserId) -> Result<State, StoreError> {
@@ -127,6 +185,20 @@ impl Store {
         let ids = tasks.iter().map(|task| task.project).collect();
         let projects = load_projects(&mut connection, &ids).await?;
         Ok(State::from_parts(projects, tasks, Vec::new()))
+    }
+}
+
+async fn user_exists(connection: &mut PgConnection, user: UserId) -> Result<bool, sqlx::Error> {
+    let found = sqlx::query_scalar!("SELECT id FROM users WHERE id = $1", user.as_uuid())
+        .fetch_optional(connection)
+        .await?;
+    Ok(found.is_some())
+}
+
+fn kind_name(kind: UserKind) -> &'static str {
+    match kind {
+        UserKind::Person => "person",
+        UserKind::Script => "script",
     }
 }
 

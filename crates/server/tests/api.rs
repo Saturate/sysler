@@ -1,4 +1,3 @@
-#![cfg(debug_assertions)]
 #![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
 
 mod common;
@@ -27,8 +26,8 @@ async fn a_task_can_be_created_and_read_back(pool: PgPool) {
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
 async fn data_survives_a_restart(pool: PgPool) {
-    shared_home(pool.clone()).await;
-    let restarted = Api::new(pool);
+    let api = shared_home(pool.clone()).await;
+    let restarted = Api::with_issuer(pool, api.issuer, eager());
     assert_eq!(restarted.task(ALLAN, PLANTS).await.status, StatusCode::OK);
 }
 
@@ -84,7 +83,7 @@ async fn a_create_resent_many_times_at_once_makes_one_task(pool: PgPool) {
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
 async fn a_new_project_resent_many_times_at_once_is_made_once(pool: PgPool) {
-    let api = Api::new(pool);
+    let api = Api::new(pool).await;
     let sent: Vec<_> = (0..8)
         .map(|_| {
             let api = api.clone();
@@ -222,7 +221,10 @@ async fn bad_input_gets_a_json_error_and_never_a_500(pool: PgPool) {
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
 async fn a_request_that_is_too_big_is_refused(pool: PgPool) {
-    let reply = Api::new(pool).post(ALLAN, "x".repeat(2_000_000)).await;
+    let reply = Api::new(pool)
+        .await
+        .post(ALLAN, "x".repeat(2_000_000))
+        .await;
     assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE);
 }
 
@@ -249,12 +251,12 @@ async fn every_data_path_needs_a_signed_in_person(pool: PgPool) {
             checked += 1;
         }
     }
-    assert!(checked >= 4);
+    assert!(checked >= 6);
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
 async fn the_openapi_document_describes_the_actions(pool: PgPool) {
-    let document = Api::new(pool).get(ALLAN, "/openapi.json").await.body;
+    let document = Api::new(pool).await.get(ALLAN, "/openapi.json").await.body;
     let schemas = &document["components"]["schemas"];
     let actions = schemas["Action"]["oneOf"].as_array().unwrap();
     assert_eq!(actions.len(), 22);

@@ -1,7 +1,7 @@
 use axum::{
     Json, Router,
     extract::{
-        DefaultBodyLimit, Path, State,
+        DefaultBodyLimit, FromRef, Path, State,
         rejection::{JsonRejection, PathRejection},
     },
     routing::{get, post},
@@ -13,9 +13,10 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, ToSchema};
 
 use crate::{
+    auth::Authenticator,
     error::{ApiError, ErrorBody},
-    identity::Caller,
-    store::Store,
+    identity::{Reader, Writer},
+    store::{Person, Store},
 };
 
 const LARGEST_REQUEST: usize = 1024 * 1024;
@@ -23,7 +24,14 @@ const LARGEST_REQUEST: usize = 1024 * 1024;
 #[derive(OpenApi)]
 #[openapi(
     info(title = "Sysler", description = "A planner for a household"),
-    paths(submit_action, list_projects, list_tasks, read_task)
+    paths(
+        submit_action,
+        list_projects,
+        list_tasks,
+        read_task,
+        read_me,
+        list_people
+    )
 )]
 struct Documentation;
 
@@ -34,7 +42,25 @@ struct NewAction {
     action: Action,
 }
 
-pub fn router(pool: PgPool) -> Router {
+#[derive(Clone)]
+struct AppState {
+    store: Store,
+    authenticator: Authenticator,
+}
+
+impl FromRef<AppState> for Store {
+    fn from_ref(state: &AppState) -> Self {
+        state.store.clone()
+    }
+}
+
+impl FromRef<AppState> for Authenticator {
+    fn from_ref(state: &AppState) -> Self {
+        state.authenticator.clone()
+    }
+}
+
+pub fn router(pool: PgPool, authenticator: Authenticator) -> Router {
     Router::new()
         .route("/v1/actions", post(submit_action))
         .route("/v1/projects", get(list_projects))
@@ -44,9 +70,14 @@ pub fn router(pool: PgPool) -> Router {
             "/openapi.json",
             get(async || Json(Documentation::openapi())),
         )
+        .route("/v1/me", get(read_me))
+        .route("/v1/people", get(list_people))
         .route("/healthz", get(async || "ok"))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
-        .with_state(Store::new(pool))
+        .with_state(AppState {
+            store: Store::new(pool),
+            authenticator,
+        })
 }
 
 #[utoipa::path(
@@ -59,7 +90,7 @@ pub fn router(pool: PgPool) -> Router {
 )]
 async fn submit_action(
     State(store): State<Store>,
-    Caller(actor): Caller,
+    Writer(actor): Writer,
     body: Result<Json<NewAction>, JsonRejection>,
 ) -> Result<Json<Outcome>, ApiError> {
     let Json(NewAction { id, action }) = body?;
@@ -78,7 +109,7 @@ async fn submit_action(
 )]
 async fn list_projects(
     State(store): State<Store>,
-    Caller(viewer): Caller,
+    Reader(viewer): Reader,
 ) -> Result<Json<Vec<Project>>, ApiError> {
     let state = store.projects_of(viewer).await?;
     Ok(Json(state.viewed_by(viewer).projects().cloned().collect()))
@@ -90,7 +121,7 @@ async fn list_projects(
 )]
 async fn list_tasks(
     State(store): State<Store>,
-    Caller(viewer): Caller,
+    Reader(viewer): Reader,
     project: Result<Path<ProjectId>, PathRejection>,
 ) -> Result<Json<Vec<Task>>, ApiError> {
     let Path(project) = project?;
@@ -108,11 +139,35 @@ async fn list_tasks(
 )]
 async fn read_task(
     State(store): State<Store>,
-    Caller(viewer): Caller,
+    Reader(viewer): Reader,
     task: Result<Path<TaskId>, PathRejection>,
 ) -> Result<Json<Task>, ApiError> {
     let Path(id) = task?;
     let state = store.task_with_project(id).await?;
     let task = state.viewed_by(viewer).task(id).cloned();
     task.map(Json).ok_or(ApiError::Refused(Refusal::NotFound))
+}
+
+#[utoipa::path(
+    get, path = "/v1/me",
+    responses((status = 200, body = Person), (status = "4XX", body = ErrorBody))
+)]
+async fn read_me(
+    State(store): State<Store>,
+    Reader(viewer): Reader,
+) -> Result<Json<Person>, ApiError> {
+    let people = store.people().await?;
+    let me = people.into_iter().find(|person| person.id == viewer);
+    me.map(Json).ok_or(ApiError::Refused(Refusal::NotFound))
+}
+
+#[utoipa::path(
+    get, path = "/v1/people",
+    responses((status = 200, body = Vec<Person>), (status = "4XX", body = ErrorBody))
+)]
+async fn list_people(
+    State(store): State<Store>,
+    Reader(_): Reader,
+) -> Result<Json<Vec<Person>>, ApiError> {
+    Ok(Json(store.people().await?))
 }

@@ -1,0 +1,394 @@
+use std::{
+    collections::BTreeSet,
+    fmt,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use jsonwebtoken::{
+    AlgorithmFamily, DecodingKey, Header, Validation,
+    dangerous::insecure_decode,
+    decode, decode_header,
+    jwk::{Jwk, KeyAlgorithm},
+};
+use reqwest::{Client, Url, redirect::Policy};
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::Value;
+use tokio::sync::{Mutex, MutexGuard, RwLock};
+
+const CLOCK_SKEW_SECONDS: u64 = 30;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+const ACCESS_TOKEN_TYPES: [&str; 2] = ["at+jwt", "application/at+jwt"];
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "IssuerSettings")]
+pub struct TrustedIssuer {
+    issuer: String,
+    audiences: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IssuerSettings {
+    issuer: String,
+    audiences: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UntrustedIssuer {
+    NotAUrl,
+    NotHttps,
+    NoAudience,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct KeyRefresh {
+    pub retry_after: Duration,
+    pub keep_for: Duration,
+}
+
+#[derive(Clone)]
+pub struct Authenticator {
+    http: Client,
+    refresh: KeyRefresh,
+    issuers: Arc<Vec<Issuer>>,
+}
+
+struct Issuer {
+    trusted: TrustedIssuer,
+    keys: RwLock<Keys>,
+    last_attempt: Mutex<Option<Instant>>,
+}
+
+#[derive(Default)]
+struct Keys {
+    known: Vec<Jwk>,
+    refreshed: Option<Instant>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Identity {
+    pub issuer: String,
+    pub kind: UserKind,
+    pub external_id: String,
+    pub label: String,
+    scopes: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UserKind {
+    Person,
+    Script,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthError {
+    InvalidToken,
+    SignInUnavailable,
+}
+
+#[derive(Deserialize)]
+struct IssuerClaim {
+    iss: String,
+}
+
+#[derive(Deserialize)]
+struct Claims {
+    sub: Option<String>,
+    client_id: Option<String>,
+    #[serde(default)]
+    scope: String,
+    email: Option<String>,
+    #[serde(default)]
+    email_verified: bool,
+}
+
+#[derive(Deserialize)]
+struct Discovery {
+    issuer: String,
+    jwks_uri: String,
+}
+
+#[derive(Deserialize)]
+struct PublishedKeys {
+    keys: Vec<Value>,
+}
+
+impl TrustedIssuer {
+    pub fn new(
+        issuer: &str,
+        audiences: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Result<Self, UntrustedIssuer> {
+        let url = Url::parse(issuer).map_err(|_| UntrustedIssuer::NotAUrl)?;
+        if !is_private_to_us(&url) {
+            return Err(UntrustedIssuer::NotHttps);
+        }
+        let audiences: Vec<String> = audiences.into_iter().map(Into::into).collect();
+        if audiences.is_empty() {
+            return Err(UntrustedIssuer::NoAudience);
+        }
+        Ok(Self {
+            issuer: issuer.to_owned(),
+            audiences,
+        })
+    }
+}
+
+fn is_private_to_us(url: &Url) -> bool {
+    let is_this_computer = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+    url.scheme() == "https" || (url.scheme() == "http" && is_this_computer)
+}
+
+impl Default for KeyRefresh {
+    fn default() -> Self {
+        Self {
+            retry_after: Duration::from_secs(5),
+            keep_for: Duration::from_secs(60 * 60),
+        }
+    }
+}
+
+impl Authenticator {
+    pub fn new(trusted: Vec<TrustedIssuer>, refresh: KeyRefresh) -> Result<Self, reqwest::Error> {
+        let http = Client::builder()
+            .timeout(REQUEST_TIMEOUT)
+            .redirect(Policy::none())
+            .build()?;
+        let issuers = trusted
+            .into_iter()
+            .map(|trusted| Issuer {
+                trusted,
+                keys: RwLock::default(),
+                last_attempt: Mutex::default(),
+            })
+            .collect();
+        Ok(Self {
+            http,
+            refresh,
+            issuers: Arc::new(issuers),
+        })
+    }
+
+    pub async fn identify(&self, token: &str) -> Result<Identity, AuthError> {
+        let header = decode_header(token).map_err(|_| AuthError::InvalidToken)?;
+        if !is_signed_access_token(&header) {
+            return Err(AuthError::InvalidToken);
+        }
+        let claimed: IssuerClaim = insecure_decode(token)
+            .map_err(|_| AuthError::InvalidToken)?
+            .claims;
+        let issuer = self
+            .issuers
+            .iter()
+            .find(|issuer| issuer.trusted.issuer == claimed.iss)
+            .ok_or(AuthError::InvalidToken)?;
+        let key_id = header.kid.as_deref().ok_or(AuthError::InvalidToken)?;
+        let key = self.key(issuer, key_id).await?;
+        let claims = verified_claims(token, &header, &key, &issuer.trusted)
+            .ok_or(AuthError::InvalidToken)?;
+        Identity::from_claims(claims, &issuer.trusted.issuer).ok_or(AuthError::InvalidToken)
+    }
+
+    async fn key(&self, issuer: &Issuer, key_id: &str) -> Result<Jwk, AuthError> {
+        let known = issuer.keys.read().await.find(key_id);
+        match known {
+            Some(key)
+                if issuer
+                    .keys
+                    .read()
+                    .await
+                    .are_newer_than(self.refresh.keep_for) =>
+            {
+                Ok(key)
+            }
+            Some(key) => {
+                let Ok(last_attempt) = issuer.last_attempt.try_lock() else {
+                    return Ok(key);
+                };
+                self.refresh_keys(issuer, last_attempt).await;
+                issuer.keys.read().await.find_or_explain(key_id)
+            }
+            None => {
+                let last_attempt = issuer.last_attempt.lock().await;
+                if let Some(key) = issuer.keys.read().await.find(key_id) {
+                    return Ok(key);
+                }
+                self.refresh_keys(issuer, last_attempt).await;
+                issuer.keys.read().await.find_or_explain(key_id)
+            }
+        }
+    }
+
+    async fn refresh_keys(
+        &self,
+        issuer: &Issuer,
+        mut last_attempt: MutexGuard<'_, Option<Instant>>,
+    ) {
+        if last_attempt.is_some_and(|moment| moment.elapsed() < self.refresh.retry_after) {
+            return;
+        }
+        match self.fetch_keys(&issuer.trusted.issuer).await {
+            Ok(known) => {
+                *issuer.keys.write().await = Keys {
+                    known,
+                    refreshed: Some(Instant::now()),
+                };
+            }
+            Err(error) => {
+                tracing::warn!(%error, issuer = issuer.trusted.issuer, "cannot fetch signing keys");
+            }
+        }
+        *last_attempt = Some(Instant::now());
+    }
+
+    async fn fetch_keys(&self, issuer: &str) -> Result<Vec<Jwk>, FetchError> {
+        let base = issuer.trim_end_matches('/');
+        let discovery: Discovery = self
+            .fetch(&format!("{base}/.well-known/openid-configuration"))
+            .await?;
+        if discovery.issuer != issuer {
+            return Err(FetchError::OtherIssuer);
+        }
+        if !Url::parse(&discovery.jwks_uri).is_ok_and(|url| is_private_to_us(&url)) {
+            return Err(FetchError::NotHttps);
+        }
+        let published: PublishedKeys = self.fetch(&discovery.jwks_uri).await?;
+        Ok(published
+            .keys
+            .into_iter()
+            .filter_map(|key| serde_json::from_value(key).ok())
+            .collect())
+    }
+
+    async fn fetch<T: DeserializeOwned>(&self, url: &str) -> Result<T, reqwest::Error> {
+        self.http
+            .get(url)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await
+    }
+}
+
+fn is_signed_access_token(header: &Header) -> bool {
+    let is_access_token = header.typ.as_deref().is_some_and(|kind| {
+        ACCESS_TOKEN_TYPES
+            .iter()
+            .any(|expected| expected.eq_ignore_ascii_case(kind))
+    });
+    is_access_token && header.alg.family() != AlgorithmFamily::Hmac
+}
+
+fn verified_claims(
+    token: &str,
+    header: &Header,
+    key: &Jwk,
+    trusted: &TrustedIssuer,
+) -> Option<Claims> {
+    let is_for_this_algorithm = key
+        .common
+        .key_algorithm
+        .is_none_or(|algorithm| algorithm == KeyAlgorithm::from(header.alg));
+    if !is_for_this_algorithm {
+        return None;
+    }
+    let mut validation = Validation::new(header.alg);
+    validation.set_issuer(&[&trusted.issuer]);
+    validation.set_audience(&trusted.audiences);
+    validation.set_required_spec_claims(&["exp", "iss", "aud"]);
+    validation.validate_nbf = true;
+    validation.leeway = CLOCK_SKEW_SECONDS;
+    let key = DecodingKey::from_jwk(key).ok()?;
+    decode(token, &key, &validation)
+        .ok()
+        .map(|token| token.claims)
+}
+
+impl Keys {
+    fn find(&self, id: &str) -> Option<Jwk> {
+        self.known
+            .iter()
+            .find(|key| key.common.key_id.as_deref() == Some(id))
+            .cloned()
+    }
+
+    fn find_or_explain(&self, id: &str) -> Result<Jwk, AuthError> {
+        match self.refreshed {
+            Some(_) => self.find(id).ok_or(AuthError::InvalidToken),
+            None => Err(AuthError::SignInUnavailable),
+        }
+    }
+
+    fn are_newer_than(&self, age: Duration) -> bool {
+        self.refreshed.is_some_and(|moment| moment.elapsed() < age)
+    }
+}
+
+impl Identity {
+    fn from_claims(claims: Claims, issuer: &str) -> Option<Self> {
+        let (kind, external_id) = match (claims.sub, claims.client_id) {
+            (Some(subject), Some(client)) if subject == client => (UserKind::Script, client),
+            (Some(subject), _) => (UserKind::Person, subject),
+            (None, Some(client)) => (UserKind::Script, client),
+            (None, None) => return None,
+        };
+        Some(Self {
+            issuer: issuer.to_owned(),
+            kind,
+            label: claims
+                .email
+                .filter(|_| claims.email_verified)
+                .unwrap_or_else(|| external_id.clone()),
+            external_id,
+            scopes: claims.scope.split(' ').map(str::to_owned).collect(),
+        })
+    }
+
+    pub fn may(&self, scope: &str) -> bool {
+        self.scopes.contains(scope)
+    }
+}
+
+#[derive(Debug)]
+enum FetchError {
+    Request(reqwest::Error),
+    OtherIssuer,
+    NotHttps,
+}
+
+impl From<reqwest::Error> for FetchError {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Request(error)
+    }
+}
+
+impl fmt::Display for FetchError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Request(error) => error.fmt(f),
+            Self::OtherIssuer => f.write_str("the discovery document names another issuer"),
+            Self::NotHttps => f.write_str("the signing keys are not served over https"),
+        }
+    }
+}
+
+impl TryFrom<IssuerSettings> for TrustedIssuer {
+    type Error = UntrustedIssuer;
+
+    fn try_from(settings: IssuerSettings) -> Result<Self, UntrustedIssuer> {
+        Self::new(&settings.issuer, settings.audiences)
+    }
+}
+
+impl fmt::Display for UntrustedIssuer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotAUrl => "the issuer is not a URL",
+            Self::NotHttps => "the issuer must use https",
+            Self::NoAudience => "the issuer needs at least one audience",
+        })
+    }
+}
+
+impl std::error::Error for UntrustedIssuer {}

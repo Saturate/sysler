@@ -15,5 +15,16 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+  rauthy:
+    image: ghcr.io/sebadob/rauthy:0.38.5
+    environment:
+      LOCAL_TEST: "true"
+      LISTEN_SCHEME: http
+      PUB_URL: localhost:8444
+      BOOTSTRAP_DIR: /app/bootstrap
+    ports:
+      - "127.0.0.1:8444:8080"
+    volumes:
+      - ./rauthy:/app/bootstrap:ro
 volumes:
   postgres:

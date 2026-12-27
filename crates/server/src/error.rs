@@ -1,7 +1,7 @@
 use axum::{
     Json,
     extract::rejection::{JsonRejection, PathRejection},
-    http::StatusCode,
+    http::{StatusCode, header::WWW_AUTHENTICATE},
     response::{IntoResponse, Response},
 };
 use domain::Refusal;
@@ -12,7 +12,10 @@ use crate::store::StoreError;
 
 #[derive(Debug)]
 pub enum ApiError {
-    Unauthorized,
+    SignInNeeded,
+    InvalidToken,
+    MissingScope(&'static str),
+    SignInUnavailable,
     Invalid { status: StatusCode, message: String },
     Refused(Refusal),
     Busy,
@@ -29,6 +32,8 @@ pub struct ErrorBody {
 #[serde(rename_all = "snake_case")]
 enum Fault {
     Unauthorized,
+    MissingScope,
+    SignInUnavailable,
     InvalidRequest,
     Busy,
     Internal,
@@ -43,32 +48,63 @@ enum ErrorCode {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let fault =
-            |status, fault, message: &str| (status, ErrorCode::Fault(fault), message.to_owned());
-        let (status, error, message) = match self {
-            Self::Unauthorized => fault(
-                StatusCode::UNAUTHORIZED,
-                Fault::Unauthorized,
-                "sign in first",
-            ),
-            Self::Invalid { status, message } => fault(status, Fault::InvalidRequest, &message),
-            Self::Busy => fault(
-                StatusCode::SERVICE_UNAVAILABLE,
-                Fault::Busy,
-                "too many changes at once, send it again",
-            ),
-            Self::Internal => fault(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Fault::Internal,
-                "something went wrong",
-            ),
-            Self::Refused(refusal) => (
-                status_for(refusal),
-                ErrorCode::Refused(refusal),
-                refusal.to_string(),
-            ),
+        let challenge = self.challenge().map(|value| [(WWW_AUTHENTICATE, value)]);
+        let body = ErrorBody {
+            error: self.code(),
+            message: self.message(),
         };
-        (status, Json(ErrorBody { error, message })).into_response()
+        (self.status(), challenge, Json(body)).into_response()
+    }
+}
+
+impl ApiError {
+    fn status(&self) -> StatusCode {
+        match self {
+            Self::SignInNeeded | Self::InvalidToken => StatusCode::UNAUTHORIZED,
+            Self::MissingScope(_) => StatusCode::FORBIDDEN,
+            Self::SignInUnavailable | Self::Busy => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Invalid { status, .. } => *status,
+            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Refused(refusal) => status_for(*refusal),
+        }
+    }
+
+    fn code(&self) -> ErrorCode {
+        ErrorCode::Fault(match self {
+            Self::SignInNeeded | Self::InvalidToken => Fault::Unauthorized,
+            Self::MissingScope(_) => Fault::MissingScope,
+            Self::SignInUnavailable => Fault::SignInUnavailable,
+            Self::Invalid { .. } => Fault::InvalidRequest,
+            Self::Busy => Fault::Busy,
+            Self::Internal => Fault::Internal,
+            Self::Refused(refusal) => return ErrorCode::Refused(*refusal),
+        })
+    }
+
+    fn message(&self) -> String {
+        match self {
+            Self::SignInNeeded => "sign in first".to_owned(),
+            Self::InvalidToken => "the access token is not valid".to_owned(),
+            Self::MissingScope(scope) => format!("the access token needs the scope {scope}"),
+            Self::SignInUnavailable => {
+                "the sign-in server cannot be reached, try again soon".to_owned()
+            }
+            Self::Invalid { message, .. } => message.clone(),
+            Self::Busy => "too many changes at once, send it again".to_owned(),
+            Self::Internal => "something went wrong".to_owned(),
+            Self::Refused(refusal) => refusal.to_string(),
+        }
+    }
+
+    fn challenge(&self) -> Option<String> {
+        match self {
+            Self::SignInNeeded => Some("Bearer".to_owned()),
+            Self::InvalidToken => Some(r#"Bearer error="invalid_token""#.to_owned()),
+            Self::MissingScope(scope) => Some(format!(
+                r#"Bearer error="insufficient_scope", scope="{scope}""#
+            )),
+            _ => None,
+        }
     }
 }
 
@@ -84,7 +120,8 @@ fn status_for(refusal: Refusal) -> StatusCode {
         | Refusal::TaskInTrash
         | Refusal::OutsideCalendar
         | Refusal::NothingToUndo
-        | Refusal::ChangedSince => StatusCode::CONFLICT,
+        | Refusal::ChangedSince
+        | Refusal::UnknownPerson => StatusCode::CONFLICT,
     }
 }
 

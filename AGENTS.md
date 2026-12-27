@@ -6,6 +6,7 @@
 - `crates/server/`: REST and database. MCP, reminders and calendars come later.
 - `migrations/`: database changes. Never edit one that has been released.
 - `.sqlx/`: saved query checks, so the server builds without a database.
+- `rauthy/`: test people and clients for the local sign-in server. Never put real ones here.
 - `web/` (planned): optional web app that uses only the public API.
 
 ## Design rules

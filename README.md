@@ -4,22 +4,40 @@ A planner for a household: your own tasks, and the ones you share. "Sysler" is D
 
 The server is headless, with a REST API and MCP. Every client is optional and uses the same public API. Projects are private until you share them.
 
-Status: early. Projects and tasks work over REST. There is no sign-in yet, so only development builds let you in.
+Status: early. Sign-in, projects and tasks work over REST.
 
 ## Run
 
 ```
 cp .env.example .env
 docker compose up -d --wait postgres
+docker compose up -d rauthy
 set -a; . ./.env; set +a
 cargo run -p server
 ```
 
 It listens on `127.0.0.1:8080`. Set `LISTEN_ADDRESS` to change that. The API is described at `/openapi.json`.
 
+## Sign in
+
+Sysler stores no passwords. Every request needs an access token from a sign-in server listed in `TRUSTED_ISSUERS`, with the scope `sysler:read` or `sysler:write`. You can share a project with anyone who has signed in once.
+
+The `rauthy` container is for local use only. Its people, passwords and client secrets are test values in `rauthy/`, and recreating it gives everyone a new ID. To get a token:
+
+```
+curl -s http://localhost:8444/auth/v1/oidc/token \
+  -d grant_type=password -d client_id=sysler-dev \
+  -d client_secret="$(jq -r '.[] | select(.id == "sysler-dev").secret.Plain' rauthy/clients.json)" \
+  -d username=allan@example.test -d password=local-Only-password-1 | jq -r .access_token
+```
+
 ## Develop
 
-The tests need the database above. Each one gets its own empty copy.
+The tests need the database above. Each one gets its own empty copy. The check against the real sign-in server also needs `rauthy`, so it runs on request:
+
+```
+cargo test -p server --test local_rauthy -- --ignored
+```
 
 ```
 cargo test --workspace

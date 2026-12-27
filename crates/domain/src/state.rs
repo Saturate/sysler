@@ -41,6 +41,7 @@ pub enum Refusal {
     OutsideCalendar,
     NothingToUndo,
     ChangedSince,
+    UnknownPerson,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -214,6 +215,7 @@ impl fmt::Display for Refusal {
             Self::OutsideCalendar => "the date is outside the supported calendar",
             Self::NothingToUndo => "there is nothing to undo",
             Self::ChangedSince => "it was changed again since, so it cannot be undone",
+            Self::UnknownPerson => "that person has not signed in yet",
         })
     }
 }
