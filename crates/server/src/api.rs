@@ -20,6 +20,7 @@ use crate::{
 };
 
 const LARGEST_REQUEST: usize = 1024 * 1024;
+const MOST_SEARCH_RESULTS: usize = 100;
 
 #[derive(OpenApi)]
 #[openapi(
@@ -30,6 +31,7 @@ const LARGEST_REQUEST: usize = 1024 * 1024;
         list_tasks,
         sync_project,
         read_task,
+        search,
         read_me,
         list_people
     )
@@ -56,6 +58,13 @@ struct ProjectSummary {
 struct SyncFrom {
     #[param(minimum = 0)]
     after: Option<i64>,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+struct Search {
+    q: String,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -96,6 +105,7 @@ pub fn router(pool: PgPool, authenticator: Authenticator) -> Router {
             "/openapi.json",
             get(async || Json(Documentation::openapi())),
         )
+        .route("/v1/search", get(search))
         .route("/v1/me", get(read_me))
         .route("/v1/people", get(list_people))
         .route("/healthz", get(async || "ok"))
@@ -214,6 +224,22 @@ async fn read_task(
     let state = state.without_expired_trash(Timestamp::now());
     let task = state.viewed_by(viewer).task(id).cloned();
     task.map(Json).ok_or(ApiError::Refused(Refusal::NotFound))
+}
+
+#[utoipa::path(
+    get, path = "/v1/search", params(Search),
+    responses((status = 200, body = Vec<Task>), (status = "4XX", body = ErrorBody))
+)]
+async fn search(
+    State(store): State<Store>,
+    Reader(viewer): Reader,
+    query: Result<Query<Search>, QueryRejection>,
+) -> Result<Json<Vec<Task>>, ApiError> {
+    let Query(Search { q }) = query?;
+    let state = store.everything_for(viewer).await?;
+    let found = state.viewed_by(viewer).search(&q);
+    let first = found.into_iter().take(MOST_SEARCH_RESULTS).cloned();
+    Ok(Json(first.collect()))
 }
 
 #[utoipa::path(

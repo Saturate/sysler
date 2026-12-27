@@ -8,6 +8,7 @@ mod notes;
 mod plan;
 mod project;
 mod repeat;
+mod search;
 mod series;
 mod state;
 mod task;

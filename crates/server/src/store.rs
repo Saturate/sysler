@@ -216,6 +216,14 @@ impl Store {
         Ok(State::from_parts(projects, tasks, Vec::new()))
     }
 
+    pub async fn everything_for(&self, user: UserId) -> Result<State, StoreError> {
+        let mut transaction = self.pool.begin_with(ONE_POINT_IN_TIME).await?;
+        let ids = projects_with_member(&mut transaction, user).await?;
+        let projects = load_projects(&mut transaction, &ids).await?;
+        let tasks = tasks_in(&mut transaction, &ids).await?;
+        Ok(State::from_parts(projects, tasks, Vec::new()))
+    }
+
     pub async fn task_with_project(&self, task: TaskId) -> Result<State, StoreError> {
         let mut connection = self.pool.acquire().await?;
         let tasks = load_tasks(&mut connection, &[task.as_uuid()]).await?;

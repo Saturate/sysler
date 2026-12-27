@@ -4,7 +4,7 @@ A planner for a household: your own tasks, and the ones you share. "Sysler" is D
 
 The server is headless, with a REST API and MCP. Every client is optional and uses the same public API. Projects are private until you share them.
 
-Status: early. Sign-in, sharing, boards and sync work over REST.
+Status: early. Sign-in, sharing, boards, search and sync work over REST.
 
 ## Run
 

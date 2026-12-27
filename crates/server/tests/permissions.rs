@@ -82,10 +82,40 @@ async fn members_can_read_everything_and_outsiders_nothing(pool: PgPool) {
             assert_eq!(api.get(reader, &path).await.status, expected, "{path}");
         }
     }
-    for path in ["/v1/projects"] {
+    for path in ["/v1/projects", "/v1/search?q=plants"] {
         for (reader, expected) in [(PARTNER, 1), (VIEWER, 1), (OUTSIDER, 0)] {
             let found = api.get(reader, path).await.body;
             assert_eq!(found.as_array().unwrap().len(), expected, "{path}");
         }
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn search_never_returns_another_persons_private_task(pool: PgPool) {
+    let api = shared_home(pool).await;
+    api.must(ALLAN, 10, create_project(GARDEN, "Surprise"))
+        .await;
+    api.must(ALLAN, 11, create_task(GARDEN, SOIL, "Buy plants"))
+        .await;
+    let titles = async |user, query: &str| {
+        let reply = api.get(user, &format!("/v1/search?q={query}")).await;
+        assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+        let found = reply.body.as_array().unwrap().clone();
+        found
+            .iter()
+            .map(|task| task["title"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(titles(PARTNER, "plants").await, ["Water plants"]);
+    assert_eq!(titles(PARTNER, "buy").await, [""; 0]);
+    assert_eq!(
+        titles(ALLAN, "PLANTS").await,
+        ["Buy plants", "Water plants"]
+    );
+    assert_eq!(titles(ALLAN, "%25").await, [""; 0]);
+    for query in ["", "?q", "?q=a&project=b"] {
+        let reply = api.get(ALLAN, &format!("/v1/search{query}")).await;
+        let expected = if query == "?q" { 200 } else { 400 };
+        assert_eq!(reply.status.as_u16(), expected, "{query}");
     }
 }
