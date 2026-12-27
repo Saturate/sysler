@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::auth::{Identity, UserKind};
 
 const ATTEMPTS: usize = 5;
+const ONE_POINT_IN_TIME: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
 
 #[derive(Clone)]
 pub struct Store {
@@ -34,6 +35,13 @@ pub struct Person {
     #[schema(example = "person")]
     pub kind: String,
     pub label: String,
+}
+
+pub struct Changes {
+    pub state: State,
+    pub sequence: i64,
+    pub is_snapshot: bool,
+    pub changed: BTreeSet<TaskId>,
 }
 
 struct Stored {
@@ -114,6 +122,7 @@ impl Store {
             for write in state.writes_for(outcome) {
                 save(&mut transaction, write, &stored).await?;
             }
+            advance_sequences(&mut transaction, outcome).await?;
             transaction.commit().await?;
         }
         Ok(Attempt::Settled(result))
@@ -160,7 +169,39 @@ impl Store {
         Ok(people)
     }
 
-    pub async fn projects_of(&self, user: UserId) -> Result<State, StoreError> {
+    pub async fn changes_since(
+        &self,
+        project: ProjectId,
+        cursor: Option<i64>,
+    ) -> Result<Changes, StoreError> {
+        let mut transaction = self.pool.begin_with(ONE_POINT_IN_TIME).await?;
+        let sequences = sequences_of(&mut transaction, &BTreeSet::from([project])).await?;
+        let sequence = sequences.get(&project).copied().unwrap_or_default();
+        let known = cursor.filter(|cursor| (1..=sequence).contains(cursor));
+        let changed = match known {
+            Some(cursor) => tasks_changed_since(&mut transaction, project, cursor).await?,
+            None => BTreeSet::new(),
+        };
+        let tasks = match known {
+            Some(_) => {
+                let ids = uuids(changed.iter().map(|id| id.as_uuid()));
+                load_tasks(&mut transaction, &ids).await?
+            }
+            None => tasks_in(&mut transaction, project).await?,
+        };
+        let projects = load_projects(&mut transaction, &BTreeSet::from([project])).await?;
+        Ok(Changes {
+            state: State::from_parts(projects, tasks, Vec::new()),
+            sequence,
+            is_snapshot: known.is_none(),
+            changed,
+        })
+    }
+
+    pub async fn projects_of(
+        &self,
+        user: UserId,
+    ) -> Result<(State, BTreeMap<ProjectId, i64>), StoreError> {
         let mut connection = self.pool.acquire().await?;
         let ids: BTreeSet<_> = sqlx::query_scalar!(
             "SELECT project_id FROM members WHERE user_id = $1",
@@ -171,20 +212,15 @@ impl Store {
         .into_iter()
         .map(ProjectId::from)
         .collect();
+        let sequences = sequences_of(&mut connection, &ids).await?;
         let projects = load_projects(&mut connection, &ids).await?;
-        Ok(State::from_parts(projects, [], Vec::new()))
+        Ok((State::from_parts(projects, [], Vec::new()), sequences))
     }
 
     pub async fn project_with_tasks(&self, project: ProjectId) -> Result<State, StoreError> {
         let mut connection = self.pool.acquire().await?;
-        let tasks = sqlx::query_scalar!(
-            r#"SELECT body AS "body: Json<Task>" FROM tasks WHERE project_id = $1"#,
-            project.as_uuid()
-        )
-        .fetch_all(&mut *connection)
-        .await?;
+        let tasks = tasks_in(&mut connection, project).await?;
         let projects = load_projects(&mut connection, &BTreeSet::from([project])).await?;
-        let tasks = tasks.into_iter().map(|Json(task)| task);
         Ok(State::from_parts(projects, tasks, Vec::new()))
     }
 
@@ -276,6 +312,82 @@ async fn load_tasks(connection: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<T
     .fetch_all(connection)
     .await?;
     Ok(bodies.into_iter().map(|Json(task)| task).collect())
+}
+
+async fn tasks_in(
+    connection: &mut PgConnection,
+    project: ProjectId,
+) -> Result<Vec<Task>, sqlx::Error> {
+    let bodies = sqlx::query_scalar!(
+        r#"SELECT body AS "body: Json<Task>" FROM tasks WHERE project_id = $1"#,
+        project.as_uuid()
+    )
+    .fetch_all(connection)
+    .await?;
+    Ok(bodies.into_iter().map(|Json(task)| task).collect())
+}
+
+async fn sequences_of(
+    connection: &mut PgConnection,
+    projects: &BTreeSet<ProjectId>,
+) -> Result<BTreeMap<ProjectId, i64>, sqlx::Error> {
+    let rows = sqlx::query!(
+        "SELECT id, sequence FROM projects WHERE id = ANY($1)",
+        &uuids(projects.iter().map(|id| id.as_uuid()))
+    )
+    .fetch_all(connection)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (ProjectId::from(row.id), row.sequence))
+        .collect())
+}
+
+async fn tasks_changed_since(
+    connection: &mut PgConnection,
+    project: ProjectId,
+    cursor: i64,
+) -> Result<BTreeSet<TaskId>, sqlx::Error> {
+    let ids = sqlx::query_scalar!(
+        "SELECT task_id FROM task_sequences WHERE project_id = $1 AND sequence > $2",
+        project.as_uuid(),
+        cursor
+    )
+    .fetch_all(connection)
+    .await?;
+    Ok(ids.into_iter().map(TaskId::from).collect())
+}
+
+async fn advance_sequences(
+    connection: &mut PgConnection,
+    outcome: &Outcome,
+) -> Result<(), sqlx::Error> {
+    let projects = uuids(outcome.references().projects.iter().map(|id| id.as_uuid()));
+    sqlx::query!(
+        "UPDATE projects SET sequence = sequence + 1 WHERE id = ANY($1)",
+        &projects
+    )
+    .execute(&mut *connection)
+    .await?;
+    let (projects, tasks): (Vec<Uuid>, Vec<Uuid>) = outcome
+        .touched_tasks()
+        .into_iter()
+        .map(|(project, task)| (project.as_uuid(), task.as_uuid()))
+        .unzip();
+    sqlx::query!(
+        r#"
+        INSERT INTO task_sequences (project_id, task_id, sequence)
+        SELECT projects.id, touched.task_id, projects.sequence
+        FROM unnest($1::uuid[], $2::uuid[]) AS touched (project_id, task_id)
+        JOIN projects ON projects.id = touched.project_id
+        ON CONFLICT (project_id, task_id) DO UPDATE SET sequence = excluded.sequence
+        "#,
+        &projects,
+        &tasks
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
 }
 
 async fn load_applied(

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO task_sequences (project_id, task_id, sequence)\n        SELECT projects.id, touched.task_id, projects.sequence\n        FROM unnest($1::uuid[], $2::uuid[]) AS touched (project_id, task_id)\n        JOIN projects ON projects.id = touched.project_id\n        ON CONFLICT (project_id, task_id) DO UPDATE SET sequence = excluded.sequence\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "975279c7ccd62f981505a1b229bfff15ee172a3f782786c59b71d6d370c273c6"
+}

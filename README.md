@@ -31,6 +31,14 @@ curl -s http://localhost:8444/auth/v1/oidc/token \
   -d username=allan@example.test -d password=local-Only-password-1 | jq -r .access_token
 ```
 
+## Sync
+
+`GET /v1/projects` lists what you can see. `GET /v1/projects/{project}/sync` gives a full copy and a `sequence`. Send that number back as `?after=` to get only what changed: `tasks` holds the new state of each changed task, and `removed` the IDs that are no longer in that project.
+
+- `is_snapshot` is true when the reply replaces everything you had for that project.
+- Delete your copy of a project that is no longer in the list.
+- Hide tasks that were trashed more than 30 days ago.
+
 ## Develop
 
 The tests need the database above. Each one gets its own empty copy. The check against the real sign-in server also needs `rauthy`, so it runs on request:

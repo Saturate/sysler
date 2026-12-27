@@ -72,6 +72,11 @@ impl State {
         }
     }
 
+    pub fn without_expired_trash(mut self, now: Timestamp) -> Self {
+        self.tasks.retain(|_, task| !task.is_gone_from_trash(now));
+        self
+    }
+
     pub fn writes_for(&self, outcome: &Outcome) -> Vec<Write<'_>> {
         let changed_projects: BTreeSet<_> = outcome
             .changes

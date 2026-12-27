@@ -1,16 +1,16 @@
 use axum::{
     Json, Router,
     extract::{
-        DefaultBodyLimit, FromRef, Path, State,
-        rejection::{JsonRejection, PathRejection},
+        DefaultBodyLimit, FromRef, Path, Query, State,
+        rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     routing::{get, post},
 };
 use domain::{Action, ActionId, Outcome, Project, ProjectId, Refusal, Submission, Task, TaskId};
 use jiff::Timestamp;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use utoipa::{OpenApi, ToSchema};
+use utoipa::{IntoParams, OpenApi, ToSchema};
 
 use crate::{
     auth::Authenticator,
@@ -28,6 +28,7 @@ const LARGEST_REQUEST: usize = 1024 * 1024;
         submit_action,
         list_projects,
         list_tasks,
+        sync_project,
         read_task,
         read_me,
         list_people
@@ -40,6 +41,30 @@ struct Documentation;
 struct NewAction {
     id: ActionId,
     action: Action,
+}
+
+#[derive(Serialize, ToSchema)]
+struct ProjectSummary {
+    #[serde(flatten)]
+    project: Project,
+    sequence: i64,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+struct SyncFrom {
+    #[param(minimum = 0)]
+    after: Option<i64>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct ProjectSync {
+    sequence: i64,
+    is_snapshot: bool,
+    project: Project,
+    tasks: Vec<Task>,
+    removed: Vec<TaskId>,
 }
 
 #[derive(Clone)]
@@ -65,6 +90,7 @@ pub fn router(pool: PgPool, authenticator: Authenticator) -> Router {
         .route("/v1/actions", post(submit_action))
         .route("/v1/projects", get(list_projects))
         .route("/v1/projects/{project}/tasks", get(list_tasks))
+        .route("/v1/projects/{project}/sync", get(sync_project))
         .route("/v1/tasks/{task}", get(read_task))
         .route(
             "/openapi.json",
@@ -105,14 +131,21 @@ async fn submit_action(
 
 #[utoipa::path(
     get, path = "/v1/projects",
-    responses((status = 200, body = Vec<Project>), (status = "4XX", body = ErrorBody))
+    responses((status = 200, body = Vec<ProjectSummary>), (status = "4XX", body = ErrorBody))
 )]
 async fn list_projects(
     State(store): State<Store>,
     Reader(viewer): Reader,
-) -> Result<Json<Vec<Project>>, ApiError> {
-    let state = store.projects_of(viewer).await?;
-    Ok(Json(state.viewed_by(viewer).projects().cloned().collect()))
+) -> Result<Json<Vec<ProjectSummary>>, ApiError> {
+    let (state, sequences) = store.projects_of(viewer).await?;
+    let summaries = state
+        .viewed_by(viewer)
+        .projects()
+        .map(|project| ProjectSummary {
+            project: project.clone(),
+            sequence: sequences.get(&project.id).copied().unwrap_or_default(),
+        });
+    Ok(Json(summaries.collect()))
 }
 
 #[utoipa::path(
@@ -134,6 +167,40 @@ async fn list_tasks(
 }
 
 #[utoipa::path(
+    get, path = "/v1/projects/{project}/sync",
+    params(("project" = ProjectId, Path), SyncFrom),
+    responses((status = 200, body = ProjectSync), (status = "4XX", body = ErrorBody))
+)]
+async fn sync_project(
+    State(store): State<Store>,
+    Reader(viewer): Reader,
+    project: Result<Path<ProjectId>, PathRejection>,
+    from: Result<Query<SyncFrom>, QueryRejection>,
+) -> Result<Json<ProjectSync>, ApiError> {
+    let Path(id) = project?;
+    let Query(from) = from?;
+    let changes = store.changes_since(id, from.after).await?;
+    let state = changes.state.without_expired_trash(Timestamp::now());
+    let view = state.viewed_by(viewer);
+    let project = view
+        .project(id)
+        .cloned()
+        .ok_or(ApiError::Refused(Refusal::NotFound))?;
+    let tasks: Vec<Task> = view.tasks().chain(view.trash()).cloned().collect();
+    let mut removed = changes.changed;
+    for task in &tasks {
+        removed.remove(&task.id);
+    }
+    Ok(Json(ProjectSync {
+        sequence: changes.sequence,
+        is_snapshot: changes.is_snapshot,
+        project,
+        tasks,
+        removed: removed.into_iter().collect(),
+    }))
+}
+
+#[utoipa::path(
     get, path = "/v1/tasks/{task}", params(("task" = TaskId, Path)),
     responses((status = 200, body = Task), (status = "4XX", body = ErrorBody))
 )]
@@ -144,6 +211,7 @@ async fn read_task(
 ) -> Result<Json<Task>, ApiError> {
     let Path(id) = task?;
     let state = store.task_with_project(id).await?;
+    let state = state.without_expired_trash(Timestamp::now());
     let task = state.viewed_by(viewer).task(id).cloned();
     task.map(Json).ok_or(ApiError::Refused(Refusal::NotFound))
 }

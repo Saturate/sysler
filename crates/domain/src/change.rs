@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -172,6 +174,18 @@ impl Outcome {
             }
         }
         references
+    }
+
+    pub fn touched_tasks(&self) -> BTreeSet<(ProjectId, TaskId)> {
+        self.task_changes()
+            .flat_map(|change| {
+                let moved = match &change.kind {
+                    TaskChangeKind::Edited(TaskEdit::Project(moved)) => vec![moved.from, moved.to],
+                    _ => vec![change.project],
+                };
+                moved.into_iter().map(|project| (project, change.task))
+            })
+            .collect()
     }
 
     pub fn task_changes(&self) -> impl DoubleEndedIterator<Item = &TaskChange> {
