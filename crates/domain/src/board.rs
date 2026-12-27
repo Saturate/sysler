@@ -1,0 +1,77 @@
+use std::{collections::BTreeMap, fmt};
+
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
+use crate::{ColumnId, LabelId, Title};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Board {
+    #[schema(value_type = HashMap<String, Column>)]
+    pub columns: BTreeMap<ColumnId, Column>,
+    #[schema(value_type = HashMap<String, String>)]
+    pub labels: BTreeMap<LabelId, Title>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Column {
+    pub name: Title,
+    pub rank: Rank,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Placement {
+    pub column: Option<ColumnId>,
+    pub rank: Rank,
+}
+
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema,
+)]
+#[serde(try_from = "String", into = "String")]
+#[schema(value_type = String, max_length = 200, pattern = "^[0-9a-z]*$")]
+pub struct Rank(String);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvalidRank;
+
+impl Rank {
+    pub const MAX_CHARS: usize = 200;
+
+    pub fn new(text: &str) -> Result<Self, InvalidRank> {
+        let is_sortable = text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte.is_ascii_lowercase());
+        if !is_sortable || text.len() > Self::MAX_CHARS {
+            return Err(InvalidRank);
+        }
+        Ok(Self(text.to_owned()))
+    }
+}
+
+impl TryFrom<String> for Rank {
+    type Error = InvalidRank;
+
+    fn try_from(text: String) -> Result<Self, InvalidRank> {
+        Self::new(&text)
+    }
+}
+
+impl From<Rank> for String {
+    fn from(rank: Rank) -> Self {
+        rank.0
+    }
+}
+
+impl fmt::Display for InvalidRank {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "a rank has at most {} digits and lowercase letters",
+            Rank::MAX_CHARS
+        )
+    }
+}
+
+impl std::error::Error for InvalidRank {}

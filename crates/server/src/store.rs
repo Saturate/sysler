@@ -4,8 +4,8 @@ use std::{
 };
 
 use domain::{
-    Action, ActionId, Applied, Outcome, Project, ProjectId, Refusal, Role, State, Submission, Task,
-    TaskId, Title, UserId, Write,
+    Action, ActionId, Applied, Board, Outcome, Project, ProjectId, Refusal, Role, State,
+    Submission, Task, TaskId, Title, UserId, Write,
 };
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool, types::Json};
@@ -187,7 +187,7 @@ impl Store {
                 let ids = uuids(changed.iter().map(|id| id.as_uuid()));
                 load_tasks(&mut transaction, &ids).await?
             }
-            None => tasks_in(&mut transaction, project).await?,
+            None => tasks_in(&mut transaction, &BTreeSet::from([project])).await?,
         };
         let projects = load_projects(&mut transaction, &BTreeSet::from([project])).await?;
         Ok(Changes {
@@ -203,15 +203,7 @@ impl Store {
         user: UserId,
     ) -> Result<(State, BTreeMap<ProjectId, i64>), StoreError> {
         let mut connection = self.pool.acquire().await?;
-        let ids: BTreeSet<_> = sqlx::query_scalar!(
-            "SELECT project_id FROM members WHERE user_id = $1",
-            user.as_uuid()
-        )
-        .fetch_all(&mut *connection)
-        .await?
-        .into_iter()
-        .map(ProjectId::from)
-        .collect();
+        let ids = projects_with_member(&mut connection, user).await?;
         let sequences = sequences_of(&mut connection, &ids).await?;
         let projects = load_projects(&mut connection, &ids).await?;
         Ok((State::from_parts(projects, [], Vec::new()), sequences))
@@ -219,7 +211,7 @@ impl Store {
 
     pub async fn project_with_tasks(&self, project: ProjectId) -> Result<State, StoreError> {
         let mut connection = self.pool.acquire().await?;
-        let tasks = tasks_in(&mut connection, project).await?;
+        let tasks = tasks_in(&mut connection, &BTreeSet::from([project])).await?;
         let projects = load_projects(&mut connection, &BTreeSet::from([project])).await?;
         Ok(State::from_parts(projects, tasks, Vec::new()))
     }
@@ -280,7 +272,7 @@ async fn load_projects(
     let ids = uuids(ids.iter().map(|id| id.as_uuid()));
     let rows = sqlx::query!(
         r#"
-        SELECT projects.id, name, archived, user_id, role
+        SELECT projects.id, name, archived, board AS "board: Json<Board>", user_id, role
         FROM projects JOIN members ON members.project_id = projects.id
         WHERE projects.id = ANY($1)
         "#,
@@ -291,15 +283,15 @@ async fn load_projects(
     let mut projects = BTreeMap::new();
     for row in rows {
         let name = Title::new(&row.name).map_err(|error| sqlx::Error::Decode(error.into()))?;
-        let (_, _, members) = projects
+        let (_, _, _, members) = projects
             .entry(row.id)
-            .or_insert_with(|| (name, row.archived, Vec::new()));
+            .or_insert_with(|| (name, row.archived, row.board.0, Vec::new()));
         members.push((UserId::from(row.user_id), role_from(&row.role)?));
     }
     Ok(projects
         .into_iter()
-        .map(|(id, (name, archived, members))| {
-            Project::from_parts(ProjectId::from(id), name, archived, members)
+        .map(|(id, (name, archived, board, members))| {
+            Project::from_parts(ProjectId::from(id), name, archived, members, board)
         })
         .collect())
 }
@@ -314,13 +306,26 @@ async fn load_tasks(connection: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<T
     Ok(bodies.into_iter().map(|Json(task)| task).collect())
 }
 
+async fn projects_with_member(
+    connection: &mut PgConnection,
+    user: UserId,
+) -> Result<BTreeSet<ProjectId>, sqlx::Error> {
+    let ids = sqlx::query_scalar!(
+        "SELECT project_id FROM members WHERE user_id = $1",
+        user.as_uuid()
+    )
+    .fetch_all(connection)
+    .await?;
+    Ok(ids.into_iter().map(ProjectId::from).collect())
+}
+
 async fn tasks_in(
     connection: &mut PgConnection,
-    project: ProjectId,
+    projects: &BTreeSet<ProjectId>,
 ) -> Result<Vec<Task>, sqlx::Error> {
     let bodies = sqlx::query_scalar!(
-        r#"SELECT body AS "body: Json<Task>" FROM tasks WHERE project_id = $1"#,
-        project.as_uuid()
+        r#"SELECT body AS "body: Json<Task>" FROM tasks WHERE project_id = ANY($1)"#,
+        &uuids(projects.iter().map(|id| id.as_uuid()))
     )
     .fetch_all(connection)
     .await?;
@@ -451,19 +456,21 @@ async fn save(
             let name = project.name.as_str();
             if stored.projects.contains(&project.id) {
                 sqlx::query!(
-                    "UPDATE projects SET name = $2, archived = $3 WHERE id = $1",
+                    "UPDATE projects SET name = $2, archived = $3, board = $4 WHERE id = $1",
                     id,
                     name,
-                    project.archived
+                    project.archived,
+                    Json(&project.board) as _
                 )
                 .execute(&mut *connection)
                 .await?;
             } else {
                 sqlx::query!(
-                    "INSERT INTO projects (id, name, archived) VALUES ($1, $2, $3)",
+                    "INSERT INTO projects (id, name, archived, board) VALUES ($1, $2, $3, $4)",
                     id,
                     name,
-                    project.archived
+                    project.archived,
+                    Json(&project.board) as _
                 )
                 .execute(&mut *connection)
                 .await?;

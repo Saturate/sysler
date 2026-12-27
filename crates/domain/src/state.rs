@@ -42,6 +42,7 @@ pub enum Refusal {
     NothingToUndo,
     ChangedSince,
     UnknownPerson,
+    NotAMember,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -221,6 +222,7 @@ impl fmt::Display for Refusal {
             Self::NothingToUndo => "there is nothing to undo",
             Self::ChangedSince => "it was changed again since, so it cannot be undone",
             Self::UnknownPerson => "that person has not signed in yet",
+            Self::NotAMember => "that person is not a member of the project",
         })
     }
 }

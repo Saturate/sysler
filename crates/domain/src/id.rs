@@ -25,6 +25,8 @@ macro_rules! ids {
 ids!(
     ActionId,
     ChecklistItemId,
+    ColumnId,
+    LabelId,
     ProjectId,
     SeriesId,
     TaskId,

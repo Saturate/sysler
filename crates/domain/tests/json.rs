@@ -157,3 +157,18 @@ fn time_zone_names_are_normalised() {
     assert!(Zone::named("+01:00").is_err());
     assert!(Zone::named("Etc/Unknown").is_err());
 }
+
+#[test]
+fn tasks_and_projects_stored_before_boards_existed_still_load() {
+    let task = json!({
+        "id": TASK, "project": TASK, "title": "Water plants",
+        "notes": {"current": {"text": "", "written_by": [TASK]}, "others": []},
+        "status": {"state": "open"}, "due": null, "repeat": null, "priority": "normal",
+        "checklist": [], "trashed_at": null,
+    });
+    let task = from_value::<domain::Task>(task).unwrap();
+    assert!(task.labels.is_empty() && task.assignees.is_empty());
+    let project = json!({"id": TASK, "name": "Home", "archived": false, "members": {}});
+    let project = from_value::<domain::Project>(project).unwrap();
+    assert!(project.board.columns.is_empty());
+}

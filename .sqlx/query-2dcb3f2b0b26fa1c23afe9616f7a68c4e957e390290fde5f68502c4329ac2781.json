@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT body AS \"body: Json<Task>\" FROM tasks WHERE project_id = $1",
+  "query": "SELECT body AS \"body: Json<Task>\" FROM tasks WHERE project_id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -17,12 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "82cf6fa44754db4e6b104590f8be2182121e544ebdac54e3e5fffbed9c56bee5"
+  "hash": "2dcb3f2b0b26fa1c23afe9616f7a68c4e957e390290fde5f68502c4329ac2781"
 }

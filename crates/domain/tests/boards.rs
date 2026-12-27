@@ -1,0 +1,265 @@
+#![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
+
+mod common;
+
+use std::collections::BTreeSet;
+
+use common::*;
+use domain::{
+    Action, AppliesTo, Cadence, Conflict, Every, Field, Placement, Rank, Refusal, RepeatRule, Role,
+    State, Task, UserId,
+};
+use uuid::Uuid;
+
+fn stranger() -> UserId {
+    UserId::from(Uuid::from_u128(9))
+}
+
+fn board() -> State {
+    let mut state = home();
+    let garden = Action::CreateProject {
+        project: project_id(2),
+        name: title("Garden"),
+    };
+    let plants = Action::CreateTask {
+        project: project_id(1),
+        task: task_id(1),
+        title: title("Water plants"),
+    };
+    for (id, action) in (1..).zip([
+        garden,
+        plants,
+        add_column(1, 1, "To do", "a"),
+        add_column(1, 2, "Doing", "m"),
+        add_column(2, 3, "Beds", "a"),
+        add_label(1, 1, "Urgent"),
+        add_label(1, 2, "Outside"),
+    ]) {
+        submit(&mut state, id, action).unwrap();
+    }
+    state
+}
+
+fn plants(state: &State) -> &Task {
+    state.viewed_by(allan()).task(task_id(1)).unwrap()
+}
+
+fn move_card(seen: Placement, to: Placement) -> Action {
+    Action::MoveCard {
+        task: task_id(1),
+        placement: edit(seen, to),
+    }
+}
+
+fn set_label(label: u128, on: bool) -> Action {
+    Action::SetLabel {
+        task: task_id(1),
+        label: label_id(label),
+        on,
+    }
+}
+
+fn assign(user: UserId, assigned: bool) -> Action {
+    Action::SetAssignee {
+        task: task_id(1),
+        user,
+        assigned,
+    }
+}
+
+fn to_garden() -> Action {
+    Action::MoveTask {
+        task: task_id(1),
+        project: edit(project_id(1), project_id(2)),
+    }
+}
+
+fn filled_in() -> State {
+    let mut state = board();
+    for (id, action) in (20..).zip([
+        move_card(Placement::default(), in_column(2, "c")),
+        set_label(1, true),
+        set_label(2, true),
+        assign(allan(), true),
+        assign(partner(), true),
+    ]) {
+        submit(&mut state, id, action).unwrap();
+    }
+    state
+}
+
+#[test]
+fn a_card_goes_where_it_was_dropped() {
+    let mut state = board();
+    let drop = move_card(Placement::default(), in_column(2, "c"));
+    submit(&mut state, 20, drop).unwrap();
+    assert_eq!(plants(&state).placement, in_column(2, "c"));
+}
+
+#[test]
+fn two_people_dragging_the_same_card_are_told_and_the_last_one_wins() {
+    let mut state = board();
+    let first = move_card(Placement::default(), in_column(1, "a"));
+    let second = move_card(Placement::default(), in_column(2, "a"));
+    submit(&mut state, 20, first).unwrap();
+    let outcome = submit(&mut state, 21, second).unwrap();
+    let field = Field::Placement;
+    assert_eq!(outcome.conflicts, [Conflict::Overwrote { field }]);
+    assert_eq!(plants(&state).placement, in_column(2, "a"));
+}
+
+#[test]
+fn a_card_cannot_go_to_a_column_of_another_board() {
+    let mut state = board();
+    for column in [3, 99] {
+        let drop = move_card(Placement::default(), in_column(column, "a"));
+        assert_eq!(submit(&mut state, 20, drop), Err(Refusal::NotFound));
+    }
+}
+
+#[test]
+fn a_task_cannot_get_a_label_of_another_project() {
+    let mut state = board();
+    submit(&mut state, 20, add_label(2, 9, "Private label")).unwrap();
+    for label in [9, 99] {
+        let result = submit(&mut state, 21, set_label(label, true));
+        assert_eq!(result, Err(Refusal::NotFound));
+    }
+}
+
+#[test]
+fn only_members_can_be_assigned() {
+    let mut state = board();
+    let result = submit(&mut state, 20, assign(stranger(), true));
+    assert_eq!(result, Err(Refusal::NotAMember));
+    submit(&mut state, 21, assign(partner(), true)).unwrap();
+    submit(&mut state, 22, assign(allan(), true)).unwrap();
+    let both = BTreeSet::from([allan(), partner()]);
+    assert_eq!(plants(&state).assignees, both);
+}
+
+#[test]
+fn someone_who_left_can_still_be_unassigned() {
+    let mut state = board();
+    submit(&mut state, 20, assign(partner(), true)).unwrap();
+    let leave = Action::RemoveMember {
+        project: project_id(1),
+        user: partner(),
+    };
+    submit(&mut state, 21, leave).unwrap();
+    submit(&mut state, 22, assign(partner(), false)).unwrap();
+    assert!(plants(&state).assignees.is_empty());
+}
+
+#[test]
+fn labels_added_by_two_people_are_both_kept_and_undone_separately() {
+    let mut state = board();
+    submit(&mut state, 20, set_label(1, true)).unwrap();
+    let theirs = submission(21, partner(), set_label(2, true));
+    state.apply(theirs).unwrap();
+    let undo = Action::Undo {
+        action: action_id(20),
+    };
+    submit(&mut state, 22, undo).unwrap();
+    assert_eq!(plants(&state).labels, BTreeSet::from([label_id(2)]));
+}
+
+#[test]
+fn moving_to_another_project_leaves_behind_what_does_not_exist_there() {
+    let mut state = filled_in();
+    submit(&mut state, 30, to_garden()).unwrap();
+    let moved = plants(&state);
+    assert_eq!(moved.placement, Placement::default());
+    assert!(moved.labels.is_empty());
+    assert_eq!(moved.assignees, BTreeSet::from([allan()]));
+}
+
+#[test]
+fn undoing_a_move_brings_back_column_labels_and_people() {
+    let mut state = filled_in();
+    let before = plants(&state).clone();
+    submit(&mut state, 30, to_garden()).unwrap();
+    let undo = Action::Undo {
+        action: action_id(30),
+    };
+    submit(&mut state, 31, undo).unwrap();
+    assert_eq!(*plants(&state), before);
+}
+
+#[test]
+fn the_next_occurrence_keeps_column_labels_and_people() {
+    let mut state = filled_in();
+    let due = Action::SetDue {
+        task: task_id(1),
+        due: edit(None, Some(all_day("2027-01-05"))),
+        applies_to: AppliesTo::ThisOccurrence,
+    };
+    let daily = RepeatRule::FromDue {
+        every: Every::new(1).unwrap(),
+        cadence: Cadence::Daily,
+    };
+    let repeat = Action::SetRepeat {
+        task: task_id(1),
+        repeat: edit(None, Some(daily)),
+    };
+    let complete = Action::CompleteTask {
+        task: task_id(1),
+        completed_at: at(NOON),
+    };
+    for (id, action) in (30..).zip([due, repeat, complete]) {
+        submit(&mut state, id, action).unwrap();
+    }
+    let done = plants(&state).clone();
+    let view = state.viewed_by(allan());
+    let next = view.tasks().find(|task| task.id != done.id).unwrap();
+    assert_eq!(next.placement, done.placement);
+    assert_eq!(next.labels, done.labels);
+    assert_eq!(next.assignees, done.assignees);
+}
+
+#[test]
+fn renaming_a_column_and_moving_it_at_the_same_time_keeps_both() {
+    let mut state = board();
+    let rename = Action::RenameColumn {
+        project: project_id(1),
+        column: column_id(1),
+        name: edit(title("To do"), title("Soon")),
+    };
+    let reorder = Action::MoveColumn {
+        project: project_id(1),
+        column: column_id(1),
+        rank: edit(rank("a"), rank("z")),
+    };
+    assert!(submit(&mut state, 20, rename).unwrap().conflicts.is_empty());
+    assert!(
+        submit(&mut state, 21, reorder)
+            .unwrap()
+            .conflicts
+            .is_empty()
+    );
+    let view = state.viewed_by(allan());
+    let column = &view.project(project_id(1)).unwrap().board.columns[&column_id(1)];
+    assert_eq!((&column.name, &column.rank), (&title("Soon"), &rank("z")));
+}
+
+#[test]
+fn a_new_board_is_separate_from_every_other_board() {
+    let state = board();
+    let view = state.viewed_by(allan());
+    let columns = |n| view.project(project_id(n)).unwrap().board.columns.len();
+    assert_eq!((columns(1), columns(2)), (2, 1));
+    let partner = state.viewed_by(partner());
+    assert!(partner.project(project_id(2)).is_none());
+    let role = view.project(project_id(1)).unwrap().role_of(allan());
+    assert_eq!(role, Some(Role::Owner));
+}
+
+#[test]
+fn ranks_sort_as_plain_text() {
+    let mut ranks = [rank("b"), rank("am"), rank(""), rank("a"), rank("0z")];
+    ranks.sort();
+    assert_eq!(ranks, ["", "0z", "a", "am", "b"].map(rank));
+    for invalid in ["A", "a b", "æ", "a-b", &"a".repeat(201)] {
+        assert!(Rank::new(invalid).is_err(), "{invalid}");
+    }
+}

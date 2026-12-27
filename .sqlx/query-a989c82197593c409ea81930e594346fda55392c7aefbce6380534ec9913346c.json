@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT projects.id, name, archived, user_id, role\n        FROM projects JOIN members ON members.project_id = projects.id\n        WHERE projects.id = ANY($1)\n        ",
+  "query": "\n        SELECT projects.id, name, archived, board AS \"board: Json<Board>\", user_id, role\n        FROM projects JOIN members ON members.project_id = projects.id\n        WHERE projects.id = ANY($1)\n        ",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "board: Json<Board>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "board"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "user_id",
         "type_info": "Uuid",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "role",
         "type_info": "Text",
         "origin": {
@@ -69,8 +80,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "2d042f32f92e5d997a39e225dd1c73ff2d003b5c63b956f2f667514aa95073a8"
+  "hash": "a989c82197593c409ea81930e594346fda55392c7aefbce6380534ec9913346c"
 }

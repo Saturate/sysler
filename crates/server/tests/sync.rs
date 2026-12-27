@@ -94,13 +94,6 @@ impl Client {
     }
 }
 
-fn move_task(task: u128, from: u128, to: u128) -> Value {
-    json!({
-        "type": "move_task", "task": uuid(task),
-        "project": {"seen": uuid(from), "to": uuid(to)},
-    })
-}
-
 fn of_task(kind: &str, task: u128) -> Value {
     json!({"type": kind, "task": uuid(task)})
 }
@@ -277,7 +270,7 @@ fn random_action(dice: &mut Dice, action: u128) -> Value {
     let project = [HOME, GARDEN, SECRET][usize::try_from(dice.below(3)).unwrap()];
     let other = [HOME, GARDEN, SECRET][usize::try_from(dice.below(3)).unwrap()];
     let task = 0x400 + dice.below(8);
-    match dice.below(10) {
+    match dice.below(13) {
         0..=2 => create_task(project, task, "New"),
         3 => rename(task, "New", &format!("Name {action}")),
         4 => move_task(task, project, other),

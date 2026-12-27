@@ -4,7 +4,7 @@ A planner for a household: your own tasks, and the ones you share. "Sysler" is D
 
 The server is headless, with a REST API and MCP. Every client is optional and uses the same public API. Projects are private until you share them.
 
-Status: early. Sign-in, projects and tasks work over REST.
+Status: early. Sign-in, sharing, boards and sync work over REST.
 
 ## Run
 
@@ -38,6 +38,12 @@ curl -s http://localhost:8444/auth/v1/oidc/token \
 - `is_snapshot` is true when the reply replaces everything you had for that project.
 - Delete your copy of a project that is no longer in the list.
 - Hide tasks that were trashed more than 30 days ago.
+
+## Boards
+
+Each project is one board with its own columns and labels. A task's `placement` holds its column and a `rank`. Ranks sort as plain text, so to drop a card between `a` and `b`, give it `am`.
+
+Removing a column, a label or a member does not touch the tasks. Ignore a column, label or assignee that the project no longer has.
 
 ## Develop
 

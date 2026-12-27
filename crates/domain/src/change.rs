@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    ChecklistChange, Due, Notes, Priority, ProjectChange, ProjectId, References, Repeat, Status,
-    Task, TaskId, Title,
+    ChecklistChange, Due, LabelId, Notes, Placement, Priority, ProjectChange, ProjectId,
+    References, Repeat, Status, Task, TaskId, Title, UserId,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
@@ -48,6 +48,15 @@ pub enum TaskEdit {
     Checklist(ChecklistChange),
     Notes(Swap<Notes>),
     Project(Swap<ProjectId>),
+    Placement(Swap<Placement>),
+    Label {
+        label: LabelId,
+        on: Swap<bool>,
+    },
+    Assignee {
+        user: UserId,
+        assigned: Swap<bool>,
+    },
     #[schema(value_type = Swap<Option<String>>)]
     Trashed(Swap<Option<Timestamp>>),
 }
@@ -75,6 +84,10 @@ pub enum Field {
     ChecklistItem,
     ProjectName,
     Project,
+    Placement,
+    ColumnName,
+    ColumnOrder,
+    LabelName,
 }
 
 impl<T: Clone> Swap<T> {
@@ -123,6 +136,15 @@ impl TaskEdit {
             Self::Checklist(change) => Self::Checklist(change.inverse()),
             Self::Notes(swap) => Self::Notes(swap.inverse()),
             Self::Project(swap) => Self::Project(swap.inverse()),
+            Self::Placement(swap) => Self::Placement(swap.inverse()),
+            Self::Label { label, on } => Self::Label {
+                label: *label,
+                on: on.inverse(),
+            },
+            Self::Assignee { user, assigned } => Self::Assignee {
+                user: *user,
+                assigned: assigned.inverse(),
+            },
             Self::Trashed(swap) => Self::Trashed(swap.inverse()),
         }
     }
@@ -137,6 +159,9 @@ impl TaskEdit {
             Self::Checklist(change) => change.starts_from(&task.checklist),
             Self::Notes(swap) => swap.from == task.notes,
             Self::Project(swap) => swap.from == task.project,
+            Self::Placement(swap) => swap.from == task.placement,
+            Self::Label { label, on } => on.from == task.labels.contains(label),
+            Self::Assignee { user, assigned } => assigned.from == task.assignees.contains(user),
             Self::Trashed(swap) => swap.from == task.trashed_at,
         }
     }
@@ -151,8 +176,21 @@ impl TaskEdit {
             Self::Checklist(change) => change.apply_to(&mut task.checklist),
             Self::Notes(swap) => task.notes = swap.to.clone(),
             Self::Project(swap) => task.project = swap.to,
+            Self::Placement(swap) => task.placement = swap.to.clone(),
+            Self::Label { label, on } => set_membership(&mut task.labels, *label, on.to),
+            Self::Assignee { user, assigned } => {
+                set_membership(&mut task.assignees, *user, assigned.to);
+            }
             Self::Trashed(swap) => task.trashed_at = swap.to,
         }
+    }
+}
+
+fn set_membership<T: Ord>(set: &mut BTreeSet<T>, item: T, belongs: bool) {
+    if belongs {
+        set.insert(item);
+    } else {
+        set.remove(&item);
     }
 }
 

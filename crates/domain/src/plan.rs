@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 
 use crate::{
-    Action, ActionId, AppliesTo, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Conflict,
-    Due, Edit, Field, Notes, Outcome, Project, ProjectChange, ProjectChangeKind, ProjectId,
-    Refusal, Repeat, RepeatRule, Role, SeriesId, State, Status, Submission, Swap, Task,
-    TaskChangeKind, TaskEdit, UserId,
+    Action, ActionId, AppliesTo, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Column,
+    ColumnId, Conflict, Due, Edit, Field, LabelId, Notes, Outcome, Placement, Project,
+    ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat, RepeatRule, Role, SeriesId,
+    State, Status, Submission, Swap, Task, TaskChangeKind, TaskEdit, Title, UserId,
 };
 
 impl State {
@@ -52,6 +52,88 @@ impl State {
             } => set_member(self.existing_project(*project)?, *user, Some(*role)),
             Action::RemoveMember { project, user } => {
                 set_member(self.existing_project(*project)?, *user, None)
+            }
+            Action::AddColumn {
+                project,
+                column,
+                name,
+                rank,
+            } => {
+                let project = self.existing_project(*project)?;
+                if project.board.columns.contains_key(column) {
+                    return Err(Refusal::IdTaken);
+                }
+                let added = Column {
+                    name: name.clone(),
+                    rank: rank.clone(),
+                };
+                Ok(column_changed(project, *column, None, Some(added)))
+            }
+            Action::RenameColumn {
+                project,
+                column,
+                name,
+            } => {
+                let project = self.existing_project(*project)?;
+                let current = column_of(project, *column)?;
+                let renamed = Column {
+                    name: name.to.clone(),
+                    ..current.clone()
+                };
+                let overwrites = current.name != name.seen && current.name != name.to;
+                Ok(
+                    column_changed(project, *column, Some(current), Some(renamed))
+                        .overwriting(Field::ColumnName, overwrites),
+                )
+            }
+            Action::MoveColumn {
+                project,
+                column,
+                rank,
+            } => {
+                let project = self.existing_project(*project)?;
+                let current = column_of(project, *column)?;
+                let moved = Column {
+                    rank: rank.to.clone(),
+                    ..current.clone()
+                };
+                let overwrites = current.rank != rank.seen && current.rank != rank.to;
+                Ok(column_changed(project, *column, Some(current), Some(moved))
+                    .overwriting(Field::ColumnOrder, overwrites))
+            }
+            Action::RemoveColumn { project, column } => {
+                let project = self.existing_project(*project)?;
+                let current = column_of(project, *column)?;
+                Ok(column_changed(project, *column, Some(current), None))
+            }
+            Action::AddLabel {
+                project,
+                label,
+                name,
+            } => {
+                let project = self.existing_project(*project)?;
+                if project.board.labels.contains_key(label) {
+                    return Err(Refusal::IdTaken);
+                }
+                Ok(label_changed(project, *label, None, Some(name)))
+            }
+            Action::RenameLabel {
+                project,
+                label,
+                name,
+            } => {
+                let project = self.existing_project(*project)?;
+                let current = label_of(project, *label)?;
+                let overwrites = *current != name.seen && *current != name.to;
+                Ok(
+                    label_changed(project, *label, Some(current), Some(&name.to))
+                        .overwriting(Field::LabelName, overwrites),
+                )
+            }
+            Action::RemoveLabel { project, label } => {
+                let project = self.existing_project(*project)?;
+                let current = label_of(project, *label)?;
+                Ok(label_changed(project, *label, Some(current), None))
             }
             Action::CreateTask {
                 project,
@@ -203,13 +285,62 @@ impl State {
             }
             Action::MoveTask { task, project } => {
                 let task = self.active(*task, submission.at)?;
-                Ok(edited(
+                let moved = edited(
                     task,
                     &task.project,
                     project,
                     Field::Project,
                     TaskEdit::Project,
+                );
+                if task.project == project.to {
+                    return Ok(moved);
+                }
+                Ok(leaving_behind_what_does_not_fit(
+                    moved,
+                    task,
+                    self.existing_project(project.to)?,
                 ))
+            }
+            Action::MoveCard { task, placement } => {
+                let task = self.active(*task, submission.at)?;
+                if let Some(column) = placement.to.column {
+                    column_of(self.existing_project(task.project)?, column)?;
+                }
+                Ok(edited(
+                    task,
+                    &task.placement,
+                    placement,
+                    Field::Placement,
+                    TaskEdit::Placement,
+                ))
+            }
+            Action::SetLabel { task, label, on } => {
+                let task = self.active(*task, submission.at)?;
+                if *on {
+                    label_of(self.existing_project(task.project)?, *label)?;
+                }
+                let from = task.labels.contains(label);
+                Ok(switched(task, from, *on, |on| TaskEdit::Label {
+                    label: *label,
+                    on,
+                }))
+            }
+            Action::SetAssignee {
+                task,
+                user,
+                assigned,
+            } => {
+                let task = self.active(*task, submission.at)?;
+                if *assigned && self.role_in(task.project, *user).is_none() {
+                    return Err(Refusal::NotAMember);
+                }
+                let from = task.assignees.contains(user);
+                Ok(switched(task, from, *assigned, |assigned| {
+                    TaskEdit::Assignee {
+                        user: *user,
+                        assigned,
+                    }
+                }))
             }
             Action::DeleteTask { task } => {
                 let task = self.existing(*task, submission.at)?;
@@ -296,6 +427,93 @@ fn project_changed(project: ProjectId, kind: ProjectChangeKind) -> Outcome {
         changes: vec![Change::Project(ProjectChange { project, kind })],
         conflicts: Vec::new(),
     }
+}
+
+fn column_of(project: &Project, column: ColumnId) -> Result<&Column, Refusal> {
+    project.board.columns.get(&column).ok_or(Refusal::NotFound)
+}
+
+fn label_of(project: &Project, label: LabelId) -> Result<&Title, Refusal> {
+    project.board.labels.get(&label).ok_or(Refusal::NotFound)
+}
+
+fn column_changed(
+    project: &Project,
+    column: ColumnId,
+    from: Option<&Column>,
+    to: Option<Column>,
+) -> Outcome {
+    if from == to.as_ref() {
+        return Outcome::default();
+    }
+    let swap = Swap {
+        from: from.cloned(),
+        to,
+    };
+    project_changed(project.id, ProjectChangeKind::Column { column, swap })
+}
+
+fn label_changed(
+    project: &Project,
+    label: LabelId,
+    from: Option<&Title>,
+    to: Option<&Title>,
+) -> Outcome {
+    if from == to {
+        return Outcome::default();
+    }
+    let name = Swap {
+        from: from.cloned(),
+        to: to.cloned(),
+    };
+    project_changed(project.id, ProjectChangeKind::Label { label, name })
+}
+
+fn switched(
+    task: &Task,
+    from: bool,
+    to: bool,
+    edit: impl FnOnce(Swap<bool>) -> TaskEdit,
+) -> Outcome {
+    if from == to {
+        return Outcome::default();
+    }
+    Outcome::changed(task, edit(Swap { from, to }))
+}
+
+fn leaving_behind_what_does_not_fit(
+    mut outcome: Outcome,
+    task: &Task,
+    target: &Project,
+) -> Outcome {
+    let removed = || Swap {
+        from: true,
+        to: false,
+    };
+    if task.placement != Placement::default() {
+        let swap = Swap {
+            from: task.placement.clone(),
+            to: Placement::default(),
+        };
+        outcome = outcome.editing(task, TaskEdit::Placement(swap));
+    }
+    for label in &task.labels {
+        let edit = TaskEdit::Label {
+            label: *label,
+            on: removed(),
+        };
+        outcome = outcome.editing(task, edit);
+    }
+    for user in &task.assignees {
+        if target.role_of(*user).is_none() {
+            let edit = TaskEdit::Assignee {
+                user: *user,
+                assigned: removed(),
+            };
+            outcome = outcome.editing(task, edit);
+        }
+    }
+    outcome
 }
 
 fn set_member(project: &Project, user: UserId, to: Option<Role>) -> Result<Outcome, Refusal> {

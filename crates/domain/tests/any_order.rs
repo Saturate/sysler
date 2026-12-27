@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use common::*;
 use domain::{
-    Action, AppliesTo, Cadence, ChecklistItemId, DayOfMonth, Every, Priority, RepeatRule, State,
-    Status, Submission, Task, TaskId, Unit, UserId,
+    Action, AppliesTo, Cadence, ChecklistItemId, DayOfMonth, Every, Placement, Priority,
+    RepeatRule, State, Status, Submission, Task, TaskId, Unit, UserId,
 };
 use jiff::SignedDuration;
 use proptest::prelude::*;
@@ -30,6 +30,8 @@ fn two_projects() -> State {
         name: title("Private"),
     };
     submit(&mut state, 1003, private).unwrap();
+    submit(&mut state, 1004, add_column(1, 1, "To do", "a")).unwrap();
+    submit(&mut state, 1005, add_label(1, 1, "Urgent")).unwrap();
     for n in 1..=TASKS {
         let create = Action::CreateTask {
             project: project_id(1),
@@ -137,6 +139,26 @@ fn task_actions() -> impl Strategy<Value = Build> {
                 task,
                 based_on: action_id(based_on),
                 text: notes(text),
+            })
+        }),
+        prop::sample::select(vec!["a", "m"]).prop_map(|at| -> Build {
+            build(move |task| Action::MoveCard {
+                task,
+                placement: edit(Placement::default(), in_column(1, at)),
+            })
+        }),
+        any::<bool>().prop_map(|on| -> Build {
+            build(move |task| Action::SetLabel {
+                task,
+                label: label_id(1),
+                on,
+            })
+        }),
+        (any::<bool>(), any::<bool>()).prop_map(|(is_allan, assigned)| -> Build {
+            build(move |task| Action::SetAssignee {
+                task,
+                user: if is_allan { allan() } else { partner() },
+                assigned,
             })
         }),
         (1_u128..3).prop_map(|to| -> Build {

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{ProjectId, Swap, Title, UserId};
+use crate::{Board, Column, ColumnId, LabelId, ProjectId, Swap, Title, UserId};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Project {
@@ -12,6 +12,9 @@ pub struct Project {
     pub archived: bool,
     #[schema(value_type = HashMap<String, Role>)]
     members: BTreeMap<UserId, Role>,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub board: Board,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
@@ -38,6 +41,14 @@ pub enum ProjectChangeKind {
         user: UserId,
         role: Swap<Option<Role>>,
     },
+    Column {
+        column: ColumnId,
+        swap: Swap<Option<Column>>,
+    },
+    Label {
+        label: LabelId,
+        name: Swap<Option<Title>>,
+    },
 }
 
 impl Project {
@@ -47,6 +58,7 @@ impl Project {
             name,
             archived: false,
             members: BTreeMap::from([(owner, Role::Owner)]),
+            board: Board::default(),
         }
     }
 
@@ -55,12 +67,14 @@ impl Project {
         name: Title,
         archived: bool,
         members: impl IntoIterator<Item = (UserId, Role)>,
+        board: Board,
     ) -> Self {
         Self {
             id,
             name,
             archived,
             members: members.into_iter().collect(),
+            board,
         }
     }
 
@@ -88,6 +102,18 @@ impl Project {
                 match role.to {
                     Some(role) => self.members.insert(*user, role),
                     None => self.members.remove(user),
+                };
+            }
+            ProjectChangeKind::Column { column, swap } => {
+                match &swap.to {
+                    Some(to) => self.board.columns.insert(*column, to.clone()),
+                    None => self.board.columns.remove(column),
+                };
+            }
+            ProjectChangeKind::Label { label, name } => {
+                match &name.to {
+                    Some(to) => self.board.labels.insert(*label, to.clone()),
+                    None => self.board.labels.remove(label),
                 };
             }
         }

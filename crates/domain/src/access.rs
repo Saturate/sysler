@@ -18,7 +18,14 @@ impl State {
                 };
                 self.require(actor, *project, needed)
             }
-            Action::CreateTask { project, .. } => self.require(actor, *project, Role::Editor),
+            Action::CreateTask { project, .. }
+            | Action::AddColumn { project, .. }
+            | Action::RenameColumn { project, .. }
+            | Action::MoveColumn { project, .. }
+            | Action::RemoveColumn { project, .. }
+            | Action::AddLabel { project, .. }
+            | Action::RenameLabel { project, .. }
+            | Action::RemoveLabel { project, .. } => self.require(actor, *project, Role::Editor),
             Action::SetTitle { task, .. }
             | Action::SetDue { task, .. }
             | Action::SetRepeat { task, .. }
@@ -31,6 +38,9 @@ impl State {
             | Action::RemoveChecklistItem { task, .. }
             | Action::EditNotes { task, .. }
             | Action::ResolveNotes { task, .. }
+            | Action::MoveCard { task, .. }
+            | Action::SetLabel { task, .. }
+            | Action::SetAssignee { task, .. }
             | Action::DeleteTask { task }
             | Action::RestoreTask { task } => self.require_task_editor(submission, *task),
             Action::Undo { action } => {

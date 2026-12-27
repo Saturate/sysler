@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use common::*;
 use domain::{
-    Action, AppliesTo, Cadence, ChecklistItemId, Every, Priority, Refusal, RepeatRule, Role, State,
-    UserId,
+    Action, AppliesTo, Cadence, ChecklistItemId, Every, Placement, Priority, Refusal, RepeatRule,
+    Role, State, UserId,
 };
 use uuid::Uuid;
 
@@ -86,6 +86,8 @@ fn shared_project() -> State {
         };
         act(&mut state, 40 + n, owner, share);
     }
+    act(&mut state, 50, owner, add_column(1, 1, "To do", "a"));
+    act(&mut state, 51, owner, add_label(1, 1, "Urgent"));
     act(&mut state, 30, owner, set_member(VIEWER, Role::Viewer));
     let remove = Action::RemoveMember {
         project: project_id(1),
@@ -184,6 +186,54 @@ fn rules() -> Vec<Rule> {
             resolves: BTreeSet::from([action_id(2)]),
             text: notes("Twice a week"),
         }),
+        rule(Role::Editor, |_| Action::AddColumn {
+            project: project_id(1),
+            column: column_id(2),
+            name: title("Doing"),
+            rank: rank("m"),
+        }),
+        rule(Role::Editor, |_| Action::RenameColumn {
+            project: project_id(1),
+            column: column_id(1),
+            name: edit(title("To do"), title("Soon")),
+        }),
+        rule(Role::Editor, |_| Action::MoveColumn {
+            project: project_id(1),
+            column: column_id(1),
+            rank: edit(rank("a"), rank("z")),
+        }),
+        rule(Role::Editor, |_| Action::RemoveColumn {
+            project: project_id(1),
+            column: column_id(1),
+        }),
+        rule(Role::Editor, |_| Action::AddLabel {
+            project: project_id(1),
+            label: label_id(2),
+            name: title("Outside"),
+        }),
+        rule(Role::Editor, |_| Action::RenameLabel {
+            project: project_id(1),
+            label: label_id(1),
+            name: edit(title("Urgent"), title("Now")),
+        }),
+        rule(Role::Editor, |_| Action::RemoveLabel {
+            project: project_id(1),
+            label: label_id(1),
+        }),
+        rule(Role::Editor, |_| Action::MoveCard {
+            task: task_id(1),
+            placement: edit(Placement::default(), in_column(1, "a")),
+        }),
+        rule(Role::Editor, |_| Action::SetLabel {
+            task: task_id(1),
+            label: label_id(1),
+            on: true,
+        }),
+        rule(Role::Editor, |_| Action::SetAssignee {
+            task: task_id(1),
+            user: user(OWNER),
+            assigned: true,
+        }),
         rule(Role::Editor, |_| Action::DeleteTask { task: task_id(1) }),
         rule(Role::Editor, |_| Action::RestoreTask { task: task_id(1) }),
         rule(Role::Editor, |_| Action::MoveTask {
@@ -196,7 +246,7 @@ fn rules() -> Vec<Rule> {
     ]
 }
 
-const ACTIONS_THAT_NEED_A_ROLE: usize = 21;
+const ACTIONS_THAT_NEED_A_ROLE: usize = 31;
 
 fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
     Some(match action {
@@ -222,6 +272,16 @@ fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
         Action::DeleteTask { .. } => 18,
         Action::RestoreTask { .. } => 19,
         Action::MoveTask { .. } => 20,
+        Action::AddColumn { .. } => 21,
+        Action::RenameColumn { .. } => 22,
+        Action::MoveColumn { .. } => 23,
+        Action::RemoveColumn { .. } => 24,
+        Action::AddLabel { .. } => 25,
+        Action::RenameLabel { .. } => 26,
+        Action::RemoveLabel { .. } => 27,
+        Action::MoveCard { .. } => 28,
+        Action::SetLabel { .. } => 29,
+        Action::SetAssignee { .. } => 30,
     })
 }
 

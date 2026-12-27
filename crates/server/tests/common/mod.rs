@@ -4,6 +4,7 @@
 )]
 #![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
 
+pub mod actions;
 pub mod gate;
 pub mod issuer;
 
@@ -24,6 +25,9 @@ use uuid::Uuid;
 pub const ALLAN: u128 = 0xa;
 pub const PARTNER: u128 = 0xb;
 pub const STRANGER: u128 = 0xc;
+pub const EDITOR: u128 = 0xd;
+pub const VIEWER: u128 = 0xe;
+pub const OUTSIDER: u128 = 0xf;
 
 pub const HOME: u128 = 0x100;
 pub const PLANTS: u128 = 0x200;
@@ -54,7 +58,7 @@ pub fn eager() -> KeyRefresh {
 impl Api {
     pub async fn new(pool: PgPool) -> Self {
         let issuer = TestIssuer::start().await;
-        for user in [ALLAN, PARTNER, STRANGER] {
+        for user in [ALLAN, PARTNER, STRANGER, EDITOR, VIEWER, OUTSIDER] {
             sqlx::query("INSERT INTO users (id, issuer, kind, external_id, label) VALUES ($1, $2, 'person', $3, $3)")
                 .bind(Uuid::from_u128(user))
                 .bind(&issuer.url)
@@ -183,6 +187,13 @@ pub fn repeat_daily(task: u128) -> Value {
     json!({
         "type": "set_repeat", "task": uuid(task),
         "repeat": {"seen": null, "to": {"from": "due", "every": 1, "cadence": {"type": "daily"}}},
+    })
+}
+
+pub fn move_task(task: u128, from: u128, to: u128) -> Value {
+    json!({
+        "type": "move_task", "task": uuid(task),
+        "project": {"seen": uuid(from), "to": uuid(to)},
     })
 }
 

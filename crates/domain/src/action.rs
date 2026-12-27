@@ -5,8 +5,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    ActionId, ChecklistItemId, Due, NotesText, Priority, ProjectId, RepeatRule, Role, TaskId,
-    Title, UserId,
+    ActionId, ChecklistItemId, ColumnId, Due, LabelId, NotesText, Placement, Priority, ProjectId,
+    Rank, RepeatRule, Role, TaskId, Title, UserId,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -66,6 +66,40 @@ pub enum Action {
     RemoveMember {
         project: ProjectId,
         user: UserId,
+    },
+    AddColumn {
+        project: ProjectId,
+        column: ColumnId,
+        name: Title,
+        rank: Rank,
+    },
+    RenameColumn {
+        project: ProjectId,
+        column: ColumnId,
+        name: Edit<Title>,
+    },
+    MoveColumn {
+        project: ProjectId,
+        column: ColumnId,
+        rank: Edit<Rank>,
+    },
+    RemoveColumn {
+        project: ProjectId,
+        column: ColumnId,
+    },
+    AddLabel {
+        project: ProjectId,
+        label: LabelId,
+        name: Title,
+    },
+    RenameLabel {
+        project: ProjectId,
+        label: LabelId,
+        name: Edit<Title>,
+    },
+    RemoveLabel {
+        project: ProjectId,
+        label: LabelId,
     },
     CreateTask {
         project: ProjectId,
@@ -130,6 +164,20 @@ pub enum Action {
         task: TaskId,
         project: Edit<ProjectId>,
     },
+    MoveCard {
+        task: TaskId,
+        placement: Edit<Placement>,
+    },
+    SetLabel {
+        task: TaskId,
+        label: LabelId,
+        on: bool,
+    },
+    SetAssignee {
+        task: TaskId,
+        user: UserId,
+        assigned: bool,
+    },
     DeleteTask {
         task: TaskId,
     },
@@ -156,7 +204,14 @@ impl Action {
             | Self::RenameProject { project, .. }
             | Self::ArchiveProject { project, .. }
             | Self::SetMember { project, .. }
-            | Self::RemoveMember { project, .. } => {
+            | Self::RemoveMember { project, .. }
+            | Self::AddColumn { project, .. }
+            | Self::RenameColumn { project, .. }
+            | Self::MoveColumn { project, .. }
+            | Self::RemoveColumn { project, .. }
+            | Self::AddLabel { project, .. }
+            | Self::RenameLabel { project, .. }
+            | Self::RemoveLabel { project, .. } => {
                 references.projects.insert(*project);
             }
             Self::CreateTask { project, task, .. } => {
@@ -179,6 +234,9 @@ impl Action {
             | Self::RemoveChecklistItem { task, .. }
             | Self::EditNotes { task, .. }
             | Self::ResolveNotes { task, .. }
+            | Self::MoveCard { task, .. }
+            | Self::SetLabel { task, .. }
+            | Self::SetAssignee { task, .. }
             | Self::DeleteTask { task }
             | Self::RestoreTask { task } => {
                 references.tasks.insert(*task);

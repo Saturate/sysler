@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use jiff::{
     SignedDuration, Timestamp,
     civil::{Date, Time},
@@ -6,7 +8,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    ChecklistItem, Notes, OutsideCalendar, ProjectId, Repeat, TaskId, Title, UserId, Zone,
+    ChecklistItem, LabelId, Notes, OutsideCalendar, Placement, ProjectId, Repeat, TaskId, Title,
+    UserId, Zone,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -20,6 +23,15 @@ pub struct Task {
     pub repeat: Option<Repeat>,
     pub priority: Priority,
     pub checklist: Vec<ChecklistItem>,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub placement: Placement,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub labels: BTreeSet<LabelId>,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub assignees: BTreeSet<UserId>,
     #[schema(value_type = Option<String>, format = DateTime)]
     pub trashed_at: Option<Timestamp>,
 }
@@ -79,6 +91,9 @@ impl Task {
             due: None,
             repeat: None,
             checklist: Vec::new(),
+            placement: Placement::default(),
+            labels: BTreeSet::new(),
+            assignees: BTreeSet::new(),
             priority: Priority::default(),
         }
     }

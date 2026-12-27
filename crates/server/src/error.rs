@@ -121,7 +121,8 @@ fn status_for(refusal: Refusal) -> StatusCode {
         | Refusal::OutsideCalendar
         | Refusal::NothingToUndo
         | Refusal::ChangedSince
-        | Refusal::UnknownPerson => StatusCode::CONFLICT,
+        | Refusal::UnknownPerson
+        | Refusal::NotAMember => StatusCode::CONFLICT,
     }
 }
 
