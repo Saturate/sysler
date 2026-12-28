@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use axum::{
     Json, Router,
     extract::{
@@ -9,7 +11,7 @@ use axum::{
 };
 use domain::{
     Action, ActionId, CalendarId, Due, LabelId, Outcome, Priority, Project, ProjectId, Refusal,
-    RepeatRule, Submission, Task, TaskId, Title, UserId, Zone, quick_add,
+    RepeatRule, Submission, Task, TaskChange, TaskId, Title, UserId, Zone, quick_add,
 };
 use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -50,7 +52,8 @@ const MOST_SEARCH_RESULTS: usize = 100;
         remove_calendar,
         list_events,
         show_today,
-        read_quick_add
+        read_quick_add,
+        download
     )
 )]
 struct Documentation;
@@ -127,6 +130,26 @@ struct QuickAddReply {
 struct ProposedLabel {
     name: Title,
     id: Option<LabelId>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct Download {
+    #[schema(value_type = String, format = DateTime)]
+    exported_at: Timestamp,
+    people: Vec<Person>,
+    projects: Vec<Project>,
+    tasks: Vec<Task>,
+    history: Vec<PastChange>,
+    calendars: Option<Vec<CalendarView>>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct PastChange {
+    action: ActionId,
+    #[schema(value_type = String, format = DateTime)]
+    at: Timestamp,
+    by: UserId,
+    change: TaskChange,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -240,6 +263,7 @@ pub fn router(
         )
         .route("/v1/events", get(list_events))
         .route("/v1/today", get(show_today))
+        .route("/v1/export", get(download))
         .route("/v1/quick-add", post(read_quick_add))
         .route("/healthz", get(async || "ok"))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
@@ -543,5 +567,52 @@ async fn read_quick_add(
             })
             .collect(),
         understood: proposal.understood,
+    }))
+}
+
+#[utoipa::path(
+    get, path = "/v1/export",
+    responses((status = 200, body = Download), (status = "4XX", body = ErrorBody))
+)]
+async fn download(
+    State(store): State<Store>,
+    State(calendars): State<Calendars>,
+    Viewer(caller): Viewer,
+) -> Result<Json<Download>, ApiError> {
+    let now = Timestamp::now();
+    let state = store.everything_with_history_for(caller.user).await?;
+    let state = state.without_expired_trash(now);
+    let view = state.viewed_by(caller.user);
+    let tasks: Vec<_> = view.tasks().chain(view.trash()).cloned().collect();
+    let history = tasks.iter().flat_map(|task| view.history(task.id));
+    let members: BTreeSet<_> = view
+        .projects()
+        .flat_map(|project| project.members().map(|(user, _)| user))
+        .chain([caller.user])
+        .collect();
+    let calendars = match caller.calendar_user() {
+        Ok(user) => {
+            let mut visible = calendars.visible_to(&user).await?;
+            visible.retain(|calendar| calendar.is_owned_by(caller.user));
+            Some(visible)
+        }
+        Err(_) => None,
+    };
+    let mut people = store.people().await?;
+    people.retain(|person| members.contains(&person.id));
+    Ok(Json(Download {
+        exported_at: now,
+        people,
+        projects: view.projects().cloned().collect(),
+        history: history
+            .map(|entry| PastChange {
+                action: entry.submission.id,
+                at: entry.submission.at,
+                by: entry.submission.actor,
+                change: entry.change.clone(),
+            })
+            .collect(),
+        tasks,
+        calendars,
     }))
 }

@@ -1,3 +1,5 @@
+mod transfer;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
@@ -13,6 +15,8 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::auth::{Identity, UserKind};
+use transfer::applied_to;
+pub use transfer::{Everything, ImportError};
 
 const ATTEMPTS: usize = 5;
 const ONE_POINT_IN_TIME: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
@@ -155,9 +159,14 @@ impl Store {
         cursor: Option<i64>,
     ) -> Result<Changes, StoreError> {
         let mut transaction = self.pool.begin_with(ONE_POINT_IN_TIME).await?;
-        let sequences = sequences_of(&mut transaction, &BTreeSet::from([project])).await?;
-        let sequence = sequences.get(&project).copied().unwrap_or_default();
-        let known = cursor.filter(|cursor| (1..=sequence).contains(cursor));
+        let sequences = sqlx::query!(
+            "SELECT first_sequence, sequence FROM projects WHERE id = $1",
+            project.as_uuid()
+        )
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let (first, sequence) = sequences.map_or((1, 0), |row| (row.first_sequence, row.sequence));
+        let known = cursor.filter(|cursor| (first..=sequence).contains(cursor));
         let changed = match known {
             Some(cursor) => tasks_changed_since(&mut transaction, project, cursor).await?,
             None => BTreeSet::new(),
@@ -202,6 +211,16 @@ impl Store {
         let projects = load_projects(&mut transaction, &ids).await?;
         let tasks = tasks_in(&mut transaction, &ids).await?;
         Ok(State::from_parts(projects, tasks, Vec::new()))
+    }
+
+    pub async fn everything_with_history_for(&self, user: UserId) -> Result<State, StoreError> {
+        let mut transaction = self.pool.begin_with(ONE_POINT_IN_TIME).await?;
+        let ids = projects_with_member(&mut transaction, user).await?;
+        let projects = load_projects(&mut transaction, &ids).await?;
+        let tasks = tasks_in(&mut transaction, &ids).await?;
+        let mut log = applied_to(&mut transaction, Some(&ids)).await?;
+        log.sort_by_key(|applied| applied.submission.at);
+        Ok(State::from_parts(projects, tasks, log))
     }
 
     pub async fn topic_of(&self, user: UserId) -> Result<String, StoreError> {

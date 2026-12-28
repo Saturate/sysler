@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            submission AS \"submission: Json<Submission>\",\n            outcome AS \"outcome: Json<Outcome>\",\n            undone\n        FROM actions\n        WHERE $1::uuid[] IS NULL OR EXISTS (\n            SELECT FROM jsonb_array_elements(outcome -> 'changes') AS change\n            WHERE (change ->> 'project')::uuid = ANY($1)\n        )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "submission: Json<Submission>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "actions",
+            "name": "submission"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "outcome: Json<Outcome>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "actions",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "undone",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "actions",
+            "name": "undone"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "5c4703cfa3de7cdfe0fd0a5afba45dd700731dd0cdd8beddcb619ca8e3a98a54"
+}

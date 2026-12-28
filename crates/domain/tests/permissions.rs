@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use common::*;
 use domain::{
-    Action, AppliesTo, Cadence, ChecklistItemId, Every, MinutesBefore, NagInterval, Placement,
-    Priority, Refusal, RemindWhenUnassigned, Reminder, RepeatRule, Role, State, UserId,
+    Action, AppliesTo, Cadence, ChecklistItemId, Edit, Every, MinutesBefore, NagInterval,
+    Placement, Priority, Refusal, RemindWhenUnassigned, Reminder, RepeatRule, Role, State, UserId,
 };
 use jiff::civil::time;
 use uuid::Uuid;
@@ -452,4 +452,48 @@ fn undo_does_not_change_who_has_access() {
         state.apply(submission(501, user(OWNER), undo)),
         Err(Refusal::NothingToUndo)
     );
+}
+
+#[test]
+fn history_never_shows_a_visit_to_a_project_you_cannot_see() {
+    let mut state = home();
+    let move_to = |from: u128, to: u128| Action::MoveTask {
+        task: task_id(1),
+        project: Edit {
+            seen: project_id(from),
+            to: project_id(to),
+        },
+    };
+    let rename = |seen: &str, to: &str| Action::SetTitle {
+        task: task_id(1),
+        title: Edit {
+            seen: title(seen),
+            to: title(to),
+        },
+    };
+    let actions = [
+        Action::CreateProject {
+            project: project_id(2),
+            name: title("Surprise"),
+        },
+        Action::CreateTask {
+            project: project_id(1),
+            task: task_id(1),
+            title: title("Cake"),
+        },
+        move_to(1, 2),
+        rename("Cake", "Secret cake"),
+        rename("Secret cake", "Cake"),
+        move_to(2, 1),
+        rename("Cake", "Big cake"),
+    ];
+    for (id, action) in (1..).zip(actions) {
+        submit(&mut state, id, action).unwrap();
+    }
+    let seen = |user| -> Vec<_> {
+        let history = state.viewed_by(user).history(task_id(1));
+        history.map(|entry| entry.submission.id).collect()
+    };
+    assert_eq!(seen(partner()), [action_id(2), action_id(7)]);
+    assert_eq!(seen(allan()), (2..=7).map(action_id).collect::<Vec<_>>());
 }

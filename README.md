@@ -106,6 +106,22 @@ Each calendar is fetched when you add it and then every 15 minutes, over HTTPS o
 - In a calendar you share, others see that an event marked private is there, without its title or place.
 - `incomplete` lists calendars that could not be shown in full, for example because they have not been fetched yet.
 
+## Export and import
+
+`server export` writes everything to one JSON file: people, projects, tasks, history and which reminders were sent. `server import` reads it into an empty database and refuses any other. Both need only `DATABASE_URL`.
+
+```
+(umask 077; server export > sysler.json)
+server import < sysler.json
+```
+
+- The file holds every private project and everyone's email address, so store it like a password.
+- Calendars and reminder topics are left out because they are secrets. After an import, add calendars again and subscribe to your new topic in the ntfy app.
+- Import before anyone signs in to the new server, because a sign-in already creates a person.
+- Apps get a full new copy after an import. Changes made after the export are gone.
+
+`GET /v1/export` lets a person download what they can see: their projects, tasks, history and the names of their own calendars. It cannot be imported.
+
 ## Develop
 
 The tests need the database above. Each one gets its own empty copy. The check against the real sign-in server also needs `rauthy`, so it runs on request:

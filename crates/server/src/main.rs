@@ -2,13 +2,14 @@ use std::{
     env,
     error::Error,
     future::{self, IntoFuture},
-    io,
+    io::{self, BufWriter, Read, Write},
     time::Duration,
 };
 
+use jiff::Timestamp;
 use server::{
-    CalendarClient, CalendarFetcher, CalendarKey, FetchSettings, KeyRefresh, McpUrl, Ntfy,
-    Reminders, SignIn, TrustedIssuer,
+    CalendarClient, CalendarFetcher, CalendarKey, Everything, FetchSettings, KeyRefresh, McpUrl,
+    Ntfy, Reminders, SignIn, TrustedIssuer,
 };
 use sqlx::PgPool;
 use tokio::{
@@ -25,11 +26,56 @@ const DEFAULT_ADDRESS: &str = "127.0.0.1:8080";
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let log_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    server::start_logging(log_filter, io::stdout);
+    let command = env::args().nth(1);
+    match command.as_deref() {
+        None => {
+            server::start_logging(log_filter, io::stdout);
+            serve().await
+        }
+        Some("export") => {
+            server::start_logging(log_filter, io::stderr);
+            export().await
+        }
+        Some("import") => {
+            server::start_logging(log_filter, io::stderr);
+            import().await
+        }
+        Some(_) => Err("use `server`, `server export > file` or `server import < file`".into()),
+    }
+}
 
-    let database = env::var("DATABASE_URL").map_err(|_| "set DATABASE_URL")?;
-    let pool = PgPool::connect(&database).await?;
+async fn database() -> Result<PgPool, Box<dyn Error>> {
+    let url = env::var("DATABASE_URL").map_err(|_| "set DATABASE_URL")?;
+    let pool = PgPool::connect(&url).await?;
     server::MIGRATOR.run(&pool).await?;
+    Ok(pool)
+}
+
+async fn export() -> Result<(), Box<dyn Error>> {
+    let everything = Everything::export(&database().await?).await?;
+    let mut file = BufWriter::new(io::stdout().lock());
+    everything.write(&mut file)?;
+    file.flush()?;
+    tracing::info!("exported everything except calendars and reminder topics");
+    Ok(())
+}
+
+async fn import() -> Result<(), Box<dyn Error>> {
+    let mut file = Vec::new();
+    io::stdin().lock().read_to_end(&mut file)?;
+    let everything = Everything::read(&file).map_err(|error| error.to_string())?;
+    let imported = everything
+        .import(&database().await?, Timestamp::now())
+        .await;
+    imported.map_err(|error| error.to_string())?;
+    tracing::info!(
+        "imported. Calendars have to be added again, and everyone has a new reminder topic"
+    );
+    Ok(())
+}
+
+async fn serve() -> Result<(), Box<dyn Error>> {
+    let pool = database().await?;
 
     let trusted = env::var("TRUSTED_ISSUERS").map_err(|_| "set TRUSTED_ISSUERS")?;
     let trusted: Vec<TrustedIssuer> = serde_json::from_str(&trusted)?;

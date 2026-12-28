@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO projects (id, name, archived, board, reminders, sequence, first_sequence)\n        VALUES ($1, $2, $3, $4, $5, $6, $6)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Jsonb",
+        "Jsonb",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8de72f68493305e17975c301898e205195dc3e854f7d04e469626edc0f296206"
+}

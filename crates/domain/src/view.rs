@@ -1,7 +1,8 @@
 use jiff::civil::Date;
 
 use crate::{
-    Project, ProjectId, State, Status, Submission, Task, TaskChange, TaskId, UserId, Zone,
+    Project, ProjectId, State, Status, Submission, Task, TaskChange, TaskChangeKind, TaskEdit,
+    TaskId, UserId, Zone,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -87,12 +88,22 @@ impl<'a> View<'a> {
             applied
                 .outcome
                 .task_changes()
-                .filter(move |change| change.task == task && self.can_see(change.project))
+                .filter(move |change| change.task == task && self.can_see_all_of(change))
                 .map(|change| HistoryEntry {
                     submission: &applied.submission,
                     change,
                 })
         })
+    }
+
+    fn can_see_all_of(self, change: &TaskChange) -> bool {
+        self.can_see(change.project)
+            && match &change.kind {
+                TaskChangeKind::Edited(TaskEdit::Project(moved)) => {
+                    self.can_see(moved.from) && self.can_see(moved.to)
+                }
+                _ => true,
+            }
     }
 
     fn is_for_the_viewer(self, task: &Task) -> bool {

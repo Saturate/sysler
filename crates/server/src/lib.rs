@@ -24,6 +24,6 @@ pub use logging::start_logging;
 pub use ntfy::{InvalidNtfy, Ntfy};
 pub use public_address::is_public;
 pub use reminders::Reminders;
-pub use store::{Store, StoreError};
+pub use store::{Everything, ImportError, Store, StoreError};
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");

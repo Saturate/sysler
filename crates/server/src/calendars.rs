@@ -52,6 +52,12 @@ pub struct CalendarView {
     problem: Option<Problem>,
 }
 
+impl CalendarView {
+    pub fn is_owned_by(&self, user: UserId) -> bool {
+        self.calendar.owner == user
+    }
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct EventList {
     pub events: Vec<Event>,

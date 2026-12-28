@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT NOT (\n            EXISTS (SELECT FROM users) OR EXISTS (SELECT FROM projects)\n            OR EXISTS (SELECT FROM tasks) OR EXISTS (SELECT FROM actions)\n            OR EXISTS (SELECT FROM calendars)\n        ) AS \"is_empty!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_empty!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "14634c31e81fde673b270661cd7357814d19c77ebd4dc02d878ce328d3c13f5d"
+}
