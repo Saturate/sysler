@@ -1,6 +1,6 @@
 use domain::{
-    Action, ActionId, Outcome, Project, ProjectId, QuickAddReply, Refusal, State, Submission, Task,
-    Title, UserId, Zone, quick_add,
+    Action, ActionId, Applied, Outcome, Project, ProjectId, QuickAddReply, Refusal, State,
+    Submission, Task, Title, UserId, Zone, quick_add,
 };
 use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,14 @@ pub struct DeviceCopy {
     me: UserId,
     projects: Vec<Project>,
     tasks: Vec<Task>,
+    recent: Vec<Sent>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Sent {
+    #[serde(flatten)]
+    queued: Queued,
+    outcome: Outcome,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -48,6 +56,17 @@ pub struct Typed {
     project: Option<ProjectId>,
 }
 
+impl Queued {
+    fn submitted_by(self, actor: UserId) -> Submission {
+        Submission {
+            id: self.id,
+            actor,
+            at: self.at,
+            action: self.action,
+        }
+    }
+}
+
 pub struct Planner {
     me: UserId,
     state: State,
@@ -55,20 +74,20 @@ pub struct Planner {
 
 impl Planner {
     pub fn new(copy: DeviceCopy) -> Self {
+        let me = copy.me;
+        let recent = copy.recent.into_iter().map(|sent| Applied {
+            submission: sent.queued.submitted_by(me),
+            outcome: sent.outcome,
+            undone: false,
+        });
         Self {
-            me: copy.me,
-            state: State::from_parts(copy.projects, copy.tasks, Vec::new()),
+            me,
+            state: State::from_parts(copy.projects, copy.tasks, recent.collect()),
         }
     }
 
-    pub fn submit(&mut self, Queued { id, at, action }: Queued) -> Reply {
-        let submission = Submission {
-            id,
-            actor: self.me,
-            at,
-            action,
-        };
-        match self.state.apply(submission) {
+    pub fn submit(&mut self, queued: Queued) -> Reply {
+        match self.state.apply(queued.submitted_by(self.me)) {
             Ok(outcome) => Reply::Accepted { outcome },
             Err(why) => Reply::Refused { why },
         }

@@ -6,7 +6,8 @@ import { calendarColours } from '../look/colours'
 import { useLook } from '../look/look'
 import { clock, weekdayAndDate } from '../parts/dates'
 import { withVariables } from '../parts/style'
-import { type Submit, TaskRow } from '../parts/TaskRow'
+import { QuickAdd } from '../parts/QuickAdd'
+import { mayEdit, type Submit, TaskRow } from '../parts/TaskRow'
 import { useClock } from '../parts/useClock'
 import { CalendarPanel } from './CalendarPanel'
 import { Page } from './Page'
@@ -59,6 +60,13 @@ export function TodayScreen({ api, household, state, zone, submit, notices }: Pr
       ) : (
         <>
           <Progress tasks={[...overdue, ...today]} />
+          <QuickAdd
+            household={household}
+            projects={state.projects.filter(({ id, archived }) => !archived && mayEdit(state, id))}
+            day={day}
+            zone={zone}
+            submit={submit}
+          />
           {overdue.length > 0 && (
             <Section title="Overdue" tasks={overdue}>
               {list(overdue)}

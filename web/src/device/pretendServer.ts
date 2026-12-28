@@ -22,7 +22,7 @@ export class PretendServer {
   constructor(me: Person, first = 1) {
     this.me = me
     this.#first = first
-    this.#rules = new Planner({ me: me.id, projects: [], tasks: [] })
+    this.#rules = new Planner({ me: me.id, projects: [], tasks: [], recent: [] })
   }
 
   visible() {

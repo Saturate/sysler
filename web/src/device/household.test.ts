@@ -207,12 +207,12 @@ it('a change from a tab the person before left open is never sent as someone els
   const household = await withATask(phone)
   const before = server.accepted.size
   const device = await Device.open(() => undefined, phone)
-  await device.keepUnsent({
+  await device.keepUnsent([{
     id: crypto.randomUUID(),
     at: '2027-01-05T10:00:00Z',
     action: { type: 'delete_task', task },
     by: partner.id,
-  })
+  }])
   await household.exchange()
   expect(server.accepted.size).toBe(before)
   expect((await device.read()).unsent).toEqual([])
@@ -370,5 +370,83 @@ describe('two devices on a bad connection', () => {
     const silentlyLost = [...server.refused].filter((id) => !server.accepted.has(id) && !told.includes(id))
     expect(silentlyLost).toEqual([])
     expect(server.accepted.size + told.filter((id) => !server.accepted.has(id)).length).toBe(kept)
+  })
+})
+
+describe('undo', () => {
+  const complete: Action = { type: 'complete_task', task, completed_at: '2027-01-05T10:00:00Z' }
+
+  async function submitted(household: Household, ...actions: readonly Action[]): Promise<readonly string[]> {
+    const reply = await household.submit(...actions)
+    if (reply.result === 'refused') throw new Error(reply.why)
+    return reply.ids
+  }
+
+  function undoing(ids: readonly string[]): Action[] {
+    return ids.toReversed().map((action) => ({ type: 'undo', action }))
+  }
+
+  it('takes back a change that was already sent, offline and after the app was closed', async () => {
+    const phone = newPhone()
+    const household = await withATask(phone)
+    const ids = await submitted(household, complete)
+    await household.exchange()
+    expect(server.visible().tasks[0]?.status.state).toBe('done')
+    close(household)
+
+    way = cut
+    const reopened = await open(phone)
+    await submitted(reopened, ...undoing(ids))
+    expect(reopened.current().tasks[0]?.status.state).toBe('open')
+    way = straight
+    await reopened.exchange()
+    expect(server.visible().tasks[0]?.status.state).toBe('open')
+    expect(await reopened.submit(...undoing(ids))).toEqual({ result: 'refused', why: 'nothing_to_undo' })
+  })
+
+  it('takes back everything that was done together, or nothing', async () => {
+    const household = await withATask(newPhone())
+    const added = crypto.randomUUID()
+    const ids = await submitted(
+      household,
+      { type: 'create_task', project, task: added, title: 'Glass' },
+      { type: 'set_priority', task: added, priority: { seen: 'normal', to: 'high' } },
+    )
+    await household.exchange()
+    const label: Action = { type: 'set_label', task: added, label: crypto.randomUUID(), on: true }
+    const title: Action = { type: 'set_title', task: added, title: { seen: 'Glass', to: 'Jars' } }
+    expect(await household.submit(title, label)).toMatchObject({ result: 'refused' })
+    expect(household.current().tasks.map((one) => one.title)).toContain('Glass')
+    expect(household.current().unsent).toBe(0)
+
+    await submitted(household, ...undoing(ids))
+    await household.exchange()
+    expect(server.visible().tasks.map(({ id }) => id)).toEqual([task])
+  })
+
+  it('does not take back what somebody changed since', async () => {
+    const [mine, theirs] = [await withATask(newPhone()), await open(newPhone())]
+    const ids = await submitted(mine, { type: 'set_title', task, title: { seen: 'Bins', to: 'Glass' } })
+    await mine.exchange()
+    await theirs.exchange()
+    await submitted(theirs, { type: 'set_title', task, title: { seen: 'Glass', to: 'Jars' } })
+    await theirs.exchange()
+    await mine.exchange()
+    expect(await mine.submit(...undoing(ids))).toEqual({ result: 'refused', why: 'changed_since' })
+    expect(mine.current().tasks[0]?.title).toBe('Jars')
+  })
+
+  it('explains a refused change once, also when it was undone before it was sent', async () => {
+    const [mine, theirs] = [await withATask(newPhone()), await open(newPhone())]
+    await theirs.exchange()
+    way = cut
+    const ids = await submitted(mine, { type: 'set_title', task, title: { seen: 'Bins', to: 'Glass' } })
+    await submitted(mine, ...undoing(ids))
+    await mine.exchange()
+    way = straight
+    await submitted(theirs, { type: 'delete_task', task })
+    await theirs.exchange()
+    await mine.exchange()
+    expect(mine.current().refused.map(({ action }) => action.type)).toEqual(['set_title'])
   })
 })

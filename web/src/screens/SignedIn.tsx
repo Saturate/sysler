@@ -1,14 +1,23 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { Api } from '../api/client'
 import type { Action } from '../api/schema'
 import { DeviceStatus } from '../device/DeviceStatus'
 import { explain } from '../device/explain'
 import type { Household } from '../device/household'
 import { useHousehold } from '../device/useHousehold'
+import { whatWasDone } from '../device/whatWasDone'
 import { useRoute } from './route'
 import { SettingsScreen } from './SettingsScreen'
 import { Shell } from './Shell'
+import { TaskScreen } from './task/TaskScreen'
 import { TodayScreen } from './TodayScreen'
+
+const UNDO_SHOWN_MS = 20_000
+
+interface Done {
+  readonly what: string
+  readonly ids: readonly string[]
+}
 
 interface Props {
   readonly api: Api
@@ -24,11 +33,33 @@ export function SignedIn({ api, household, zone, notices: fromApp, onSignIn, onS
   const route = useRoute()
   const [refusal, setRefusal] = useState<string>()
 
-  function submit(action: Action) {
+  const [done, setDone] = useState<Done>()
+
+  useEffect(() => {
+    if (done === undefined) return
+    const timer = setTimeout(() => {
+      setDone(undefined)
+    }, UNDO_SHOWN_MS)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [done])
+
+  function submit(...actions: readonly Action[]) {
+    const what = whatWasDone(actions, [...state.tasks, ...state.trash])
     setRefusal(undefined)
-    household.submit(action).then(
+    setDone(undefined)
+    household.submit(...actions).then(
       (reply) => {
-        if (reply.result === 'refused') setRefusal(`That was not done: ${explain(reply.why)}.`)
+        if (reply.result === 'refused') {
+          setRefusal(`That was not done: ${explain(reply.why)}.`)
+          return
+        }
+        const ids = reply.ids.filter((_, position) => {
+          const action = actions[position]
+          return action !== undefined && 'task' in action
+        })
+        if (what !== undefined) setDone({ what, ids })
       },
       () => {
         setRefusal('This device could not save the change. Check that it has free space.')
@@ -59,11 +90,29 @@ export function SignedIn({ api, household, zone, notices: fromApp, onSignIn, onS
 
   return (
     <Shell route={route}>
-      {route.screen === 'settings' ? (
-        <SettingsScreen state={state} notices={notices} onSignOut={onSignOut} />
-      ) : (
+      {route.screen === 'settings' && <SettingsScreen state={state} notices={notices} onSignOut={onSignOut} />}
+      {route.screen === 'today' && (
         <TodayScreen api={api} household={household} state={state} zone={zone} submit={submit} notices={notices} />
       )}
+      {route.screen === 'task' && (
+        <TaskScreen key={route.task} id={route.task} state={state} zone={zone} submit={submit} notices={notices} />
+      )}
+      <div role="status" className={done === undefined ? undefined : 'undo'}>
+        {done !== undefined && (
+          <>
+            <span>{done.what}</span>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                submit(...done.ids.toReversed().map((action): Action => ({ type: 'undo', action })))
+              }}
+            >
+              Undo
+            </button>
+          </>
+        )}
+      </div>
     </Shell>
   )
 }

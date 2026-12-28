@@ -1,5 +1,6 @@
 import { type Api, dataOf, RequestRefused } from '../api/client'
-import type { ErrorCode, ProjectSync } from '../api/schema'
+import type { ErrorCode, Outcome, ProjectSync } from '../api/schema'
+import type { Sent } from '../rules/rules'
 import type { Device, RefusedChange, UnsentChange } from './device'
 
 type Final = RefusedChange['why']
@@ -32,14 +33,15 @@ function finalAnswer(code: ErrorCode | undefined): Final | undefined {
   }
 }
 
-async function send(api: Api, { id, action }: UnsentChange): Promise<Final | undefined> {
+type Answer = { readonly outcome: Outcome } | { readonly why: Final }
+
+async function send(api: Api, { id, action }: UnsentChange): Promise<Answer> {
   try {
-    await dataOf(api.POST('/v1/actions', { body: { id, action } }))
-    return undefined
+    return { outcome: await dataOf(api.POST('/v1/actions', { body: { id, action } })) }
   } catch (error) {
     const why = error instanceof RequestRefused ? finalAnswer(error.code) : undefined
     if (why === undefined) throw error
-    return why
+    return { why }
   }
 }
 
@@ -59,11 +61,14 @@ export async function exchange(api: Api, device: Device, onSomeoneElse: () => Pr
   if (wasSomeoneElse) await onSomeoneElse()
   const { unsent, sequences } = await device.read()
 
-  const refused: RefusedChange[] = []
+  const refused = new Map<string, RefusedChange>()
+  const sent: Sent[] = []
   for (const change of unsent) {
     if (change.by !== me.id) continue
-    const why = await send(api, change)
-    if (why !== undefined) refused.push({ ...change, why })
+    const { id, at, action } = change
+    const answer = await send(api, change)
+    if ('outcome' in answer) sent.push({ id, at, action, outcome: answer.outcome })
+    else if (action.type !== 'undo' || !refused.has(action.action)) refused.set(id, { ...change, why: answer.why })
   }
 
   const projects = await dataOf(api.GET('/v1/projects'))
@@ -73,7 +78,8 @@ export async function exchange(api: Api, device: Device, onSomeoneElse: () => Pr
 
   await device.finish({
     settled: unsent.map(({ id }) => id),
-    refused,
+    sent,
+    refused: [...refused.values()],
     people,
     projects: new Set(projects.map(({ id }) => id)),
     synced: synced.filter((sync) => sync !== undefined),

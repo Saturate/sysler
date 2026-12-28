@@ -44,6 +44,15 @@ export function dueLabel(due: Due, today: string, zone: string): string {
   return parts.join(' ')
 }
 
+export function describeDue(due: Due, today: string, zone: string): string {
+  const days = daysBetween(today, due.date)
+  const near = ['today', 'tomorrow'][days]
+  const year = due.date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${due.date.slice(0, 4)}`
+  const time = due.time == null ? '' : ` at ${clock(due.time)}`
+  const elsewhere = due.time == null || due.zone === zone ? '' : ` (${due.zone})`
+  return `${near ?? longDate(due.date) + year}${time}${elsewhere}`
+}
+
 export function eventLabel(starts: Moment, ends: Moment, today: string): string {
   if (starts.time == null) return 'All day'
   const from = starts.date < today ? '' : clock(starts.time)

@@ -1,6 +1,7 @@
 import init, { Planner } from './built/browser'
 
-export type { DeviceCopy, DueNow, Queued, Reply, Typed, Visible } from './built/browser'
+export type { DeviceCopy, DueNow, Queued, Reply, Sent, Typed, Visible } from './built/browser'
+export type { QuickAddReply } from '../api/schema'
 export { Planner }
 
 let loading: Promise<unknown> | undefined

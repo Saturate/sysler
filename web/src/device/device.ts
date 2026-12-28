@@ -1,6 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
 import type { Person, Project, ProjectSync, Refusal, Task } from '../api/schema'
-import type { Queued } from '../rules/rules'
+import type { Queued, Sent } from '../rules/rules'
 
 export interface UnsentChange extends Queued {
   readonly by: string
@@ -17,11 +17,13 @@ export interface Saved {
   readonly sequences: ReadonlyMap<string, number>
   readonly tasks: readonly Task[]
   readonly unsent: readonly UnsentChange[]
+  readonly recent: readonly Sent[]
   readonly refused: readonly RefusedChange[]
 }
 
 export interface Round {
   readonly settled: readonly string[]
+  readonly sent: readonly Sent[]
   readonly refused: readonly RefusedChange[]
   readonly people: readonly Person[]
   readonly projects: ReadonlySet<string>
@@ -34,10 +36,12 @@ interface DeviceDatabase extends DBSchema {
   projects: { key: string; value: { project: Project; sequence: number } }
   tasks: { key: string; value: Task; indexes: { project: string } }
   unsent: { key: number; value: UnsentChange; indexes: { id: string } }
+  recent: { key: number; value: Sent; indexes: { id: string } }
   refused: { key: string; value: RefusedChange }
 }
 
-const STORES = ['me', 'people', 'projects', 'tasks', 'unsent', 'refused'] as const
+const STORES = ['me', 'people', 'projects', 'tasks', 'unsent', 'recent', 'refused'] as const
+const RECENT_KEPT = 50
 const NAME = 'sysler-household'
 
 export class Device {
@@ -55,6 +59,7 @@ export class Device {
         upgrading.createObjectStore('projects', { keyPath: 'project.id' })
         upgrading.createObjectStore('tasks', { keyPath: 'id' }).createIndex('project', 'project')
         upgrading.createObjectStore('unsent', { autoIncrement: true }).createIndex('id', 'id', { unique: true })
+        upgrading.createObjectStore('recent', { autoIncrement: true }).createIndex('id', 'id', { unique: true })
         upgrading.createObjectStore('refused', { keyPath: 'id' })
       },
       blocking: () => {
@@ -68,12 +73,13 @@ export class Device {
 
   async read(): Promise<Saved> {
     const reading = this.#database.transaction(STORES, 'readonly')
-    const [me, people, projects, tasks, unsent, refused] = await Promise.all([
+    const [me, people, projects, tasks, unsent, recent, refused] = await Promise.all([
       reading.objectStore('me').get('me'),
       reading.objectStore('people').getAll(),
       reading.objectStore('projects').getAll(),
       reading.objectStore('tasks').getAll(),
       reading.objectStore('unsent').getAll(),
+      reading.objectStore('recent').getAll(),
       reading.objectStore('refused').getAll(),
       reading.done,
     ])
@@ -84,6 +90,7 @@ export class Device {
       sequences: new Map(projects.map(({ project, sequence }) => [project.id, sequence])),
       tasks,
       unsent,
+      recent,
       refused,
     }
   }
@@ -100,19 +107,20 @@ export class Device {
     return { wasSomeoneElse }
   }
 
-  async keepUnsent(change: UnsentChange): Promise<void> {
+  async keepUnsent(changes: readonly UnsentChange[]): Promise<void> {
     const writing = this.#database.transaction('unsent', 'readwrite', { durability: 'strict' })
-    await writing.store.add(change)
+    for (const change of changes) await writing.store.add(change)
     await writing.done
   }
 
   async finish(round: Round): Promise<void> {
     const writing = this.#database.transaction(STORES, 'readwrite')
-    const [people, projects, tasks, unsent, refused] = [
+    const [people, projects, tasks, unsent, recent, refused] = [
       writing.objectStore('people'),
       writing.objectStore('projects'),
       writing.objectStore('tasks'),
       writing.objectStore('unsent'),
+      writing.objectStore('recent'),
       writing.objectStore('refused'),
     ]
     const removeTasksOf = async (project: string) => {
@@ -125,6 +133,15 @@ export class Device {
       if (key !== undefined) await unsent.delete(key)
     }
     for (const change of round.refused) await refused.put(change)
+    for (const change of round.sent) {
+      const { action } = change
+      if (action.type === 'undo') {
+        const undone = await recent.index('id').getKey(action.action)
+        if (undone !== undefined) await recent.delete(undone)
+      } else await recent.add(change)
+    }
+    const kept = await recent.getAllKeys()
+    for (const key of kept.slice(0, -RECENT_KEPT)) await recent.delete(key)
 
     for (const id of await projects.getAllKeys()) {
       if (round.projects.has(id)) continue

@@ -28,12 +28,17 @@ export interface DeviceCopy {
   readonly me: string
   readonly projects: readonly Project[]
   readonly tasks: readonly Task[]
+  readonly recent: readonly Sent[]
 }
 
 export interface Queued {
   readonly id: string
   readonly at: string
   readonly action: Action
+}
+
+export interface Sent extends Queued {
+  readonly outcome: Outcome
 }
 
 export type Reply =

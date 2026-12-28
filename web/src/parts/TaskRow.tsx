@@ -7,7 +7,7 @@ import { dueLabel, lateBy } from './dates'
 import { withVariables } from './style'
 import { Tick } from './Tick'
 
-export type Submit = (action: Action) => void
+export type Submit = (...actions: readonly Action[]) => void
 
 interface Props {
   readonly task: Task

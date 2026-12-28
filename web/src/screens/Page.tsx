@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from 'react'
 
 interface Props {
-  readonly name: 'today' | 'settings' | 'task'
+  readonly name: 'today' | 'settings' | 'single'
   readonly title: string
   readonly notices: ReactNode
   readonly aside?: ReactNode

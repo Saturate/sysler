@@ -187,3 +187,152 @@ it('keeps the chosen theme on this device, and follows the device until light or
   expect(app?.getAttribute('data-mode')).toBe('dark')
   expect(localStorage.getItem('sysler-look')).toBe('clementine dark')
 })
+
+function type(label: string, value: string): HTMLElement {
+  const field = screen.getByLabelText(label)
+  fireEvent.change(field, { target: { value } })
+  return field
+}
+
+async function openTask() {
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  location.hash = `#/task/${task}`
+  dispatchEvent(new HashChangeEvent('hashchange'))
+  await screen.findByRole('textbox', { name: 'Title' })
+}
+
+const onServer = (id = task) => server.visible().tasks.find((one) => one.id === id)
+
+it('shows what quick add understood before saving, and undoes all of it', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  type('Add a task', 'water plants every monday at 18 !high #garden')
+  expect(screen.getByText(/at 18:00, every Monday, high priority, new label garden/)).toBeTruthy()
+  expect(server.visible().tasks).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await vi.waitFor(() => {
+    expect(server.visible().tasks).toHaveLength(2)
+  })
+  const added = server.visible().tasks.find(({ title }) => title === 'water plants')
+  expect(added).toMatchObject({ priority: 'high', due: { time: '18:00:00' }, repeat: { rule: { every: 1 } } })
+  expect(added?.labels).toHaveLength(1)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+  await vi.waitFor(() => {
+    expect(server.visible().tasks).toHaveLength(1)
+  })
+})
+
+it('a task added on Today without a date is due today, so it does not disappear', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  type('Add a task', 'mop the floor !high')
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(await screen.findByRole('checkbox', { name: 'mop the floor' })).toBeTruthy()
+
+  type('Add a task', 'read the book Friday Night')
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Use the text as written' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(await screen.findByRole('checkbox', { name: 'read the book Friday Night' })).toBeTruthy()
+})
+
+it('asks whether a new date is for this one or for all later ones when the task repeats', async () => {
+  await sendToServer({
+    type: 'set_repeat',
+    task,
+    repeat: { seen: null, to: { from: 'due', every: 1, cadence: { type: 'daily' } } },
+  })
+  await show()
+  await openTask()
+  type('Due time', '10:30')
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Only this one' }))
+  await vi.waitFor(() => {
+    expect(onServer()?.due?.time).toBe('10:30:00')
+  })
+  expect(onServer()?.repeat?.scheduled.time).toBe('08:00:00')
+
+  type('Due time', '11:00')
+  fireEvent.click(screen.getByRole('button', { name: 'This and all later ones' }))
+  await vi.waitFor(() => {
+    expect(onServer()?.repeat?.scheduled.time).toBe('11:00:00')
+  })
+})
+
+it('changes everything about a task from its own page', async () => {
+  await show()
+  await openTask()
+  fireEvent.blur(type('Title', 'Bins and glass'))
+  fireEvent.change(screen.getByLabelText('How it repeats'), { target: { value: 'after_done' } })
+  type('After', '3')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  type('When to remind', '15')
+  fireEvent.click(screen.getByRole('radio', { name: 'High' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'You' }))
+  for (const [label, text] of [
+    ['Add to the checklist', 'Glass'],
+    ['New label', 'kitchen'],
+  ] as const) {
+    type(label, text)
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await screen.findByRole('checkbox', { name: text })
+  }
+  type('Remind again', '10')
+  fireEvent.click(screen.getByRole('button', { name: 'Write a note' }))
+  type('Text of the note', 'Behind the **shed**')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect((await screen.findByText('shed')).tagName).toBe('STRONG')
+  await vi.waitFor(() => {
+    expect(onServer()).toMatchObject({
+      title: 'Bins and glass',
+      priority: 'high',
+      assignees: [server.me.id],
+      checklist: [{ text: 'Glass', done: false }],
+      repeat: { rule: { from: 'completion', every: 3, unit: 'days' } },
+      reminder: { minutes_before: 15, nag_every_minutes: 10 },
+      notes: { current: { text: 'Behind the **shed**' }, others: [] },
+    })
+  })
+  expect(onServer()?.labels).toHaveLength(1)
+})
+
+it('shows both versions of a note that was changed in two places, and loses neither', async () => {
+  const basedOn = onServer()?.notes.current.written_by[0]
+  if (basedOn === undefined) throw new Error('a note always has a first version')
+  await sendToServer({ type: 'edit_notes', task, based_on: basedOn, text: 'Side gate' })
+  await sendToServer({ type: 'edit_notes', task, based_on: basedOn, text: 'Back door' })
+  await show()
+  await openTask()
+  expect(screen.getByText('Side gate')).toBeTruthy()
+  expect(screen.getByText('Back door')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Combine them' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => {
+    expect(onServer()?.notes).toMatchObject({ current: { text: 'Side gate\n\n---\n\nBack door' }, others: [] })
+  })
+})
+
+it('keeps a half-written note when the page is left', async () => {
+  await show()
+  await openTask()
+  fireEvent.click(screen.getByRole('button', { name: 'Write a note' }))
+  type('Text of the note', 'Half a thou')
+  location.hash = '#/'
+  dispatchEvent(new HashChangeEvent('hashchange'))
+  await vi.waitFor(() => {
+    expect(onServer()?.notes.current.text).toBe('Half a thou')
+  })
+})
+
+it('a deleted task can be put back from its own address', async () => {
+  await show()
+  await openTask()
+  fireEvent.click(screen.getByRole('button', { name: 'Move to the trash' }))
+  await vi.waitFor(() => {
+    expect(onServer()).toBeUndefined()
+  })
+  location.hash = `#/task/${task}`
+  dispatchEvent(new HashChangeEvent('hashchange'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Put it back' }))
+  expect(await screen.findByRole('textbox', { name: 'Title' })).toBeTruthy()
+})

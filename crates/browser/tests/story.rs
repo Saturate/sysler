@@ -34,6 +34,7 @@ fn told(story: &Story) -> Value {
         "me": story.me,
         "projects": story.start["projects"],
         "tasks": story.start["tasks"],
+        "recent": [],
     }))
     .unwrap();
     let mut planner = Planner::new(copy);

@@ -1,11 +1,15 @@
 import { type Api, RequestRefused } from '../api/client'
-import type { Action, Person } from '../api/schema'
-import { type DueNow, Planner, type Reply, type Visible } from '../rules/rules'
+import type { Action, Person, Refusal } from '../api/schema'
+import { type DueNow, Planner, type QuickAddReply, type Visible } from '../rules/rules'
 import { SignInNeeded } from '../session/session'
 import type { Device, RefusedChange } from './device'
 import { exchange } from './exchange'
 
 export type Link = 'checking' | 'up_to_date' | 'out_of_reach' | 'sign_in_needed' | 'not_allowed' | 'device_trouble'
+
+export type Submitted =
+  | { readonly result: 'accepted'; readonly ids: readonly string[] }
+  | { readonly result: 'refused'; readonly why: Refusal }
 
 export interface HouseholdState extends Visible {
   readonly me: Person | undefined
@@ -91,23 +95,33 @@ export class Household {
     return this.#planner?.dueOn(day, zone) ?? { overdue: [], due: [], done: [] }
   }
 
-  submit(action: Action): Promise<Reply> {
+  understand(text: string, project: string | null, zone: string): QuickAddReply | undefined {
+    if (text.trim() === '') return undefined
+    return this.#planner?.quickAdd({ text, at: new Date().toISOString(), zone, project })
+  }
+
+  submit(...actions: readonly Action[]): Promise<Submitted> {
     return this.#inTurn(async () => {
       const [planner, me] = [this.#planner, this.#state.me]
       if (planner === undefined || me === undefined) throw new Error('nothing is loaded yet')
-      const change = { id: crypto.randomUUID(), at: new Date().toISOString(), action, by: me.id }
-      const reply = planner.submit(change)
-      if (reply.result === 'refused') return reply
+      const at = new Date().toISOString()
+      const changes = actions.map((action) => ({ id: crypto.randomUUID(), at, action, by: me.id }))
+      for (const change of changes) {
+        const reply = planner.submit(change)
+        if (reply.result === 'accepted') continue
+        await this.#rebuild()
+        return reply
+      }
       try {
-        await this.#device.keepUnsent(change)
+        await this.#device.keepUnsent(changes)
       } catch (error) {
         await this.#rebuild()
         throw error
       }
-      this.#show({ ...planner.visible(change.at), unsent: this.#state.unsent + 1 })
+      this.#show({ ...planner.visible(at), unsent: this.#state.unsent + changes.length })
       this.#otherTabs.postMessage(null)
       void this.exchange()
-      return reply
+      return { result: 'accepted', ids: changes.map(({ id }) => id) }
     })
   }
 
@@ -168,9 +182,9 @@ export class Household {
   }
 
   async #rebuild(): Promise<void> {
-    const { me, people, projects, tasks, unsent, refused } = await this.#device.read()
+    const { me, people, projects, tasks, unsent, recent, refused } = await this.#device.read()
     if (me === undefined) return
-    const planner = new Planner({ me: me.id, projects, tasks })
+    const planner = new Planner({ me: me.id, projects, tasks, recent })
     const mine = unsent.filter(({ by }) => by === me.id)
     for (const change of mine) planner.submit(change)
     this.#planner?.free()

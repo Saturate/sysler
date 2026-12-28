@@ -33,6 +33,7 @@
  .when{font-size:13px;color:var(--soft);background:var(--panel);border-radius:5px;padding:2px 7px}.when:empty{display:none}
  .when.late{color:var(--late);background:color-mix(in srgb,var(--late) 11%,var(--card))}
  .tick{width:19px;height:19px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--soft) 75%,var(--card));margin-top:1px;color:var(--card)}
+ .headline .tick{margin-top:5px}
  .check{width:10px;fill:none;stroke:currentColor;stroke-width:2.4;opacity:0}
  .tick[aria-checked=true]{background:var(--ok);border-color:var(--ok)}.tick[aria-checked=true] .check{opacity:1}
  .steps{margin-top:6px}.steps li{gap:8px;padding:2px 0}.steps .name{font-weight:400;font-size:13.5px;color:var(--soft)}

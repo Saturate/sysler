@@ -16,7 +16,7 @@ function statusOf({ link, unsent }: HouseholdState): string | undefined {
   switch (link) {
     case 'checking':
     case 'up_to_date':
-      return waiting ? `Sending ${counted(unsent)}` : undefined
+      return undefined
     case 'out_of_reach':
       return waiting ? `Offline. ${counted(unsent)} not sent yet.` : 'Offline. This is what was last saved here.'
     case 'sign_in_needed':
