@@ -288,3 +288,30 @@ test('a menu with many projects does not make the page wider than the screen', a
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   }
 })
+
+test('a title is not cut off when the window gets narrower or the theme arrives late', async ({ page, request }) => {
+  await page.setViewportSize(DESK)
+  const { task, title } = await household(page, request)
+  await wear(page, 'freesia light')
+  await page.goto(`/#/task/${task}`)
+  const box = page.getByRole('textbox', { name: 'Title' })
+  await expect(box).toHaveValue(title)
+  const hidden = () => box.evaluate((one) => one.scrollHeight - one.clientHeight)
+  const height = () => box.evaluate((one) => one.clientHeight)
+  await expect.poll(hidden).toBeLessThanOrEqual(0)
+  const onOneLine = await height()
+  await page.setViewportSize(PHONE)
+  await expect.poll(hidden).toBeLessThanOrEqual(0)
+  expect(await height()).toBeGreaterThan(onOneLine)
+
+  await page.route('**/v1/me', async (route) => {
+    await box.waitFor()
+    await route.fallback()
+  })
+  await page.evaluate(() => {
+    localStorage.setItem('sysler-look', 'clementine light')
+  })
+  await page.reload()
+  await expect(page.locator('.app')).toHaveAttribute('data-theme', 'freesia')
+  await expect.poll(hidden).toBeLessThanOrEqual(0)
+})
