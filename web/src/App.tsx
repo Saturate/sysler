@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Api } from './api/client'
 import type { Household } from './device/household'
 import type { Session } from './session/session'
-import { TodayScreen } from './today/TodayScreen'
+import { Shell } from './screens/Shell'
+import { SignedIn } from './screens/SignedIn'
 
 interface Props {
   readonly api: Api
@@ -50,47 +51,61 @@ export function App({ api, session, household: opened, problem: problemOnArrival
     else void signOut()
   }
 
+  const trouble = problem !== undefined && (
+    <div role="alert" className="notice">
+      <p>{problem}</p>
+    </div>
+  )
+
+  if (household === undefined) {
+    return (
+      <Shell route={undefined}>
+        <div className="welcome">
+          {trouble}
+          {isSigningOut ? (
+            <p role="status">Signing out</p>
+          ) : (
+            <>
+              <h1>The household, in one place</h1>
+              <button type="button" className="button main" onClick={() => void signIn()}>
+                Sign in
+              </button>
+            </>
+          )}
+        </div>
+      </Shell>
+    )
+  }
+
   return (
-    <>
-      <header>
-        <strong>Sysler</strong>
-        {household !== undefined && (
-          <button type="button" onClick={askToSignOut}>
-            Sign out
-          </button>
-        )}
-      </header>
-      <main>
-        {problem !== undefined && <p role="alert">{problem}</p>}
-        {unsentAtSignOut > 0 && (
-          <div role="alertdialog" aria-label="Changes not sent">
-            <p>{unsentAtSignOut} of your changes have not been sent. Signing out now loses them.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setUnsentAtSignOut(0)
-              }}
-            >
-              Stay signed in
-            </button>
-            <button type="button" onClick={() => void signOut()}>
-              Sign out and lose them
-            </button>
-          </div>
-        )}
-        {isSigningOut && <p role="status">Signing out</p>}
-        {household === undefined && !isSigningOut && (
-          <>
-            <h1>The household, in one place</h1>
-            <button type="button" onClick={() => void signIn()}>
-              Sign in
-            </button>
-          </>
-        )}
-        {household !== undefined && (
-          <TodayScreen api={api} household={household} zone={zone} onSignInAgain={() => void signIn()} />
-        )}
-      </main>
-    </>
+    <SignedIn
+      api={api}
+      household={household}
+      zone={zone}
+      notices={
+        <>
+          {trouble}
+          {unsentAtSignOut > 0 && (
+            <div role="alertdialog" aria-label="Changes not sent" className="notice">
+              <p>{unsentAtSignOut} of your changes have not been sent. Signing out now loses them.</p>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setUnsentAtSignOut(0)
+                }}
+              >
+                Stay signed in
+              </button>
+              <button type="button" className="button" onClick={() => void signOut()}>
+                Sign out and lose them
+              </button>
+            </div>
+          )}
+        </>
+      }
+      onSignIn={() => void signIn()}
+      onSignOut={askToSignOut}
+    />
   )
 }

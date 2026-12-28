@@ -1,118 +1,137 @@
 import type { ReactNode } from 'react'
 import type { Api } from '../api/client'
-import type { Event, EventList, Task } from '../api/schema'
-import { DeviceStatus } from '../device/DeviceStatus'
-import type { Household } from '../device/household'
-import { useHousehold } from '../device/useHousehold'
-import { dueLabel, eventLabel, longDate } from './dates'
-import { useDay } from './useDay'
+import type { EventList, Task } from '../api/schema'
+import type { Household, HouseholdState } from '../device/household'
+import { calendarColours } from '../look/colours'
+import { useLook } from '../look/look'
+import { clock, weekdayAndDate } from '../parts/dates'
+import { withVariables } from '../parts/style'
+import { type Submit, TaskRow } from '../parts/TaskRow'
+import { useClock } from '../parts/useClock'
+import { CalendarPanel } from './CalendarPanel'
+import { Page } from './Page'
+import { hourOf, isAllDay } from './rail'
+import { todayLists } from './todayLists'
 import { useEvents } from './useEvents'
 
 interface Props {
   readonly api: Api
   readonly household: Household
+  readonly state: HouseholdState
   readonly zone: string
-  readonly onSignInAgain: () => void
+  readonly submit: Submit
+  readonly notices: ReactNode
 }
 
-export function TodayScreen({ api, household, zone, onSignInAgain }: Props) {
-  const state = useHousehold(household)
-  const day = useDay(zone)
+export function TodayScreen({ api, household, state, zone, submit, notices }: Props) {
+  const { day, time } = useClock(zone)
   const events = useEvents(api, day, zone, state.link === 'up_to_date')
-  const { overdue, due } = household.dueOn(day, zone)
-  const projects = new Map(state.projects.map(({ id, name }) => [id, name]))
+  const { shown } = useLook()
+  const { overdue, today } = todayLists(household.dueOn(day, zone), day)
+  const { weekday, date } = weekdayAndDate(day)
+  const calendar = events.kind === 'ready' ? events.list : undefined
   const list = (tasks: readonly Task[]) => (
     <ul>
       {tasks.map((task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          when={task.due == null ? '' : dueLabel(task.due, day, zone)}
-          project={projects.get(task.project)}
-          people={task.assignees.map((id) => state.people.get(id) ?? 'someone')}
-          onDone={() =>
-            void household.submit({ type: 'complete_task', task: task.id, completed_at: new Date().toISOString() })
-          }
-        />
+        <TaskRow key={task.id} task={task} state={state} day={day} zone={zone} submit={submit} />
       ))}
     </ul>
   )
 
   return (
-    <>
-      <DeviceStatus household={household} state={state} onSignInAgain={onSignInAgain} />
-      <h1>{longDate(day)}</h1>
+    <Page
+      name="today"
+      title="Today"
+      notices={notices}
+      aside={
+        calendar !== undefined &&
+        calendar.calendars.length > 0 && (
+          <CalendarPanel list={calendar} day={day} hourNow={hourOf(time)} mode={shown} />
+        )
+      }
+    >
+      <h1>
+        <span className="wk">{weekday}</span> {date}
+      </h1>
+      {calendar !== undefined && <NextEvent list={calendar} day={day} time={time} mode={shown} />}
       {state.me === undefined ? (
         <p>{state.link === 'checking' ? 'Loading your tasks' : 'Nothing is saved on this device yet.'}</p>
       ) : (
         <>
-          {overdue.length > 0 && <Section title="Overdue">{list(overdue)}</Section>}
-          <Section title="Today">{due.length > 0 ? list(due) : <p>Nothing is due today.</p>}</Section>
+          <Progress tasks={[...overdue, ...today]} />
+          {overdue.length > 0 && (
+            <Section title="Overdue" tasks={overdue}>
+              {list(overdue)}
+            </Section>
+          )}
+          <Section title="Today" tasks={today}>
+            {today.length > 0 ? list(today) : <p>Nothing is due today.</p>}
+          </Section>
         </>
       )}
       {events.kind === 'failed' && <p>The calendar could not be loaded.</p>}
-      {events.kind === 'ready' && events.list !== undefined && <Calendar list={events.list} today={day} />}
-    </>
+    </Page>
   )
 }
 
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+function openIn(tasks: readonly Task[]): number {
+  return tasks.filter(({ status }) => status.state === 'open').length
+}
+
+interface SectionProps {
+  readonly title: string
+  readonly tasks: readonly Task[]
+  readonly children: ReactNode
+}
+
+function Section({ title, tasks, children }: SectionProps) {
+  const open = openIn(tasks)
   return (
     <section aria-label={title}>
-      <h2>{title}</h2>
+      <h2>
+        {title}
+        {open > 0 && (
+          <span className="count" aria-hidden="true">
+            {open}
+          </span>
+        )}
+      </h2>
       {children}
     </section>
   )
 }
 
-interface TaskRowProps {
-  readonly task: Task
-  readonly when: string
-  readonly project: string | undefined
-  readonly people: readonly string[]
-  readonly onDone: () => void
-}
-
-function TaskRow({ task, when, project, people, onDone }: TaskRowProps) {
-  const details = [
-    ...(project === undefined ? [] : [project]),
-    ...(people.length > 0 ? [`for ${people.join(' and ')}`] : []),
-  ]
+function Progress({ tasks }: { readonly tasks: readonly Task[] }) {
+  if (tasks.length === 0) return null
+  const done = tasks.length - openIn(tasks)
   return (
-    <li>
-      <label className="title">
-        <input type="checkbox" checked={false} onChange={onDone} />
-        {task.title}
-      </label>
-      <span className="when">{when}</span>
-      <span className="details">{details.join(', ')}</span>
-    </li>
+    <div className="bar2" role="img" aria-label={`${done} of ${tasks.length} done`}>
+      <i style={{ width: `${(done / tasks.length) * 100}%` }} />
+    </div>
   )
 }
 
-function Calendar({ list, today }: { readonly list: EventList; readonly today: string }) {
-  if (list.calendars.length === 0) return null
-  const calendars = new Map(list.calendars.map(({ id, name }) => [id, name]))
-  const troubled = list.calendars.filter(({ id, problem }) => problem != null || list.incomplete.includes(id))
-  return (
-    <Section title="In the calendar">
-      {list.events.length === 0 && <p>No events today.</p>}
-      <ul>
-        {list.events.map((event) => (
-          <li key={keyOf(event)}>
-            <span className="title">{event.is_private ? 'Busy' : (event.title ?? 'No title')}</span>
-            <span className="when">{eventLabel(event.starts, event.ends, today)}</span>
-            <span className="details">{calendars.get(event.calendar)}</span>
-          </li>
-        ))}
-      </ul>
-      {troubled.map(({ id, name }) => (
-        <p key={id}>{name} may be missing events, because it could not be read completely.</p>
-      ))}
-    </Section>
-  )
+interface NextEventProps {
+  readonly list: EventList
+  readonly day: string
+  readonly time: string
+  readonly mode: 'light' | 'dark'
 }
 
-function keyOf({ calendar, starts, ends, title }: Event): string {
-  return JSON.stringify([calendar, starts, ends, title])
+function NextEvent({ list, day, time, mode }: NextEventProps) {
+  const next = list.events.find(
+    (event) => !isAllDay(event, day) && event.starts.date === day && (event.starts.time ?? '') > time,
+  )
+  if (next?.starts.time == null) return null
+  const { fill, edge } = calendarColours(next.calendar, mode)
+  return (
+    <button
+      type="button"
+      className="next"
+      style={withVariables({ '--c': fill, '--ce': edge })}
+      onClick={() => document.getElementById('calendar')?.scrollIntoView({ behavior: 'smooth' })}
+    >
+      {clock(next.starts.time)} {next.is_private ? 'Busy' : (next.title ?? 'No title')}
+    </button>
+  )
 }

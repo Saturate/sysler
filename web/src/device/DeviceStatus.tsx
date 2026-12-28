@@ -35,10 +35,10 @@ export function DeviceStatus({ household, state, onSignInAgain }: Props) {
   const titles = new Map([...state.tasks, ...state.trash].map(({ id, title }) => [id, title]))
   return (
     <>
-      <div role="status">
+      <div role="status" className={status === undefined ? undefined : 'notice'}>
         {status !== undefined && <p>{status}</p>}
         {(state.link === 'sign_in_needed' || state.link === 'not_allowed') && (
-          <button type="button" onClick={onSignInAgain}>
+          <button type="button" className="button" onClick={onSignInAgain}>
             Sign in again
           </button>
         )}
@@ -46,11 +46,11 @@ export function DeviceStatus({ household, state, onSignInAgain }: Props) {
       {state.refused.map(({ id, action, why }) => {
         const title = 'task' in action ? titles.get(action.task) : undefined
         return (
-          <div role="alert" key={id}>
+          <div role="alert" className="notice" key={id}>
             <p>
               A change {title === undefined ? '' : `to “${title}” `}was not made: {explain(why)}.
             </p>
-            <button type="button" onClick={() => void household.forgetRefused(id)}>
+            <button type="button" className="button" onClick={() => void household.forgetRefused(id)}>
               OK
             </button>
           </div>

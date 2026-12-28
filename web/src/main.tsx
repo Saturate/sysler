@@ -8,7 +8,9 @@ import { loadRules } from './rules/rules'
 import { clearDevice } from './session/clearDevice'
 import { openSession } from './session/session'
 import { deviceTokens } from './session/tokenStore'
-import './style.css'
+import './look/shared.css'
+import './look/freesia.css'
+import './look/clementine.css'
 
 const CALLBACK = '/callback'
 

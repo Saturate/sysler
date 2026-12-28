@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { dueLabel, eventLabel, longDate } from './dates'
+import { dueLabel, eventLabel, lateBy, longDate } from './dates'
 
 const HERE = 'Europe/Copenhagen'
 const TODAY = '2026-12-28'
@@ -28,4 +28,10 @@ it('shows only the part of an event that falls on the day', () => {
   expect(eventLabel(noon, tomorrow, TODAY)).toBe('From 12:00')
   expect(eventLabel(yesterday, tomorrow, TODAY)).toBe('All day')
   expect(eventLabel({ date: TODAY, time: null }, { date: '2026-12-29', time: null }, TODAY)).toBe('All day')
+})
+
+it('counts late days over a daylight saving change', () => {
+  expect(lateBy('2027-03-27', '2027-03-29')).toBe('2 days late')
+  expect(lateBy('2027-03-28', '2027-03-29')).toBe('1 day late')
+  expect(lateBy('2027-03-29', '2027-03-29')).toBeUndefined()
 })

@@ -21,7 +21,12 @@ export async function signIn(page: Page, username: string): Promise<void> {
   await page.goto('/')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await fillInSignIn(page, username)
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Today' })).toBeVisible()
+}
+
+export async function openSettings(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 }
 
 export async function bearerOf(page: Page): Promise<string> {

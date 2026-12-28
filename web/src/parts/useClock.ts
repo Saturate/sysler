@@ -2,15 +2,20 @@ import { useEffect, useState } from 'react'
 
 const LOOK_EVERY_MS = 20_000
 
-function dayIn(zone: string): string {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short' }).format(new Date())
+export interface Clock {
+  readonly day: string
+  readonly time: string
 }
 
-export function useDay(zone: string): string {
-  const [day, setDay] = useState(() => dayIn(zone))
+function readClock(zone: string): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' }).format(new Date())
+}
+
+export function useClock(zone: string): Clock {
+  const [shown, setShown] = useState(() => readClock(zone))
   useEffect(() => {
     const look = () => {
-      setDay(dayIn(zone))
+      setShown(readClock(zone))
     }
     const every = setInterval(look, LOOK_EVERY_MS)
     document.addEventListener('visibilitychange', look)
@@ -19,5 +24,6 @@ export function useDay(zone: string): string {
       document.removeEventListener('visibilitychange', look)
     }
   }, [zone])
-  return day
+  const [day = '', time = ''] = shown.split(' ')
+  return { day, time }
 }

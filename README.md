@@ -153,3 +153,8 @@ cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check
 ```
 
 Rules for contributors, human or not, are in `AGENTS.md`.
+
+## Credits
+
+- The flower in the Freesia theme is figure 35 in volume 2 of Nicholson's Illustrated Dictionary of Gardening (1884), from the [University of California scan](https://archive.org/details/illustrateddicti02nichiala), which is marked not in copyright.
+- Cormorant Garamond, Alegreya Sans and Geist are used under the SIL Open Font License. The licences are next to the fonts in `web/src/look/fonts/`.

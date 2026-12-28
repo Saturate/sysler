@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { bearerOf, fillInSignIn, signIn, taskDueToday } from './people'
+import { bearerOf, fillInSignIn, openSettings, signIn, taskDueToday } from './people'
 
 const RENEW_BEFORE_EXPIRY_SECONDS = 60
 
@@ -74,12 +74,14 @@ test('the renewal token can be used when the app wants to renew', async ({ page 
 test('signing out leaves nothing behind and the next person has to say who they are', async ({ page }) => {
   await signIn(page, 'allan')
   expect(await storedOnDevice(page)).toContain('sysler-session')
+  await openSettings(page)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
   expect(await storedOnDevice(page)).toEqual([])
   await page.getByRole('button', { name: 'Sign in' }).click()
   await fillInSignIn(page, 'partner')
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await openSettings(page)
+  await expect(page.getByText('You are signed in as')).toContainText(/partner/i)
 })
 
 test('an answer to a sign-in that was not started here signs nobody in', async ({ page }) => {

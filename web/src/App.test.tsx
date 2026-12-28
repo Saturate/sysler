@@ -30,6 +30,8 @@ beforeAll(() => {
 })
 
 beforeEach(async () => {
+  location.hash = ''
+  localStorage.clear()
   server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Allan' })
   isConnected = true
   todayAnswer = {}
@@ -84,6 +86,12 @@ async function show(changes: Partial<Session> = {}) {
   return { clearDevice, goTo }
 }
 
+async function openSettings() {
+  location.hash = '#/settings'
+  dispatchEvent(new HashChangeEvent('hashchange'))
+  await screen.findByRole('heading', { name: 'Settings' })
+}
+
 it('shows what is due, as text and never as HTML', async () => {
   await show()
   expect(await screen.findByText('Bins <b>now</b>')).toBeTruthy()
@@ -96,7 +104,9 @@ it('completes a task without a connection and says it is not sent yet', async ()
   const box = await screen.findByRole('checkbox', { name: /Bins/ })
   isConnected = false
   fireEvent.click(box)
-  expect(await screen.findByText('Nothing is due today.')).toBeTruthy()
+  await vi.waitFor(() => {
+    expect(box.getAttribute('aria-checked')).toBe('true')
+  })
   expect(await screen.findByText('Offline. 1 change not sent yet.')).toBeTruthy()
 })
 
@@ -106,6 +116,7 @@ it('warns before signing out loses a change', async () => {
   isConnected = false
   fireEvent.click(box)
   await screen.findByText('Offline. 1 change not sent yet.')
+  await openSettings()
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
   expect(clearDevice).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Sign out and lose them' }))
@@ -132,7 +143,8 @@ it('hides what a private event is about and says when a calendar is incomplete',
   todayAnswer = { calendar_events: { calendars: [calendar], events: [event], incomplete: ['c'] } }
   await show()
   expect(await screen.findByText('Busy')).toBeTruthy()
-  expect(screen.getByText('09:30 to 10:00')).toBeTruthy()
+  expect(screen.getByText('09:30')).toBeTruthy()
+  expect(screen.getByText(/until 10:00, Work/)).toBeTruthy()
   expect(screen.getByText(/Work may be missing events/)).toBeTruthy()
 })
 
@@ -159,6 +171,19 @@ it('says when the sign-in server could not be told about signing out', async () 
       return { serverTold: false }
     },
   })
-  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+  await openSettings()
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
   expect((await screen.findByRole('alert')).textContent).toContain('could not be told')
+})
+
+it('keeps the chosen theme on this device, and follows the device until light or dark is chosen', async () => {
+  await show()
+  const app = document.querySelector('.app')
+  expect(app?.getAttribute('data-theme')).toBe('freesia')
+  await openSettings()
+  fireEvent.click(screen.getByRole('radio', { name: 'Clementine' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+  expect(app?.getAttribute('data-theme')).toBe('clementine')
+  expect(app?.getAttribute('data-mode')).toBe('dark')
+  expect(localStorage.getItem('sysler-look')).toBe('clementine dark')
 })

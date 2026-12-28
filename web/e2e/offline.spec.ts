@@ -33,8 +33,8 @@ test('two devices change things without a connection and end up the same', async
   for (const page of [onPhone, onLaptop]) {
     await expect(page.getByText('not sent yet')).toHaveCount(0)
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
-    for (const title of [glass, plants, bins]) await expect(page.getByRole('checkbox', { name: title })).toHaveCount(0)
+    for (const title of [glass, plants]) await expect(page.getByRole('checkbox', { name: title })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: bins })).toHaveCount(0)
   }
   await phone.close()
   await laptop.close()
@@ -62,7 +62,7 @@ test('the app opens without a connection, and sends what was changed before it w
   const reopened = await context.newPage()
   await reopened.goto('/')
   await expect(reopened.getByText('1 change not sent yet')).toBeVisible()
-  await expect(reopened.getByRole('checkbox', { name: title })).toHaveCount(0)
+  await expect(reopened.getByRole('checkbox', { name: title })).toBeChecked()
 
   await context.setOffline(false)
   await expect(reopened.getByText('not sent yet')).toHaveCount(0)
