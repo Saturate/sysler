@@ -8,6 +8,7 @@ mod id;
 mod notes;
 mod plan;
 mod project;
+mod quick_add;
 mod reminder;
 mod repeat;
 mod search;
@@ -28,6 +29,7 @@ pub use id::{
 };
 pub use notes::{Notes, NotesVersion};
 pub use project::{Project, ProjectChange, ProjectChangeKind, Role};
+pub use quick_add::{Proposal, quick_add};
 pub use reminder::{
     InvalidReminder, MinutesBefore, NagInterval, Notice, NoticeKind, RemindWhenUnassigned,
     Reminded, Reminder, ReminderSettings,

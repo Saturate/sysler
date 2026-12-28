@@ -8,8 +8,8 @@ use axum::{
     routing::{get, patch, post},
 };
 use domain::{
-    Action, ActionId, CalendarId, Outcome, Project, ProjectId, Refusal, Submission, Task, TaskId,
-    UserId, Zone,
+    Action, ActionId, CalendarId, Due, LabelId, Outcome, Priority, Project, ProjectId, Refusal,
+    RepeatRule, Submission, Task, TaskId, Title, UserId, Zone, quick_add,
 };
 use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -49,7 +49,8 @@ const MOST_SEARCH_RESULTS: usize = 100;
         change_calendar,
         remove_calendar,
         list_events,
-        show_today
+        show_today,
+        read_quick_add
     )
 )]
 struct Documentation;
@@ -101,6 +102,31 @@ struct TodayQuery {
     zone: Zone,
     #[param(value_type = Option<String>, format = Date)]
     date: Option<Date>,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct QuickAdd {
+    #[schema(example = "take out bins every monday 8:00 #home")]
+    text: Title,
+    zone: Zone,
+    project: Option<ProjectId>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct QuickAddReply {
+    title: Title,
+    due: Option<Due>,
+    repeat: Option<RepeatRule>,
+    priority: Option<Priority>,
+    labels: Vec<ProposedLabel>,
+    understood: Vec<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct ProposedLabel {
+    name: Title,
+    id: Option<LabelId>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -214,6 +240,7 @@ pub fn router(
         )
         .route("/v1/events", get(list_events))
         .route("/v1/today", get(show_today))
+        .route("/v1/quick-add", post(read_quick_add))
         .route("/healthz", get(async || "ok"))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(AppState {
@@ -476,5 +503,45 @@ async fn show_today(
         overdue: tasks.overdue.into_iter().cloned().collect(),
         due: tasks.due.into_iter().cloned().collect(),
         calendar_events: calendars.events_if_allowed(&caller, date, zone).await?,
+    }))
+}
+
+#[utoipa::path(
+    post, path = "/v1/quick-add", request_body = QuickAdd,
+    responses((status = 200, body = QuickAddReply), (status = "4XX", body = ErrorBody))
+)]
+async fn read_quick_add(
+    State(store): State<Store>,
+    Reader(viewer): Reader,
+    body: Result<Json<QuickAdd>, JsonRejection>,
+) -> Result<Json<QuickAddReply>, ApiError> {
+    let Json(QuickAdd {
+        text,
+        zone,
+        project,
+    }) = body?;
+    let state = store.everything_for(viewer).await?;
+    let project = match project {
+        Some(id) => {
+            let project = state.viewed_by(viewer).project(id);
+            Some(project.ok_or(ApiError::Refused(Refusal::NotFound))?)
+        }
+        None => None,
+    };
+    let now = zone.rules().to_datetime(Timestamp::now());
+    let proposal = quick_add(&text, now, &zone);
+    let labels = proposal.labels.into_iter();
+    Ok(Json(QuickAddReply {
+        title: proposal.title,
+        due: proposal.due,
+        repeat: proposal.repeat,
+        priority: proposal.priority,
+        labels: labels
+            .map(|name| ProposedLabel {
+                id: project.and_then(|project| project.board.label_named(&name)),
+                name,
+            })
+            .collect(),
+        understood: proposal.understood,
     }))
 }

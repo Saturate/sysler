@@ -44,6 +44,15 @@ impl Board {
         column.is_some() && column == self.done_column
     }
 
+    pub fn label_named(&self, typed: &Title) -> Option<LabelId> {
+        let same = |name: &Title| name.as_str().to_lowercase().replace(['-', '_'], " ");
+        let wanted = same(typed);
+        let mut labels = self.labels.iter();
+        labels
+            .find(|(_, name)| same(name) == wanted)
+            .map(|(id, _)| *id)
+    }
+
     pub(crate) fn first_open_place(&self) -> Placement {
         let column = self
             .columns

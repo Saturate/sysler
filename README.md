@@ -79,6 +79,19 @@ Everyone has a private topic. `GET /v1/me/reminders`, or asking Claude, shows yo
 - Completing, deleting or moving the task cancels the reminder.
 - If the server or ntfy was down, one reminder is sent afterwards, marked late.
 
+## Quick add
+
+`POST /v1/quick-add` turns a line of Danish or English into a proposal for a task. It saves nothing: show the proposal, then send it as ordinary actions.
+
+```
+{"text": "take out bins every monday 8:00 #home", "zone": "Europe/Copenhagen", "project": "<id>"}
+```
+
+- Dates: `tomorrow`, `on friday`, `in 3 days`, `31 january`, `d. 24/12`, `om en uge`. Times: `8:00`, `at 8`, `8pm`, `kl. 8.30`.
+- Repeats: `every other tuesday`, `every 3 months after completion`, `hver mandag og torsdag`, `den 1. i hver måned`.
+- `#label`, and `!high`, `!low` or `!høj`, `!lav`. A label has an `id` when the project has one by that name.
+- Anything else stays in the title, and `understood` lists the words that were used.
+
 ## Calendars
 
 Add the private read-only link that Outlook.com or Fastmail gives you with `POST /v1/calendars`. A calendar is yours alone until you turn on `shared`, and then everyone with an account can see it. Only you can change or remove it.
