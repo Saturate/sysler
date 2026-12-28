@@ -33,7 +33,7 @@ The app runs the server's own rules in the browser, built from `crates/browser`.
 
 Open http://localhost:5173. `SYSLER_ISSUER` and `SYSLER_CLIENT_ID` choose the sign-in server when building.
 
-The app expects the API on its own address. Whatever serves it should also send `frame-ancestors 'none'`, which a page cannot set for itself.
+The app expects the API on its own address. Whatever serves it should also send `frame-ancestors 'none'`, which a page cannot set for itself, and let `/worker.js` be checked for changes every time (`Cache-Control: no-cache`), or people keep an old version of the app.
 
 ## Sign in
 

@@ -9,11 +9,11 @@
     "rules": "./build-rules.sh",
     "made": "pnpm types && pnpm rules",
     "dev": "pnpm made && vite",
-    "build": "pnpm made && tsc --noEmit && vite build",
+    "build": "pnpm made && tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "check": "pnpm made && tsc --noEmit && pnpm lint && pnpm test",
+    "check": "pnpm made && tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && pnpm lint && pnpm test",
     "e2e": "cargo build -p server && pnpm build && playwright test"
   },
   "dependencies": {

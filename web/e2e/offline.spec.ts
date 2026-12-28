@@ -39,3 +39,31 @@ test('two devices change things without a connection and end up the same', async
   await phone.close()
   await laptop.close()
 })
+
+test('the app opens without a connection, and sends what was changed before it was closed', async ({
+  context,
+  page,
+  request,
+}) => {
+  await signIn(page, 'allan')
+  const title = `Windows ${crypto.randomUUID()}`
+  await taskDueToday(request, await bearerOf(page), title)
+  await page.reload()
+  await expect(page.getByRole('checkbox', { name: title })).toBeVisible()
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+
+  await context.setOffline(true)
+  await page.getByRole('checkbox', { name: title }).click()
+  await expect(page.getByText('1 change not sent yet')).toBeVisible()
+  await page.close()
+
+  const reopened = await context.newPage()
+  await reopened.goto('/')
+  await expect(reopened.getByText('1 change not sent yet')).toBeVisible()
+  await expect(reopened.getByRole('checkbox', { name: title })).toHaveCount(0)
+
+  await context.setOffline(false)
+  await expect(reopened.getByText('not sent yet')).toHaveCount(0)
+})

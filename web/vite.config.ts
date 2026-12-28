@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 const LOCAL_ISSUER = 'http://localhost:8444/auth/v1/'
+const WORKER = 'worker.js'
 const LOCAL_SERVER = 'http://127.0.0.1:8445'
 
 function contentSecurityPolicy(issuer: string): Plugin {
@@ -26,16 +28,44 @@ function contentSecurityPolicy(issuer: string): Plugin {
   }
 }
 
+function appFilesForTheWorker(): Plugin {
+  return {
+    name: 'app-files-for-the-worker',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const worker = bundle[WORKER]
+        if (worker?.type !== 'chunk') throw new Error(`the build made no ${WORKER}`)
+        const files = Object.values(bundle).filter(({ fileName }) => fileName !== WORKER)
+        if (!files.some(({ fileName }) => fileName === 'index.html')) throw new Error('the build made no page')
+        const hash = createHash('sha256')
+        for (const file of files) hash.update(file.fileName).update(file.type === 'chunk' ? file.code : file.source)
+        const paths = files.map(({ fileName }) => `/${fileName}`).filter((path) => path !== '/index.html')
+        const list = JSON.stringify({ version: hash.digest('hex').slice(0, 16), paths })
+        worker.code = worker.code.replaceAll('__APP_FILES__', () => list)
+      },
+    },
+  }
+}
+
 const issuer = process.env['SYSLER_ISSUER'] ?? LOCAL_ISSUER
 const toServer = { '/v1': process.env['SYSLER_SERVER'] ?? LOCAL_SERVER }
 
 export default defineConfig({
-  plugins: [react(), contentSecurityPolicy(issuer)],
+  plugins: [react(), contentSecurityPolicy(issuer), appFilesForTheWorker()],
   define: {
     __ISSUER__: JSON.stringify(issuer),
     __CLIENT_ID__: JSON.stringify(process.env['SYSLER_CLIENT_ID'] ?? 'sysler-web'),
   },
-  build: { target: 'es2024', assetsInlineLimit: 0 },
+  build: {
+    target: 'es2024',
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      input: { index: 'index.html', worker: 'src/worker/worker.ts' },
+      output: { entryFileNames: ({ name }) => (name === 'worker' ? WORKER : 'assets/[name]-[hash].js') },
+    },
+  },
   server: { port: 5173, strictPort: true, proxy: toServer },
   preview: { port: 5173, strictPort: true, proxy: toServer, headers: { 'Content-Security-Policy': "frame-ancestors 'none'" } },
 })

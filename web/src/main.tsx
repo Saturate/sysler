@@ -51,6 +51,8 @@ async function openHousehold(justNow: boolean): Promise<Household> {
   return household
 }
 
+if (import.meta.env.PROD) void navigator.serviceWorker.register('/worker.js', { updateViaCache: 'none' })
+
 const root = document.getElementById('root')
 if (root === null) throw new Error('index.html has no root element')
 
