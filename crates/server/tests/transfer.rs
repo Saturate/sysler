@@ -7,7 +7,7 @@ use std::{
     process::{Command, Output, Stdio},
 };
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use common::{
     actions::{GARDEN, every_kind_of_action},
     calendar_host::with_calendars,
@@ -76,6 +76,8 @@ async fn export_wipe_and_import_gives_the_same_data(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
+    let theme = Some(json!({"theme": "clementine"}));
+    api.call(ALLAN, Method::PATCH, "/v1/me", theme).await;
     let before = exported(&pool).await;
     let mut seen = Vec::new();
     for user in [ALLAN, PARTNER, STRANGER] {

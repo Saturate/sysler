@@ -4,7 +4,7 @@ mod common;
 
 use axum::{
     body::Body,
-    http::{Request, StatusCode},
+    http::{Method, Request, StatusCode},
 };
 use common::*;
 use serde_json::{Value, json};
@@ -282,5 +282,44 @@ fn references(value: &Value) -> Vec<String> {
             .collect(),
         Value::Array(items) => items.iter().flat_map(references).collect(),
         _ => Vec::new(),
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_theme_belongs_to_the_person_who_picked_it(pool: PgPool) {
+    let api = shared_home(pool).await;
+    let pick = async |theme: Value| {
+        let choice = Some(json!({"theme": theme}));
+        api.call(ALLAN, Method::PATCH, "/v1/me", choice).await
+    };
+    let before = api.get(ALLAN, "/v1/me").await.body;
+    assert_eq!(before["theme"], Value::Null);
+    let picked = pick(json!("clementine")).await;
+    assert_eq!(picked.status, StatusCode::OK, "{}", picked.body);
+    let mine = api.get(ALLAN, "/v1/me").await.body;
+    assert_eq!(mine, picked.body);
+    assert_eq!(mine["theme"], "clementine");
+    assert_eq!(mine["id"], before["id"]);
+    let theirs = api.get(PARTNER, "/v1/me").await.body;
+    assert_eq!(theirs["theme"], Value::Null);
+    assert!(pick(json!("neon")).await.status.is_client_error());
+    let nothing = api
+        .call(ALLAN, Method::PATCH, "/v1/me", Some(json!({})))
+        .await;
+    assert!(nothing.status.is_client_error());
+    assert_eq!(api.get(ALLAN, "/v1/me").await.body, mine);
+    assert_eq!(pick(Value::Null).await.body, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn picking_a_theme_needs_permission_to_write(pool: PgPool) {
+    let api = shared_home(pool).await;
+    for scope in ["sysler:read", "sysler:share"] {
+        let mut claims = api.issuer.claims(&uuid(ALLAN));
+        claims["scope"] = json!(scope);
+        let token = api.issuer.token(&claims);
+        let choice = Some(json!({"theme": "clementine"}));
+        let refused = api.call_with(&token, Method::PATCH, "/v1/me", choice).await;
+        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{scope}");
     }
 }

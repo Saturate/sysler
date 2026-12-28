@@ -4,7 +4,8 @@ use domain::{Applied, Outcome, Project, ProjectId, Reminded, Submission, Task, T
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool, types::Json};
-use uuid::Uuid;
+
+use crate::theme::Theme;
 
 use super::{ONE_POINT_IN_TIME, StoreError, load_projects, save_members, tasks_in};
 
@@ -29,6 +30,7 @@ struct User {
     kind: String,
     external_id: String,
     label: String,
+    theme: Option<Theme>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -65,12 +67,21 @@ pub enum ImportError {
 impl Everything {
     pub async fn export(pool: &PgPool) -> Result<Self, StoreError> {
         let mut transaction = pool.begin_with(ONE_POINT_IN_TIME).await?;
-        let users = sqlx::query_as!(
-            User,
-            r#"SELECT id AS "id: Uuid", issuer, kind, external_id, label FROM users ORDER BY id"#
+        let users = sqlx::query!(
+            "SELECT id, issuer, kind, external_id, label, theme FROM users ORDER BY id"
         )
         .fetch_all(&mut *transaction)
-        .await?;
+        .await?
+        .into_iter()
+        .map(|row| User {
+            id: row.id.into(),
+            issuer: row.issuer,
+            kind: row.kind,
+            external_id: row.external_id,
+            label: row.label,
+            theme: row.theme.as_deref().and_then(Theme::named),
+        })
+        .collect();
         let ids = sqlx::query_scalar!("SELECT id FROM projects")
             .fetch_all(&mut *transaction)
             .await?;
@@ -219,12 +230,13 @@ async fn is_empty(connection: &mut PgConnection) -> Result<bool, sqlx::Error> {
 
 async fn add_user(connection: &mut PgConnection, user: &User) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO users (id, issuer, kind, external_id, label) VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO users (id, issuer, kind, external_id, label, theme) VALUES ($1, $2, $3, $4, $5, $6)",
         user.id.as_uuid(),
         user.issuer,
         user.kind,
         user.external_id,
-        user.label
+        user.label,
+        user.theme.map(Theme::name)
     )
     .execute(connection)
     .await?;

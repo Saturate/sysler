@@ -17,6 +17,7 @@ mod reminder_channels;
 mod reminders;
 mod sealing;
 mod store;
+mod theme;
 
 pub use api::{api_description, router};
 pub use auth::{InvalidSignIn, KeyRefresh, McpUrl, SignIn, TrustedIssuer};

@@ -15,7 +15,10 @@ use sqlx::{PgConnection, PgPool, types::Json};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::auth::{Identity, UserKind};
+use crate::{
+    auth::{Identity, UserKind},
+    theme::Theme,
+};
 pub use reminding::{Address, Channel, NewDeviceResult, Reminding};
 use transfer::applied_to;
 pub use transfer::{Everything, ImportError};
@@ -41,6 +44,14 @@ pub struct Person {
     #[schema(example = "person")]
     pub kind: String,
     pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct Me {
+    #[serde(flatten)]
+    person: Person,
+    #[schema(required)]
+    theme: Option<Theme>,
 }
 
 pub struct Changes {
@@ -144,6 +155,34 @@ impl Store {
         .fetch_all(&self.pool)
         .await?;
         Ok(people)
+    }
+
+    pub async fn me(&self, user: UserId) -> Result<Me, StoreError> {
+        let row = sqlx::query!(
+            "SELECT id, kind, label, theme FROM users WHERE id = $1",
+            user.as_uuid()
+        )
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(Me {
+            person: Person {
+                id: row.id.into(),
+                kind: row.kind,
+                label: row.label,
+            },
+            theme: row.theme.as_deref().and_then(Theme::named),
+        })
+    }
+
+    pub async fn pick_theme(&self, user: UserId, theme: Option<Theme>) -> Result<(), StoreError> {
+        sqlx::query!(
+            "UPDATE users SET theme = $2 WHERE id = $1",
+            user.as_uuid(),
+            theme.map(Theme::name)
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn changes_since(

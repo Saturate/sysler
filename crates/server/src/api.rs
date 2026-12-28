@@ -30,7 +30,8 @@ use crate::{
     reminder_channels::{
         AddedDevice, Channels, ReminderChannels, ReminderChannelsChange, ReminderChannelsView,
     },
-    store::{Person, Store},
+    store::{Me, Person, Store},
+    theme::Theme,
 };
 
 pub const LARGEST_REQUEST: usize = 1024 * 1024;
@@ -47,6 +48,7 @@ const MOST_SEARCH_RESULTS: usize = 100;
         read_task,
         search,
         read_me,
+        pick_theme,
         read_reminder_channels,
         change_reminder_channels,
         add_device,
@@ -126,6 +128,14 @@ struct QuickAdd {
     text: Title,
     zone: Zone,
     project: Option<ProjectId>,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct ThemeChoice {
+    #[serde(deserialize_with = "Option::deserialize")]
+    #[schema(required)]
+    theme: Option<Theme>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -224,7 +234,7 @@ pub fn router(
             get(async || Json(Documentation::openapi())),
         )
         .route("/v1/search", get(search))
-        .route("/v1/me", get(read_me))
+        .route("/v1/me", get(read_me).patch(pick_theme))
         .route(
             "/v1/me/reminders",
             get(read_reminder_channels).patch(change_reminder_channels),
@@ -381,15 +391,25 @@ async fn search(
 
 #[utoipa::path(
     get, path = "/v1/me",
-    responses((status = 200, body = Person), (status = "4XX", body = ErrorBody))
+    responses((status = 200, body = Me), (status = "4XX", body = ErrorBody))
 )]
-async fn read_me(
+async fn read_me(State(store): State<Store>, Reader(viewer): Reader) -> Result<Json<Me>, ApiError> {
+    Ok(Json(store.me(viewer).await?))
+}
+
+#[utoipa::path(
+    patch, path = "/v1/me", request_body = ThemeChoice,
+    responses((status = 200, body = Me), (status = "4XX", body = ErrorBody))
+)]
+async fn pick_theme(
     State(store): State<Store>,
-    Reader(viewer): Reader,
-) -> Result<Json<Person>, ApiError> {
-    let people = store.people().await?;
-    let me = people.into_iter().find(|person| person.id == viewer);
-    me.map(Json).ok_or(ApiError::Refused(Refusal::NotFound))
+    Writer(caller): Writer,
+    body: Result<Json<ThemeChoice>, JsonRejection>,
+) -> Result<Json<Me>, ApiError> {
+    caller.check_may_write()?;
+    let Json(ThemeChoice { theme }) = body?;
+    store.pick_theme(caller.user, theme).await?;
+    Ok(Json(store.me(caller.user).await?))
 }
 
 #[utoipa::path(

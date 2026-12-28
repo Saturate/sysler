@@ -278,7 +278,41 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Person"
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [],
+        "operationId": "pick_theme",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             }
@@ -2707,6 +2741,31 @@
         "type": "string",
         "format": "uuid"
       },
+      "Me": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Person"
+          },
+          {
+            "type": "object",
+            "required": [
+              "theme"
+            ],
+            "properties": {
+              "theme": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Theme"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
       "MinutesBefore": {
         "type": "integer",
         "format": "int32",
@@ -4882,6 +4941,32 @@
       "TaskId": {
         "type": "string",
         "format": "uuid"
+      },
+      "Theme": {
+        "type": "string",
+        "enum": [
+          "freesia",
+          "clementine"
+        ]
+      },
+      "ThemeChoice": {
+        "type": "object",
+        "required": [
+          "theme"
+        ],
+        "properties": {
+          "theme": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Theme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "Title": {
         "type": "string",
