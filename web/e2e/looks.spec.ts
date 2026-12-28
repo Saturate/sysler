@@ -201,7 +201,8 @@ test('the whole app works with a keyboard, and shows where you are', async ({ pa
     const offered = new Set(await controls(page, title))
     const reached = new Set<string>()
     const enoughToGoAround = 2 * (await page.locator('a, button, input, select, textarea').count())
-    for (let presses = 0; presses < enoughToGoAround; presses += 1) {
+    const isAllReached = () => [...offered].every((name) => reached.has(name))
+    for (let presses = 0; presses < enoughToGoAround && !isAllReached(); presses += 1) {
       await page.keyboard.press(next)
       const at = await page.evaluate(() => {
         const element = document.activeElement
