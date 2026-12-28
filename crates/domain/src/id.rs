@@ -24,6 +24,7 @@ macro_rules! ids {
 
 ids!(
     ActionId,
+    CalendarId,
     ChecklistItemId,
     ColumnId,
     LabelId,

@@ -4,10 +4,12 @@ use axum::{
         DefaultBodyLimit, FromRef, Path, Query, State,
         rejection::{JsonRejection, PathRejection, QueryRejection},
     },
-    routing::{get, post},
+    http::StatusCode,
+    routing::{get, patch, post},
 };
 use domain::{
-    Action, ActionId, Outcome, Project, ProjectId, Refusal, Submission, Task, TaskId, UserId,
+    Action, ActionId, Calendar, CalendarId, Outcome, Project, ProjectId, Refusal, Submission, Task,
+    TaskId, UserId,
 };
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -16,8 +18,10 @@ use utoipa::{IntoParams, OpenApi, ToSchema};
 
 use crate::{
     auth::{Authenticator, SignIn},
+    calendar_link::CalendarKey,
+    calendars::{CalendarChange, Calendars, NewCalendar},
     error::{ApiError, ErrorBody},
-    identity::{Reader, Writer},
+    identity::{CalendarUser, Reader, Writer},
     mcp,
     ntfy::Ntfy,
     store::{Person, Store, StoreError},
@@ -38,7 +42,11 @@ const MOST_SEARCH_RESULTS: usize = 100;
         search,
         read_me,
         read_reminder_channel,
-        list_people
+        list_people,
+        list_calendars,
+        add_calendar,
+        change_calendar,
+        remove_calendar
     )
 )]
 struct Documentation;
@@ -109,6 +117,7 @@ impl ReminderChannel {
 
 #[derive(Clone)]
 struct AppState {
+    calendars: Calendars,
     ntfy: Option<Ntfy>,
     store: Store,
     authenticator: Authenticator,
@@ -117,6 +126,12 @@ struct AppState {
 impl FromRef<AppState> for Store {
     fn from_ref(state: &AppState) -> Self {
         state.store.clone()
+    }
+}
+
+impl FromRef<AppState> for Calendars {
+    fn from_ref(state: &AppState) -> Self {
+        state.calendars.clone()
     }
 }
 
@@ -132,7 +147,13 @@ impl FromRef<AppState> for Authenticator {
     }
 }
 
-pub fn router(pool: PgPool, sign_in: SignIn, ntfy: Option<Ntfy>) -> Router {
+pub fn router(
+    pool: PgPool,
+    sign_in: SignIn,
+    ntfy: Option<Ntfy>,
+    calendar_key: CalendarKey,
+) -> Router {
+    let calendars = Calendars::new(pool.clone(), calendar_key);
     let store = Store::new(pool);
     let mcp = mcp::routes(store.clone(), sign_in.mcp, sign_in.mcp_url, ntfy.clone());
     Router::new()
@@ -149,9 +170,15 @@ pub fn router(pool: PgPool, sign_in: SignIn, ntfy: Option<Ntfy>) -> Router {
         .route("/v1/me", get(read_me))
         .route("/v1/me/reminders", get(read_reminder_channel))
         .route("/v1/people", get(list_people))
+        .route("/v1/calendars", get(list_calendars).post(add_calendar))
+        .route(
+            "/v1/calendars/{calendar}",
+            patch(change_calendar).delete(remove_calendar),
+        )
         .route("/healthz", get(async || "ok"))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(AppState {
+            calendars,
             ntfy,
             store,
             authenticator: sign_in.web,
@@ -322,4 +349,57 @@ async fn list_people(
     Reader(_): Reader,
 ) -> Result<Json<Vec<Person>>, ApiError> {
     Ok(Json(store.people().await?))
+}
+
+#[utoipa::path(
+    get, path = "/v1/calendars",
+    responses((status = 200, body = Vec<Calendar>), (status = "4XX", body = ErrorBody))
+)]
+async fn list_calendars(
+    State(calendars): State<Calendars>,
+    caller: CalendarUser,
+) -> Result<Json<Vec<Calendar>>, ApiError> {
+    Ok(Json(calendars.visible_to(&caller).await?))
+}
+
+#[utoipa::path(
+    post, path = "/v1/calendars", request_body = NewCalendar,
+    responses((status = 200, body = Calendar), (status = "4XX", body = ErrorBody))
+)]
+async fn add_calendar(
+    State(calendars): State<Calendars>,
+    caller: CalendarUser,
+    body: Result<Json<NewCalendar>, JsonRejection>,
+) -> Result<Json<Calendar>, ApiError> {
+    let Json(new) = body?;
+    Ok(Json(calendars.add(&caller, new).await?))
+}
+
+#[utoipa::path(
+    patch, path = "/v1/calendars/{calendar}", params(("calendar" = CalendarId, Path)),
+    request_body = CalendarChange,
+    responses((status = 200, body = Calendar), (status = "4XX", body = ErrorBody))
+)]
+async fn change_calendar(
+    State(calendars): State<Calendars>,
+    caller: CalendarUser,
+    calendar: Result<Path<CalendarId>, PathRejection>,
+    body: Result<Json<CalendarChange>, JsonRejection>,
+) -> Result<Json<Calendar>, ApiError> {
+    let (Path(id), Json(change)) = (calendar?, body?);
+    Ok(Json(calendars.change(&caller, id, change).await?))
+}
+
+#[utoipa::path(
+    delete, path = "/v1/calendars/{calendar}", params(("calendar" = CalendarId, Path)),
+    responses((status = 204), (status = "4XX", body = ErrorBody))
+)]
+async fn remove_calendar(
+    State(calendars): State<Calendars>,
+    caller: CalendarUser,
+    calendar: Result<Path<CalendarId>, PathRejection>,
+) -> Result<StatusCode, ApiError> {
+    let Path(id) = calendar?;
+    calendars.remove(&caller, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

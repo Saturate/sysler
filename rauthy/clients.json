@@ -19,7 +19,8 @@
       "email",
       "sysler:read",
       "sysler:write",
-      "sysler:share"
+      "sysler:share",
+      "sysler:calendar"
     ],
     "default_scopes": [
       "openid"
@@ -53,7 +54,8 @@
       "email",
       "sysler:read",
       "sysler:write",
-      "sysler:share"
+      "sysler:share",
+      "sysler:calendar"
     ],
     "default_scopes": [
       "openid",
@@ -61,7 +63,8 @@
       "email",
       "sysler:read",
       "sysler:write",
-      "sysler:share"
+      "sysler:share",
+      "sysler:calendar"
     ],
     "restrict_group_prefix": "household",
     "enabled": true,

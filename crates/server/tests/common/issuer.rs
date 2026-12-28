@@ -105,7 +105,7 @@ impl TestIssuer {
         json!({
             "iss": self.url, "aud": AUDIENCE, "sub": subject, "client_id": AUDIENCE,
             "iat": now, "nbf": now, "exp": now + 600,
-            "scope": "openid sysler:read sysler:write sysler:share", "email": format!("{subject}@example.test"),
+            "scope": "openid sysler:read sysler:write sysler:share sysler:calendar", "email": format!("{subject}@example.test"),
             "email_verified": true,
         })
     }

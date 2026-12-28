@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+aws-lc-rs = "1.20.0"
 axum = "0.8.9"
 domain = { path = "../domain" }
 jiff = { version = "1.1.1", features = ["serde", "tzdb-bundle-always"] }

@@ -1,6 +1,7 @@
 mod access;
 mod action;
 mod board;
+mod calendar;
 mod change;
 mod checklist;
 mod id;
@@ -19,9 +20,12 @@ mod zone;
 
 pub use action::{Action, AppliesTo, Edit, References, Submission};
 pub use board::{Board, Column, InvalidRank, Placement, Rank};
+pub use calendar::Calendar;
 pub use change::{Change, Conflict, Field, Outcome, Swap, TaskChange, TaskChangeKind, TaskEdit};
 pub use checklist::{ChecklistChange, ChecklistItem};
-pub use id::{ActionId, ChecklistItemId, ColumnId, LabelId, ProjectId, SeriesId, TaskId, UserId};
+pub use id::{
+    ActionId, CalendarId, ChecklistItemId, ColumnId, LabelId, ProjectId, SeriesId, TaskId, UserId,
+};
 pub use notes::{Notes, NotesVersion};
 pub use project::{Project, ProjectChange, ProjectChangeKind, Role};
 pub use reminder::{

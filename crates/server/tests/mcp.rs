@@ -752,7 +752,12 @@ async fn without_a_token_claude_is_told_where_to_sign_in(pool: PgPool) {
     assert_eq!(metadata["authorization_servers"], json!([api.issuer.url]));
     assert_eq!(
         metadata["scopes_supported"],
-        json!(["sysler:read", "sysler:write", "sysler:share"])
+        json!([
+            "sysler:read",
+            "sysler:write",
+            "sysler:share",
+            "sysler:calendar"
+        ])
     );
 }
 

@@ -9,7 +9,7 @@ Status: early. Sign-in, sharing, boards, search, sync and reminders work over RE
 ## Run
 
 ```
-cp .env.example .env
+sed "s/^CALENDAR_KEY=.*/CALENDAR_KEY=$(openssl rand -hex 32)/" .env.example > .env
 docker compose up -d --wait postgres
 docker compose up -d rauthy ntfy
 set -a; . ./.env; set +a
@@ -24,7 +24,8 @@ Sysler stores no passwords. Every request needs an access token from a sign-in s
 
 - `sysler:read`: see your projects and tasks
 - `sysler:write`: change projects, boards and tasks
-- `sysler:share`: add and remove project members and change their roles
+- `sysler:share`: add and remove project members, change their roles, and show a calendar to others
+- `sysler:calendar`: see and change calendars
 
 A permission never gives more than your role in a project does: only an owner can share it. You can share a project with anyone who has signed in once.
 
@@ -46,7 +47,7 @@ claude mcp add --transport http sysler http://localhost:8445/mcp
 claude mcp login sysler
 ```
 
-The sign-in page always lets Claude read. Open "transmission of my data" on that page and tick `sysler:write` and `sysler:share` if you want to allow those too. To change it later, sign in again.
+The sign-in page always lets Claude read. Open "transmission of my data" on that page and tick `sysler:write`, `sysler:share` and `sysler:calendar` if you want to allow those too. To change it later, sign in again.
 
 Claude acts as the person who signs in. A token for the REST API is refused at `/mcp`, and the other way around. `delete_task` puts a task in the trash, where it stays for 30 days.
 
@@ -77,6 +78,12 @@ Everyone has a private topic. `GET /v1/me/reminders`, or asking Claude, shows yo
 - Only a project's owners can change these two settings.
 - Completing, deleting or moving the task cancels the reminder.
 - If the server or ntfy was down, one reminder is sent afterwards, marked late.
+
+## Calendars
+
+Add the private read-only link that Outlook.com or Fastmail gives you with `POST /v1/calendars`. A calendar is yours alone until you turn on `shared`, and then everyone with an account can see it. Only you can change or remove it.
+
+Anyone who has the link can read the calendar, so the server encrypts it with `CALENDAR_KEY` and never shows it again. If you lose the key, add the links again. If a link leaks, reset it where the calendar lives.
 
 ## Develop
 

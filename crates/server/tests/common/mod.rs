@@ -7,6 +7,7 @@
 pub mod actions;
 pub mod gate;
 pub mod issuer;
+pub mod logs;
 pub mod ntfy;
 
 use std::time::Duration;
@@ -14,11 +15,11 @@ use std::time::Duration;
 use axum::{
     Router,
     body::{Body, to_bytes},
-    http::{HeaderMap, Request, StatusCode},
+    http::{HeaderMap, Method, Request, StatusCode},
 };
 use issuer::{AUDIENCE, TestIssuer};
 use serde_json::{Value, json};
-use server::{KeyRefresh, McpUrl, Ntfy, SignIn, TrustedIssuer};
+use server::{CalendarKey, KeyRefresh, McpUrl, Ntfy, SignIn, TrustedIssuer};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -52,6 +53,10 @@ pub struct Reply {
     pub body: Value,
 }
 
+pub fn calendar_key() -> CalendarKey {
+    CalendarKey::new(&"5a".repeat(32)).unwrap()
+}
+
 pub fn eager() -> KeyRefresh {
     KeyRefresh {
         retry_after: Duration::ZERO,
@@ -80,7 +85,7 @@ impl Api {
         let sign_in = SignIn::new(vec![trusted], mcp_url, refresh).unwrap();
         let ntfy = Ntfy::new(NTFY_URL, None).unwrap();
         Self {
-            router: server::router(pool, sign_in, Some(ntfy)),
+            router: server::router(pool, sign_in, Some(ntfy), calendar_key()),
             issuer,
         }
     }
@@ -108,6 +113,27 @@ impl Api {
             .body(Body::from(
                 json!({"id": uuid(id), "action": action}).to_string(),
             ))
+            .unwrap();
+        self.send(request).await
+    }
+
+    pub async fn call(&self, user: u128, method: Method, path: &str, body: Option<Value>) -> Reply {
+        self.call_with(&self.token(user), method, path, body).await
+    }
+
+    pub async fn call_with(
+        &self,
+        token: &str,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> Reply {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
             .unwrap();
         self.send(request).await
     }

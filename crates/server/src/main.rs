@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use server::{KeyRefresh, McpUrl, Ntfy, Reminders, SignIn, TrustedIssuer};
+use server::{CalendarKey, KeyRefresh, McpUrl, Ntfy, Reminders, SignIn, TrustedIssuer};
 use sqlx::PgPool;
 use tokio::{
     net::TcpListener,
@@ -33,13 +33,16 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let mcp_url = env::var("MCP_URL").map_err(|_| "set MCP_URL")?;
     let sign_in = SignIn::new(trusted, McpUrl::new(&mcp_url)?, KeyRefresh::default())?;
 
+    let calendar_key = env::var("CALENDAR_KEY").map_err(|_| "set CALENDAR_KEY")?;
+    let calendar_key = CalendarKey::new(&calendar_key)?;
+
     let address = env::var("LISTEN_ADDRESS").unwrap_or_else(|_| DEFAULT_ADDRESS.to_owned());
     let listener = TcpListener::bind(&address).await?;
     tracing::info!(address = %listener.local_addr()?, "listening");
     let mut terminate = signal(SignalKind::terminate())?;
     let ntfy = ntfy_from_environment()?;
     let reminding = keep_reminding(pool.clone(), ntfy.clone());
-    let serving = axum::serve(listener, server::router(pool, sign_in, ntfy))
+    let serving = axum::serve(listener, server::router(pool, sign_in, ntfy, calendar_key))
         .with_graceful_shutdown(async move {
             tokio::select! {
                 _ = terminate.recv() => {}

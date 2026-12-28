@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE calendars SET name = $2, shared = $3, sealed_link = $4 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fd808c1b7d0815c2d703830cb29ba83d597fd0d1978e810334aa9fe1b4c3b1b7"
+}

@@ -8,7 +8,7 @@ use domain::Refusal;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::store::StoreError;
+use crate::{calendar_link::SealError, store::StoreError};
 
 #[derive(Debug)]
 pub enum ApiError {
@@ -58,6 +58,13 @@ impl IntoResponse for ApiError {
 }
 
 impl ApiError {
+    pub fn invalid(message: &str) -> Self {
+        Self::Invalid {
+            status: StatusCode::BAD_REQUEST,
+            message: message.to_owned(),
+        }
+    }
+
     fn status(&self) -> StatusCode {
         match self {
             Self::SignInNeeded | Self::InvalidToken => StatusCode::UNAUTHORIZED,
@@ -137,6 +144,19 @@ impl From<StoreError> for ApiError {
                 Self::Internal
             }
         }
+    }
+}
+
+impl From<sqlx::Error> for ApiError {
+    fn from(error: sqlx::Error) -> Self {
+        StoreError::Database(error).into()
+    }
+}
+
+impl From<SealError> for ApiError {
+    fn from(error: SealError) -> Self {
+        tracing::error!(%error, "calendar link error");
+        Self::Internal
     }
 }
 

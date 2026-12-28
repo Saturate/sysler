@@ -35,7 +35,7 @@ use crate::{
     api::{LARGEST_REQUEST, ReminderChannel},
     auth::{Authenticator, McpUrl},
     error::ApiError,
-    identity::{READ, SHARE, SignedIn, WRITE, sign_in},
+    identity::{CALENDAR, READ, SHARE, SignedIn, WRITE, sign_in},
     ntfy::Ntfy,
     store::Store,
 };
@@ -64,7 +64,7 @@ struct Gate {
 struct ProtectedResource {
     resource: String,
     authorization_servers: Vec<String>,
-    scopes_supported: [&'static str; 3],
+    scopes_supported: [&'static str; 4],
     bearer_methods_supported: [&'static str; 1],
 }
 
@@ -80,7 +80,7 @@ pub fn routes(
             Json(ProtectedResource {
                 resource,
                 authorization_servers,
-                scopes_supported: [READ, WRITE, SHARE],
+                scopes_supported: [READ, WRITE, SHARE, CALENDAR],
                 bearer_methods_supported: ["header"],
             })
         })
@@ -1844,10 +1844,7 @@ fn rank_at(board: &Board, moving: domain::ColumnId, place: Place) -> Result<Rank
 }
 
 fn invalid(message: &str) -> ApiError {
-    ApiError::Invalid {
-        status: axum::http::StatusCode::BAD_REQUEST,
-        message: message.to_owned(),
-    }
+    ApiError::invalid(message)
 }
 
 impl From<ReminderInput> for Reminder {

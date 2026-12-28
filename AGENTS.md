@@ -3,7 +3,7 @@
 ## Layout
 
 - `crates/domain/`: actions, permissions, repeat rules. No I/O, no clock, no randomness: the caller passes in time and IDs.
-- `crates/server/`: REST, MCP, reminders and database. Calendars come later.
+- `crates/server/`: REST, MCP, reminders, calendars and database.
 - `migrations/`: database changes. Never edit one that has been released.
 - `.sqlx/`: saved query checks, so the server builds without a database.
 - `rauthy/`: test people and clients for the local sign-in server. Never put real ones here.
@@ -11,7 +11,7 @@
 
 ## Design rules
 
-- Data changes only through actions. REST, MCP and offline clients submit the same ones.
+- Data changes only through actions. REST, MCP and offline clients submit the same ones. Calendars are the exception: actions are kept forever, and a calendar link must be removable.
 - The client creates action IDs and item IDs. An action ID is applied once, and a repeat returns the first result.
 - Permissions are checked in `domain`, so REST and MCP cannot differ.
 - A project the caller cannot see looks the same as one that does not exist.

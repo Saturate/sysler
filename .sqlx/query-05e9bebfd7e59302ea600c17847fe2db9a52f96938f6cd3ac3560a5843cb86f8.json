@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO calendars (id, owner, name, shared, sealed_link) VALUES ($1, $2, $3, $4, $5)\n            ON CONFLICT (id) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bool",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "05e9bebfd7e59302ea600c17847fe2db9a52f96938f6cd3ac3560a5843cb86f8"
+}

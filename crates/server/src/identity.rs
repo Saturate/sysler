@@ -13,9 +13,16 @@ use crate::{
 pub struct Reader(pub UserId);
 pub struct Writer(pub SignedIn);
 
+#[derive(Debug, Clone, Copy)]
+pub struct CalendarUser {
+    pub user: UserId,
+    may_share: bool,
+}
+
 pub const READ: &str = "sysler:read";
 pub const WRITE: &str = "sysler:write";
 pub const SHARE: &str = "sysler:share";
+pub const CALENDAR: &str = "sysler:calendar";
 
 impl<S> FromRequestParts<S> for Reader
 where
@@ -45,30 +52,60 @@ where
     }
 }
 
+impl<S> FromRequestParts<S> for CalendarUser
+where
+    S: Send + Sync,
+    Store: FromRef<S>,
+    Authenticator: FromRef<S>,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        signed_in(parts, state, &[CALENDAR]).await?.calendar_user()
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct SignedIn {
     pub user: UserId,
     may_write: bool,
     may_share: bool,
+    may_use_calendars: bool,
+}
+
+impl CalendarUser {
+    pub fn check_may_share(&self) -> Result<(), ApiError> {
+        require(self.may_share, SHARE)
+    }
 }
 
 impl SignedIn {
     pub fn check_may_share(&self) -> Result<(), ApiError> {
-        if self.may_share {
-            Ok(())
-        } else {
-            Err(ApiError::MissingScope(SHARE))
-        }
+        require(self.may_share, SHARE)
+    }
+
+    pub fn calendar_user(&self) -> Result<CalendarUser, ApiError> {
+        require(self.may_use_calendars, CALENDAR)?;
+        Ok(CalendarUser {
+            user: self.user,
+            may_share: self.may_share,
+        })
     }
 
     pub fn check_may_submit(&self, action: &Action) -> Result<(), ApiError> {
         if action.changes_access() {
             self.check_may_share()
-        } else if self.may_write {
-            Ok(())
         } else {
-            Err(ApiError::MissingScope(WRITE))
+            require(self.may_write, WRITE)
         }
+    }
+}
+
+fn require(is_allowed: bool, scope: &'static str) -> Result<(), ApiError> {
+    if is_allowed {
+        Ok(())
+    } else {
+        Err(ApiError::MissingScope(scope))
     }
 }
 
@@ -107,6 +144,7 @@ pub async fn sign_in(
         user: store.user_for(&identity).await?,
         may_write: identity.may(WRITE),
         may_share: identity.may(SHARE),
+        may_use_calendars: identity.may(CALENDAR),
     })
 }
 
