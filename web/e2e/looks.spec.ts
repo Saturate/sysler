@@ -177,7 +177,9 @@ for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
         expect(offers.length, where).toBeGreaterThan(5)
         expect.soft(offers, where).toEqual(offered.get(place) ?? offers)
         offered.set(place, offers)
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+        const overflow = await page.evaluate(() =>
+          Math.max(...[document.documentElement, ...document.querySelectorAll('.app')].map((one) => one.scrollWidth - one.clientWidth)),
+        )
         expect.soft(overflow, `${where} is wider than the screen`).toBeLessThanOrEqual(0)
       }
     }
@@ -268,3 +270,21 @@ for (const look of ['freesia light', 'clementine light']) {
     expect(await moving()).toBe(0)
   })
 }
+
+test('a menu with many projects does not make the page wider than the screen', async ({ page, request }) => {
+  await household(page, request)
+  await page.setViewportSize(DESK)
+  for (const look of ['freesia light', 'clementine light']) {
+    await wear(page, look)
+    await page.goto('/#/board')
+    const settings = page.getByRole('navigation').first().getByRole('link', { name: 'Settings' })
+    await expect(settings).toBeVisible()
+    await settings.evaluate((link) => {
+      for (let more = 0; more < 20; more += 1) link.before(Object.assign(document.createElement('a'), { href: '#/', textContent: 'A long project name' }))
+    })
+    const right = await page.locator('main').evaluate((main) => main.getBoundingClientRect().right)
+    expect.soft(right, look).toBeLessThanOrEqual(DESK.width)
+    await settings.click()
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  }
+})

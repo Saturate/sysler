@@ -10,7 +10,7 @@
  .brand{display:block;font:italic 500 1.5625rem/1 "Cormorant Garamond",serif;margin-bottom:26px}
  .side .gap{height:18px}
  .dot,.check,.count,.bar2,.hours,.nowline{display:none}
- main{padding:36px 40px 40px 24px;position:relative;min-width:0}
+ main{padding:36px 40px 40px 24px;position:relative;min-width:0;overflow-x:clip}
  h1{font:italic 500 3.125rem/1.05 "Cormorant Garamond",serif;letter-spacing:-.01em}
  h2{font:italic 500 1.6875rem/1.2 "Cormorant Garamond",serif}
  .add{border-bottom:1px solid var(--accent);padding:9px 0}
@@ -47,8 +47,8 @@
  .day .event{padding:1px 0 3px 15px;margin:0 0 14px 12px;border-left:1px solid var(--accent)}
  .board{grid-template-columns:repeat(var(--n),minmax(250px,1fr));overflow-x:auto;gap:26px;margin-top:14px}
  .board h2{border-bottom:1px solid var(--accent);padding-bottom:6px;margin-bottom:14px}
- .boards+.plant{width:460px;right:-30px;bottom:-60px}
- .week+.plant{width:460px;right:-30px;top:330px}
+ .boards+.plant{width:460px;right:-30px;bottom:-60px;opacity:.13}
+ .week+.plant{width:460px;right:-30px;top:330px;opacity:.13}
  .tabs{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--accent);justify-content:space-around;grid-column:1/-1}
  .tabs a{padding:15px 14px 19px;color:var(--soft)}.tabs [aria-current]{color:var(--ink);font-weight:700}
 }
@@ -59,5 +59,5 @@
  main{padding:112px 22px 28px;overflow:hidden}h1{font-size:2.625rem}h1 .wk{display:block}.today{gap:26px}
  .next{margin-top:12px;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:4px}
  main:has(.single){padding-top:26px}.single+.plant.plant{display:none}.headline .tick{margin-top:10px}
- .plant.plant{width:250px;right:-76px;top:-104px;bottom:auto}.week+.plant.plant,.boards+.plant.plant{width:206px;right:-48px;top:-84px}
+ .plant.plant{width:250px;right:-76px;top:-104px;bottom:auto}.week+.plant.plant,.boards+.plant.plant{width:206px;right:-48px;top:-84px;opacity:1}
  .days,.board{grid-template-columns:repeat(var(--n),250px);overflow-x:auto;margin-right:-22px}}}

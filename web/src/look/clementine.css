@@ -3,10 +3,11 @@
 [data-theme=clementine][data-mode=dark]{--frame:#050506;--bg:#050506;--panel:#0d0d0f;--card:#17181b;--ink:#f3f3f5;--soft:#a2a3ac;--line:#26272c;--accent:#fb9145;--fill:#f08023;--late:#ff8e8e;--ok:#1fbf87;--edge:0 0 0 1px #ffffff0f;
  --work:#17233d;--worke:#4b7be0;--yours:#251c3b;--yourse:#8a63dc;--family:#112c22;--familye:#22a273}
 [data-theme=clementine]{
- display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;
+ display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);overflow:hidden;
  --between:7px;--gap:18px;--held:var(--panel);
  .plant,.flower{display:none}
- .side{display:flex;align-items:center;gap:3px;padding:9px 14px}
+ .side{display:flex;align-items:center;gap:3px;padding:9px 14px;overflow-x:auto;scrollbar-width:none}
+ .side>*{flex:none}
  .side a{padding:7px 12px;border-radius:7px;color:var(--soft);display:flex;align-items:center;gap:8px}
  .side [aria-current]{background:var(--card);color:var(--ink);font-weight:500;box-shadow:var(--edge)}
  .brand{font-weight:600;font-size:1rem;letter-spacing:-.02em;margin-right:18px;display:flex;align-items:center;gap:9px}

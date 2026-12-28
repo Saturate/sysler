@@ -67,7 +67,7 @@ export function BoardScreen({ id, ...rest }: Props) {
       )}
       <p className="links">
         <a href={addressOf({ screen: 'project', project: project.id })}>Project settings</a>
-        <a className="next" href={addressOf({ screen: 'new-project' })}>
+        <a className="narrow" href={addressOf({ screen: 'new-project' })}>
           New project
         </a>
       </p>
