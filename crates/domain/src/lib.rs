@@ -25,7 +25,8 @@ pub use calendar::Calendar;
 pub use change::{Change, Conflict, Field, Outcome, Swap, TaskChange, TaskChangeKind, TaskEdit};
 pub use checklist::{ChecklistChange, ChecklistItem};
 pub use id::{
-    ActionId, CalendarId, ChecklistItemId, ColumnId, LabelId, ProjectId, SeriesId, TaskId, UserId,
+    ActionId, CalendarId, ChecklistItemId, ColumnId, DeviceId, LabelId, ProjectId, SeriesId,
+    TaskId, UserId,
 };
 pub use notes::{Notes, NotesVersion};
 pub use project::{Project, ProjectChange, ProjectChangeKind, Role};

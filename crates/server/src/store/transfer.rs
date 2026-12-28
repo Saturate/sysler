@@ -82,8 +82,10 @@ impl Everything {
         actions.sort_by_key(|applied| (applied.submission.at, applied.submission.id));
         let reminders_sent = sqlx::query!(
             r#"
-            SELECT task_id, user_id, last AS "last: Json<Reminded>" FROM reminders_sent
-            ORDER BY task_id, user_id
+            SELECT DISTINCT ON (task_id, user_id)
+                task_id, user_id, last AS "last: Json<Reminded>"
+            FROM reminders_sent
+            ORDER BY task_id, user_id, (last ->> 'at')::timestamptz DESC
             "#
         )
         .fetch_all(&mut *transaction)

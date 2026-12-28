@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT ntfy_topic, reminded_by_ntfy,\n                ARRAY(SELECT id FROM devices WHERE user_id = users.id ORDER BY id) AS \"devices!\"\n            FROM users WHERE id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ntfy_topic",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "ntfy_topic"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "reminded_by_ntfy",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "reminded_by_ntfy"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "devices!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "e84497ba13f73b078ad33e3175d2fe30d18a34818479e4f8302ebb78b7d4d3b6"
+}

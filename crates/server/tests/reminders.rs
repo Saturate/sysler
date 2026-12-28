@@ -38,7 +38,7 @@ async fn home_with_reminder(pool: PgPool, nag_every: Option<u16>) -> (Api, FakeN
         api.must(ALLAN, id, action).await;
     }
     let ntfy = FakeNtfy::start().await;
-    let reminders = Reminders::new(pool, ntfy.client());
+    let reminders = Reminders::new(pool, ntfy.channels());
     (api, ntfy, reminders)
 }
 
@@ -58,7 +58,7 @@ async fn a_reminder_fires_with_no_client_open(pool: PgPool) {
     let at_once = json!({"type": "set_reminder", "task": uuid(PLANTS), "reminder": {"seen": null, "to": {"minutes_before": 0}}});
     api.must(ALLAN, 51, at_once).await;
     let ntfy = FakeNtfy::start().await;
-    tokio::spawn(Reminders::new(pool, ntfy.client()).run(Duration::from_millis(50)));
+    tokio::spawn(Reminders::new(pool, ntfy.channels()).run(Duration::from_millis(50)));
     tokio::time::timeout(Duration::from_secs(20), ntfy.message_arrived())
         .await
         .unwrap();
@@ -133,7 +133,7 @@ async fn after_downtime_one_late_reminder_is_sent_and_a_restart_does_not_repeat_
         let now = at(&format!("2027-01-05T{hour}:00:00Z"));
         reminders.send_due(now).await.unwrap();
     }
-    let mut restarted = Reminders::new(pool, ntfy.client());
+    let mut restarted = Reminders::new(pool, ntfy.channels());
     restarted
         .send_due(at("2027-01-05T14:00:00Z"))
         .await
@@ -231,7 +231,7 @@ async fn reminders_reach_only_people_in_the_project_each_on_their_own_topic(pool
         .await
         .unwrap();
     let ntfy = FakeNtfy::start().await;
-    let mut reminders = Reminders::new(pool, ntfy.client());
+    let mut reminders = Reminders::new(pool, ntfy.channels());
     reminders.send_due(at(ON_TIME)).await.unwrap();
     let sent: BTreeSet<_> = ntfy
         .take()
@@ -261,7 +261,7 @@ async fn a_project_decides_when_and_whom_its_unassigned_tasks_remind(pool: PgPoo
     let time = json!({"type": "set_whole_day_reminder_time", "project": uuid(HOME), "time": {"seen": "09:00", "to": "17:00"}});
     api.must(ALLAN, 53, time).await;
     let ntfy = FakeNtfy::start().await;
-    let mut reminders = Reminders::new(pool, ntfy.client());
+    let mut reminders = Reminders::new(pool, ntfy.channels());
     reminders
         .send_due(at("2027-01-05T15:29:59Z"))
         .await

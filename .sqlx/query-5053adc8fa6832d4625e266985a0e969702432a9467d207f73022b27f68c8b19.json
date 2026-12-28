@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, ntfy_topic FROM users WHERE kind = 'person'",
+  "query": "SELECT id, ntfy_topic FROM users WHERE kind = 'person' AND reminded_by_ntfy",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "734eee398c1221b9a0936b1784044f252eececa6e67fb2688a63c1e7253fc75a"
+  "hash": "5053adc8fa6832d4625e266985a0e969702432a9467d207f73022b27f68c8b19"
 }

@@ -7,11 +7,11 @@ use axum::{
         rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     http::StatusCode,
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post, put},
 };
 use domain::{
-    Action, ActionId, CalendarId, Outcome, Project, ProjectId, QuickAddReply, Refusal, Submission,
-    Task, TaskChange, TaskId, Title, UserId, Zone, quick_add,
+    Action, ActionId, CalendarId, DeviceId, Outcome, Project, ProjectId, QuickAddReply, Refusal,
+    Submission, Task, TaskChange, TaskId, Title, UserId, Zone, quick_add,
 };
 use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -26,8 +26,11 @@ use crate::{
     events::Period,
     identity::{CalendarUser, Reader, Viewer, Writer},
     mcp::{self, Tools},
-    ntfy::Ntfy,
-    store::{Person, Store, StoreError},
+    push::NewDevice,
+    reminder_channels::{
+        AddedDevice, Channels, ReminderChannels, ReminderChannelsChange, ReminderChannelsView,
+    },
+    store::{Person, Store},
 };
 
 pub const LARGEST_REQUEST: usize = 1024 * 1024;
@@ -44,7 +47,10 @@ const MOST_SEARCH_RESULTS: usize = 100;
         read_task,
         search,
         read_me,
-        read_reminder_channel,
+        read_reminder_channels,
+        change_reminder_channels,
+        add_device,
+        remove_device,
         list_people,
         list_calendars,
         add_calendar,
@@ -160,36 +166,10 @@ struct ProjectSync {
     removed: Vec<TaskId>,
 }
 
-#[derive(Serialize, ToSchema)]
-pub struct ReminderChannel {
-    ntfy: Option<NtfyTopic>,
-}
-
-#[derive(Serialize, ToSchema)]
-struct NtfyTopic {
-    #[schema(example = "https://ntfy.sh/")]
-    server: String,
-    topic: String,
-}
-
-impl ReminderChannel {
-    pub async fn of(user: UserId, store: &Store, ntfy: Option<&Ntfy>) -> Result<Self, StoreError> {
-        let Some(ntfy) = ntfy else {
-            return Ok(Self { ntfy: None });
-        };
-        Ok(Self {
-            ntfy: Some(NtfyTopic {
-                server: ntfy.server().to_owned(),
-                topic: store.topic_of(user).await?,
-            }),
-        })
-    }
-}
-
 #[derive(Clone)]
 struct AppState {
     calendars: Calendars,
-    ntfy: Option<Ntfy>,
+    reminder_channels: ReminderChannels,
     store: Store,
     authenticator: Authenticator,
 }
@@ -206,9 +186,9 @@ impl FromRef<AppState> for Calendars {
     }
 }
 
-impl FromRef<AppState> for Option<Ntfy> {
+impl FromRef<AppState> for ReminderChannels {
     fn from_ref(state: &AppState) -> Self {
-        state.ntfy.clone()
+        state.reminder_channels.clone()
     }
 }
 
@@ -221,15 +201,16 @@ impl FromRef<AppState> for Authenticator {
 pub fn router(
     pool: PgPool,
     sign_in: SignIn,
-    ntfy: Option<Ntfy>,
+    channels: Channels,
     calendar_key: CalendarKey,
 ) -> Router {
     let calendars = Calendars::new(pool.clone(), calendar_key);
     let store = Store::new(pool);
+    let reminder_channels = ReminderChannels::new(store.clone(), channels);
     let tools = Tools {
         store: store.clone(),
         calendars: calendars.clone(),
-        ntfy: ntfy.clone(),
+        reminder_channels: reminder_channels.clone(),
     };
     let mcp = mcp::routes(tools, sign_in.mcp, sign_in.mcp_url);
     Router::new()
@@ -244,7 +225,12 @@ pub fn router(
         )
         .route("/v1/search", get(search))
         .route("/v1/me", get(read_me))
-        .route("/v1/me/reminders", get(read_reminder_channel))
+        .route(
+            "/v1/me/reminders",
+            get(read_reminder_channels).patch(change_reminder_channels),
+        )
+        .route("/v1/me/devices", put(add_device))
+        .route("/v1/me/devices/{device}", delete(remove_device))
         .route("/v1/people", get(list_people))
         .route("/v1/calendars", get(list_calendars).post(add_calendar))
         .route(
@@ -259,7 +245,7 @@ pub fn router(
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(AppState {
             calendars,
-            ntfy,
+            reminder_channels,
             store,
             authenticator: sign_in.web,
         })
@@ -408,16 +394,53 @@ async fn read_me(
 
 #[utoipa::path(
     get, path = "/v1/me/reminders",
-    responses((status = 200, body = ReminderChannel), (status = "4XX", body = ErrorBody))
+    responses((status = 200, body = ReminderChannelsView), (status = "4XX", body = ErrorBody))
 )]
-async fn read_reminder_channel(
-    State(store): State<Store>,
-    State(ntfy): State<Option<Ntfy>>,
-    Reader(viewer): Reader,
-) -> Result<Json<ReminderChannel>, ApiError> {
-    Ok(Json(
-        ReminderChannel::of(viewer, &store, ntfy.as_ref()).await?,
-    ))
+async fn read_reminder_channels(
+    State(channels): State<ReminderChannels>,
+    Viewer(caller): Viewer,
+) -> Result<Json<ReminderChannelsView>, ApiError> {
+    Ok(Json(channels.of(&caller).await?))
+}
+
+#[utoipa::path(
+    patch, path = "/v1/me/reminders", request_body = ReminderChannelsChange,
+    responses((status = 200, body = ReminderChannelsView), (status = "4XX", body = ErrorBody))
+)]
+async fn change_reminder_channels(
+    State(channels): State<ReminderChannels>,
+    Writer(caller): Writer,
+    body: Result<Json<ReminderChannelsChange>, JsonRejection>,
+) -> Result<Json<ReminderChannelsView>, ApiError> {
+    let Json(change) = body?;
+    Ok(Json(channels.change(&caller, &change).await?))
+}
+
+#[utoipa::path(
+    put, path = "/v1/me/devices", request_body = NewDevice,
+    responses((status = 200, body = AddedDevice), (status = "4XX", body = ErrorBody))
+)]
+async fn add_device(
+    State(channels): State<ReminderChannels>,
+    Writer(caller): Writer,
+    body: Result<Json<NewDevice>, JsonRejection>,
+) -> Result<Json<AddedDevice>, ApiError> {
+    let Json(device) = body?;
+    Ok(Json(channels.add_device(&caller, &device).await?))
+}
+
+#[utoipa::path(
+    delete, path = "/v1/me/devices/{device}", params(("device" = DeviceId, Path)),
+    responses((status = 204), (status = "4XX", body = ErrorBody))
+)]
+async fn remove_device(
+    State(channels): State<ReminderChannels>,
+    Writer(caller): Writer,
+    device: Result<Path<DeviceId>, PathRejection>,
+) -> Result<StatusCode, ApiError> {
+    let Path(id) = device?;
+    channels.remove_device(&caller, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[utoipa::path(

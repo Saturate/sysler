@@ -27,6 +27,7 @@ ids!(
     CalendarId,
     ChecklistItemId,
     ColumnId,
+    DeviceId,
     LabelId,
     ProjectId,
     SeriesId,

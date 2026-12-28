@@ -12,7 +12,7 @@
 
 ## Design rules
 
-- Data changes only through actions. REST, MCP and offline clients submit the same ones. Calendars are the exception: actions are kept forever, and a calendar link must be removable.
+- Data changes only through actions. REST, MCP and offline clients submit the same ones. Calendars, and where a person gets reminders, are the exception: actions are kept forever, and a calendar link or the address of a device must be removable.
 - The client creates action IDs and item IDs. An action ID is applied once, and a repeat returns the first result.
 - Permissions are checked in `domain`, so REST and MCP cannot differ.
 - A project the caller cannot see looks the same as one that does not exist.
@@ -59,5 +59,5 @@ Use Conventional Commits, one concern per commit. No Claude links or session tra
 
 ## Never
 
-- Commit secrets, or log tokens, ntfy topics or calendar URLs
+- Commit secrets, or log tokens, ntfy topics, device addresses or calendar URLs
 - Write to a user's calendar in v1

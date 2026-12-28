@@ -1,16 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT ntfy_topic FROM users WHERE id = $1",
+  "query": "SELECT id FROM users WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "ntfy_topic",
-        "type_info": "Text",
+        "name": "id",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "users",
-            "name": "ntfy_topic"
+            "name": "id"
           }
         }
       }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "16b4b5764b5565a6bba1f5a0e0cb4cb410f1c4837278abf397abd0672d172a9d"
+  "hash": "a02948fc025de863ddadf3e2a61b998a2b0520acecb22e003c0b9fbb74314f6f"
 }

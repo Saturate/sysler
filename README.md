@@ -9,7 +9,8 @@ Status: early. Sign-in, sharing, boards, search, sync, reminders and calendars w
 ## Run
 
 ```
-sed "s/^CALENDAR_KEY=.*/CALENDAR_KEY=$(openssl rand -hex 32)/" .env.example > .env
+sed -e "s/^CALENDAR_KEY=.*/CALENDAR_KEY=$(openssl rand -hex 32)/" \
+    -e "s/^PUSH_KEY=.*/PUSH_KEY=$(openssl rand -hex 32)/" .env.example > .env
 docker compose up -d --wait postgres
 docker compose up -d rauthy ntfy
 set -a; . ./.env; set +a
@@ -86,15 +87,19 @@ Removing a column, a label or a member does not touch the tasks. Ignore a column
 
 ## Reminders
 
-The server sends reminders through [ntfy](https://ntfy.sh), whether or not a client is open. Set `NTFY_URL` to the ntfy server, and `NTFY_TOKEN` if it needs one. Without `NTFY_URL` no reminders are sent. The ntfy server sees task titles, project names and due dates.
+The server sends reminders through [ntfy](https://ntfy.sh), to the web app on your devices, or both, whether or not a client is open. `GET /v1/me/reminders`, or asking Claude, shows where yours go. Each device and ntfy gets a reminder once.
 
-Everyone has a private topic. `GET /v1/me/reminders`, or asking Claude, shows yours. Add the server and topic in the ntfy app. Anyone who knows a topic can read its reminders, so keep it to yourself.
+**ntfy:** set `NTFY_URL` to the ntfy server, and `NTFY_TOKEN` if it needs one. The ntfy server sees task titles, project names and due dates. Everyone has a private topic: add the server and topic in the ntfy app. Anyone who knows a topic can read its reminders, so keep it to yourself. `PATCH /v1/me/reminders` with `{"ntfy": false}` turns it off for you.
+
+**The web app:** set `PUSH_KEY`, from `openssl rand -hex 32`, and `PUSH_CONTACT`, an `https://` or `mailto:` address where a push service can reach whoever runs the server. Google, Mozilla, Microsoft and Apple get to see that address, so the address of the site is a good choice. They carry the reminders to their browsers but cannot read them. The server sends to these four and nobody else. Browsers allow this over HTTPS or on `localhost` only. If `PUSH_KEY` changes, a device gets reminders again once the app has been opened on it.
+
+`PUT /v1/me/devices` takes the `endpoint` and `keys` of a browser's push subscription, and the `key` to subscribe with is under `app` in `GET /v1/me/reminders`. The address of a device is encrypted, never shown again, and removed when you sign out there or the push service says the device is gone.
 
 - `set_reminder` takes `minutes_before`, and `nag_every_minutes` to repeat until the task is done. A task without a time counts as due at 09:00, or the time its project has chosen (`set_whole_day_reminder_time`).
 - Assignees are reminded. For a task without any, the project decides (`set_unassigned_reminders`): `everyone` except viewers (the default), `whoever_set_it`, or `nobody`. If whoever set it has left the project, everyone is reminded.
 - Only a project's owners can change these two settings.
 - Completing, deleting or moving the task cancels the reminder.
-- If the server or ntfy was down, one reminder is sent afterwards, marked late.
+- If the server, ntfy or a push service was down, one reminder is sent afterwards, marked late.
 
 ## Quick add
 
@@ -133,7 +138,7 @@ server import < sysler.json
 ```
 
 - The file holds every private project and everyone's email address, so store it like a password.
-- Calendars and reminder topics are left out because they are secrets. After an import, add calendars again and subscribe to your new topic in the ntfy app.
+- Calendars, reminder topics and devices are left out because they are secrets. After an import, add calendars again, turn on reminders on each device, and subscribe to your new topic in the ntfy app.
 - Import before anyone signs in to the new server, because a sign-in already creates a person.
 - Apps get a full new copy after an import. Changes made after the export are gone.
 

@@ -295,16 +295,114 @@
         }
       }
     },
-    "/v1/me/reminders": {
-      "get": {
+    "/v1/me/devices": {
+      "put": {
         "tags": [],
-        "operationId": "read_reminder_channel",
+        "operationId": "add_device",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDevice"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReminderChannel"
+                  "$ref": "#/components/schemas/AddedDevice"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/devices/{device}": {
+      "delete": {
+        "tags": [],
+        "operationId": "remove_device",
+        "parameters": [
+          {
+            "name": "device",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DeviceId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/reminders": {
+      "get": {
+        "tags": [],
+        "operationId": "read_reminder_channels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChannelsView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [],
+        "operationId": "change_reminder_channels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderChannelsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChannelsView"
                 }
               }
             }
@@ -1481,6 +1579,35 @@
         "type": "string",
         "format": "uuid"
       },
+      "AddedDevice": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/DeviceId"
+          }
+        }
+      },
+      "AppDevices": {
+        "type": "object",
+        "required": [
+          "key",
+          "devices"
+        ],
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceId"
+            }
+          },
+          "key": {
+            "type": "string"
+          }
+        }
+      },
       "AppliesTo": {
         "type": "string",
         "enum": [
@@ -1874,6 +2001,35 @@
             "format": "int32"
           }
         }
+      },
+      "DeviceAddress": {
+        "type": "string",
+        "example": "https://fcm.googleapis.com/fcm/send/abc",
+        "maxLength": 2048
+      },
+      "DeviceId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "DeviceKey": {
+        "type": "string",
+        "maxLength": 128
+      },
+      "DeviceKeys": {
+        "type": "object",
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "properties": {
+          "auth": {
+            "$ref": "#/components/schemas/DeviceKey"
+          },
+          "p256dh": {
+            "$ref": "#/components/schemas/DeviceKey"
+          }
+        },
+        "additionalProperties": false
       },
       "Download": {
         "type": "object",
@@ -2623,6 +2779,22 @@
         },
         "additionalProperties": false
       },
+      "NewDevice": {
+        "type": "object",
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "properties": {
+          "endpoint": {
+            "$ref": "#/components/schemas/DeviceAddress"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/DeviceKeys"
+          }
+        },
+        "additionalProperties": false
+      },
       "Notes": {
         "type": "object",
         "required": [
@@ -2668,9 +2840,13 @@
         "type": "object",
         "required": [
           "server",
-          "topic"
+          "topic",
+          "on"
         ],
         "properties": {
+          "on": {
+            "type": "boolean"
+          },
           "server": {
             "type": "string",
             "example": "https://ntfy.sh/"
@@ -3252,9 +3428,31 @@
         },
         "additionalProperties": false
       },
-      "ReminderChannel": {
+      "ReminderChannelsChange": {
+        "type": "object",
+        "required": [
+          "ntfy"
+        ],
+        "properties": {
+          "ntfy": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReminderChannelsView": {
         "type": "object",
         "properties": {
+          "app": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppDevices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ntfy": {
             "oneOf": [
               {

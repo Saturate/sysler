@@ -11,6 +11,7 @@ use axum::http::StatusCode;
 use common::{
     actions::{GARDEN, every_kind_of_action},
     calendar_host::with_calendars,
+    push::device,
     *,
 };
 use jiff::Timestamp;
@@ -168,13 +169,15 @@ async fn an_app_that_was_ahead_of_the_backup_gets_everything_again(pool: PgPool)
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
-async fn no_file_holds_a_calendar_link_or_a_reminder_topic(pool: PgPool) {
+async fn no_file_holds_a_calendar_link_or_where_reminders_are_sent(pool: PgPool) {
     let api = with_calendars(pool.clone()).await;
+    let id = device(1).register(&api, ALLAN).await;
     let topic = api.get(ALLAN, "/v1/me/reminders").await.body["ntfy"]["topic"].clone();
     let everything = exported(&pool).await.to_string();
     let mine = api.get(ALLAN, "/v1/export").await.body;
     for file in [everything, mine.to_string()] {
         assert!(!file.contains(topic.as_str().unwrap()));
+        assert!(!file.contains(&id) && !file.contains("device"));
         assert!(!file.contains("calendar.example.test") && !file.contains("sealed"));
     }
     assert_eq!(mine["calendars"].as_array().unwrap().len(), 2);
@@ -262,4 +265,28 @@ async fn the_commands_need_only_a_database_and_keep_the_log_out_of_the_file(pool
     assert!(imported.status.success());
     assert_eq!(exported(&pool).await, before);
     assert!(!command(&pool, "improt", b"").await.status.success());
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_export_holds_the_newest_reminder_of_all_channels_once(pool: PgPool) {
+    let api = shared_home(pool.clone()).await;
+    let id = device(1).register(&api, ALLAN).await;
+    let sent = |at: &str| json!({"about": "2027-01-05T08:00:00Z", "at": at});
+    for (device, at) in [
+        (None, "2027-01-05T08:00:01Z"),
+        (Some(id), "2027-01-05T09:00:00Z"),
+    ] {
+        sqlx::query("INSERT INTO reminders_sent (task_id, user_id, device_id, last) VALUES ($1, $2, $3, $4)")
+            .bind(Uuid::from_u128(PLANTS))
+            .bind(Uuid::from_u128(ALLAN))
+            .bind(device.map(|id| id.parse::<Uuid>().unwrap()))
+            .bind(sent(at))
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let file = exported(&pool).await;
+    let expected =
+        json!([{"task": uuid(PLANTS), "user": uuid(ALLAN), "last": sent("2027-01-05T09:00:00Z")}]);
+    assert_eq!(file["reminders_sent"], expected);
 }

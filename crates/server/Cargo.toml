@@ -25,6 +25,7 @@ tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 utoipa = { version = "6.0.0", features = ["uuid"] }
 uuid = { version = "1.30.0", default-features = false, features = ["std", "serde", "v4"] }
+web-push-native = { version = "0.6.0", default-features = false, features = ["serialization"] }
 
 [dev-dependencies]
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs"] }

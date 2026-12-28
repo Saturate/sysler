@@ -12,6 +12,8 @@ mod mcp;
 mod ntfy;
 mod outside;
 mod public_address;
+mod push;
+mod reminder_channels;
 mod reminders;
 mod sealing;
 mod store;
@@ -26,6 +28,8 @@ pub use logging::start_logging;
 pub use ntfy::{InvalidNtfy, Ntfy};
 pub use outside::OutsideSettings;
 pub use public_address::is_public;
+pub use push::{InvalidPush, Push};
+pub use reminder_channels::Channels;
 pub use reminders::Reminders;
 pub use store::{Everything, ImportError, Store, StoreError};
 

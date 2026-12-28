@@ -35,14 +35,14 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    api::{LARGEST_REQUEST, ReminderChannel},
+    api::LARGEST_REQUEST,
     auth::{Authenticator, McpUrl},
     calendar_link::CalendarLink,
     calendars::{CalendarChange, CalendarView, Calendars, EventList, NewCalendar},
     error::ApiError,
     events::{Event, Period},
     identity::{CALENDAR, READ, SHARE, SignedIn, WRITE, sign_in},
-    ntfy::Ntfy,
+    reminder_channels::{ReminderChannels, ReminderChannelsChange, ReminderChannelsView},
     store::Store,
 };
 
@@ -59,7 +59,7 @@ that undo accepts. Changes to projects, boards and members cannot be undone that
 pub struct Tools {
     pub store: Store,
     pub calendars: Calendars,
-    pub ntfy: Option<Ntfy>,
+    pub reminder_channels: ReminderChannels,
 }
 
 #[derive(Clone)]
@@ -230,6 +230,13 @@ struct RepeatInput {
     #[serde(default)]
     #[schemars(description = "Only for months that follow the due date")]
     last_day_of_month: bool,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ChannelsInput {
+    #[schemars(description = "True to get reminders in the ntfy app")]
+    ntfy: bool,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -828,7 +835,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Where your reminders are sent. Add the server and topic in the ntfy app to get them. The topic is private: anyone who has it can read your reminders",
+        description = "Where your reminders are sent: the ntfy app, and devices where Sysler itself shows them. For ntfy, add the server and topic in the ntfy app. The topic is private: anyone who has it can read your reminders. A device can only be added in Sysler's own settings on that device",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn get_reminder_channel(
@@ -836,7 +843,24 @@ impl Tools {
         Extension(parts): Extension<Parts>,
         Parameters(Nothing {}): Parameters<Nothing>,
     ) -> CallToolResult {
-        reply(self.reminder_channel(&parts).await)
+        reply(self.channels(&parts).await)
+    }
+
+    #[tool(
+        description = "Turn reminders through the ntfy app on or off for the person you work for. Devices with Sysler are not affected. With ntfy off and no devices, no reminders arrive at all, so say so",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn set_reminder_channel(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(change): Parameters<ChannelsInput>,
+    ) -> CallToolResult {
+        reply(self.choose_channels(&parts, change).await)
     }
 
     #[tool(
@@ -1390,9 +1414,19 @@ impl ServerHandler for Tools {
 }
 
 impl Tools {
-    async fn reminder_channel(&self, parts: &Parts) -> Result<ReminderChannel, ApiError> {
-        let user = caller(parts)?.user;
-        Ok(ReminderChannel::of(user, &self.store, self.ntfy.as_ref()).await?)
+    async fn choose_channels(
+        &self,
+        parts: &Parts,
+        change: ChannelsInput,
+    ) -> Result<ReminderChannelsView, ApiError> {
+        let change = ReminderChannelsChange { ntfy: change.ntfy };
+        self.reminder_channels
+            .change(&caller(parts)?, &change)
+            .await
+    }
+
+    async fn channels(&self, parts: &Parts) -> Result<ReminderChannelsView, ApiError> {
+        self.reminder_channels.of(&caller(parts)?).await
     }
 
     async fn projects(&self, parts: &Parts) -> Result<ProjectList, ApiError> {

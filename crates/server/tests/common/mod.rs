@@ -10,6 +10,7 @@ pub mod gate;
 pub mod issuer;
 pub mod logs;
 pub mod ntfy;
+pub mod push;
 pub mod tls;
 
 use std::time::Duration;
@@ -21,7 +22,7 @@ use axum::{
 };
 use issuer::{AUDIENCE, TestIssuer};
 use serde_json::{Value, json};
-use server::{CalendarKey, KeyRefresh, McpUrl, Ntfy, SignIn, TrustedIssuer};
+use server::{CalendarKey, Channels, KeyRefresh, McpUrl, Ntfy, SignIn, TrustedIssuer};
 use sqlx::PgPool;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -66,6 +67,13 @@ pub fn eager() -> KeyRefresh {
     }
 }
 
+fn routes(pool: PgPool, issuer: &TestIssuer, refresh: KeyRefresh, channels: Channels) -> Router {
+    let trusted = TrustedIssuer::new(&issuer.url, [AUDIENCE]).unwrap();
+    let mcp_url = McpUrl::new(MCP_URL).unwrap();
+    let sign_in = SignIn::new(vec![trusted], mcp_url, refresh).unwrap();
+    server::router(pool, sign_in, channels, calendar_key())
+}
+
 impl Api {
     pub async fn new(pool: PgPool) -> Self {
         let issuer = TestIssuer::start().await;
@@ -82,14 +90,19 @@ impl Api {
     }
 
     pub fn with_issuer(pool: PgPool, issuer: TestIssuer, refresh: KeyRefresh) -> Self {
-        let trusted = TrustedIssuer::new(&issuer.url, [AUDIENCE]).unwrap();
-        let mcp_url = McpUrl::new(MCP_URL).unwrap();
-        let sign_in = SignIn::new(vec![trusted], mcp_url, refresh).unwrap();
-        let ntfy = Ntfy::new(NTFY_URL, None).unwrap();
+        let channels = Channels {
+            ntfy: Some(Ntfy::new(NTFY_URL, None).unwrap()),
+            push: Some(push::push()),
+        };
         Self {
-            router: server::router(pool, sign_in, Some(ntfy), calendar_key()),
+            router: routes(pool, &issuer, refresh, channels),
             issuer,
         }
+    }
+
+    pub fn with_channels(self, pool: PgPool, channels: Channels) -> Self {
+        let router = routes(pool, &self.issuer, eager(), channels);
+        self.served_by(router)
     }
 
     pub fn served_by(self, router: Router) -> Self {

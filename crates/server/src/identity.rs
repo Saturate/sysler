@@ -98,6 +98,10 @@ impl SignedIn {
         require(self.may_share, SHARE)
     }
 
+    pub fn check_may_write(&self) -> Result<(), ApiError> {
+        require(self.may_write, WRITE)
+    }
+
     pub fn calendar_user(&self) -> Result<CalendarUser, ApiError> {
         require(self.may_use_calendars, CALENDAR)?;
         Ok(CalendarUser {
@@ -110,7 +114,7 @@ impl SignedIn {
         if action.changes_access() {
             self.check_may_share()
         } else {
-            require(self.may_write, WRITE)
+            self.check_may_write()
         }
     }
 }

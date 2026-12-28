@@ -283,6 +283,13 @@ async fn reminders_can_be_set_changed_and_found_from_claude(pool: PgPool) {
     let channel = must_call(&api, ALLAN, "get_reminder_channel", json!({})).await;
     assert_eq!(channel, api.get(ALLAN, "/v1/me/reminders").await.body);
     assert_eq!(channel["ntfy"]["server"], NTFY_URL);
+    assert_eq!(channel["ntfy"]["on"], true);
+    let off = json!({"ntfy": false});
+    let changed = must_call(&api, ALLAN, "set_reminder_channel", off).await;
+    assert_eq!(changed["ntfy"]["on"], false);
+    assert_eq!(changed, api.get(ALLAN, "/v1/me/reminders").await.body);
+    let theirs = api.get(PARTNER, "/v1/me/reminders").await.body;
+    assert_eq!(theirs["ntfy"]["on"], true);
 }
 
 fn every_change() -> Vec<(&'static str, Value)> {
@@ -723,6 +730,7 @@ async fn tools_are_marked_so_that_claude_knows_what_to_ask_about(pool: PgPool) {
     expected.extend(every_change_for_owners().iter().map(|(tool, _)| *tool));
     expected.extend(every_calendar_tool().iter().map(|(tool, _)| *tool));
     expected.extend([
+        "set_reminder_channel",
         "show_today",
         "create_project",
         "get_reminder_channel",
@@ -810,6 +818,7 @@ async fn a_read_only_token_can_read_but_not_change_anything(pool: PgPool) {
     let mut changes = every_change();
     changes.push(("undo", json!({"actions": [uuid(1)]})));
     changes.push(("create_project", json!({"name": "Work"})));
+    changes.push(("set_reminder_channel", json!({"ntfy": false})));
     for (tool, arguments) in changes {
         let refused = call_with(&api, &read, tool, arguments).await;
         assert!(complaint(&refused).contains("sysler:write"), "{tool}");

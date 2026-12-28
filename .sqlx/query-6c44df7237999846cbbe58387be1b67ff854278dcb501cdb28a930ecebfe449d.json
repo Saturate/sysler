@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET reminded_by_ntfy = $2 WHERE id = $1 AND reminded_by_ntfy <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6c44df7237999846cbbe58387be1b67ff854278dcb501cdb28a930ecebfe449d"
+}

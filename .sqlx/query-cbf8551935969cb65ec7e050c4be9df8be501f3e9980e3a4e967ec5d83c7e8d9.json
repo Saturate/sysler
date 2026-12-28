@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT task_id, user_id, last AS \"last: Json<Reminded>\" FROM reminders_sent\n            WHERE task_id = ANY($1)\n            ",
+  "query": "\n            SELECT DISTINCT ON (task_id, user_id)\n                task_id, user_id, last AS \"last: Json<Reminded>\"\n            FROM reminders_sent\n            ORDER BY task_id, user_id, (last ->> 'at')::timestamptz DESC\n            ",
   "describe": {
     "columns": [
       {
@@ -38,9 +38,7 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "UuidArray"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
@@ -48,5 +46,5 @@
       false
     ]
   },
-  "hash": "c1c78b66fddfaf3253f390de2b7c1f6767adef3d3e367cb96bd3850cc27eebc6"
+  "hash": "cbf8551935969cb65ec7e050c4be9df8be501f3e9980e3a4e967ec5d83c7e8d9"
 }

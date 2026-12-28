@@ -5,7 +5,7 @@ use std::sync::{
 
 use axum::{Json, Router, extract::State, http::HeaderMap, http::StatusCode, routing::post};
 use serde_json::Value;
-use server::Ntfy;
+use server::{Channels, Ntfy};
 use tokio::sync::Semaphore;
 
 pub const NTFY_TOKEN: &str = "tk_test";
@@ -42,6 +42,13 @@ impl FakeNtfy {
 
     pub fn client(&self) -> Ntfy {
         Ntfy::new(&self.url, Some(NTFY_TOKEN.to_owned())).unwrap()
+    }
+
+    pub fn channels(&self) -> Channels {
+        Channels {
+            ntfy: Some(self.client()),
+            push: None,
+        }
     }
 
     pub fn take(&self) -> Vec<Value> {

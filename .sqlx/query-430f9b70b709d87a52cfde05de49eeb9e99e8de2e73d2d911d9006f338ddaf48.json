@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO reminders_sent (task_id, user_id, device_id, last)\n        SELECT DISTINCT ON (task_id) task_id, user_id, $2::uuid, last FROM reminders_sent\n        WHERE user_id = $1\n        ORDER BY task_id, (last ->> 'at')::timestamptz DESC\n        ON CONFLICT (task_id, user_id, device_id) DO UPDATE SET last = excluded.last\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "430f9b70b709d87a52cfde05de49eeb9e99e8de2e73d2d911d9006f338ddaf48"
+}

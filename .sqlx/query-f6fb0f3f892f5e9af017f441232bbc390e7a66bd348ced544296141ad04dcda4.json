@@ -1,16 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT task_id, user_id, last AS \"last: Json<Reminded>\" FROM reminders_sent\n            ORDER BY task_id, user_id\n            ",
+  "query": "\n        SELECT devices.id, user_id, sealed_address\n        FROM devices JOIN users ON users.id = devices.user_id\n        WHERE kind = 'person'\n        ORDER BY devices.id\n        ",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "task_id",
+        "name": "id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "reminders_sent",
-            "name": "task_id"
+            "table": "devices",
+            "name": "id"
           }
         }
       },
@@ -20,19 +20,19 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "reminders_sent",
+            "table": "devices",
             "name": "user_id"
           }
         }
       },
       {
         "ordinal": 2,
-        "name": "last: Json<Reminded>",
-        "type_info": "Jsonb",
+        "name": "sealed_address",
+        "type_info": "Bytea",
         "origin": {
           "Table": {
-            "table": "reminders_sent",
-            "name": "last"
+            "table": "devices",
+            "name": "sealed_address"
           }
         }
       }
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "7ae102b9555711b89d0b9fdb9c4a1b030805e808f03b8e7070e1fb6a2e236e4a"
+  "hash": "f6fb0f3f892f5e9af017f441232bbc390e7a66bd348ced544296141ad04dcda4"
 }
