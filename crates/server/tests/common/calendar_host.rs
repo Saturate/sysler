@@ -2,7 +2,6 @@ use std::{
     collections::BTreeMap,
     net::SocketAddr,
     sync::{Arc, Mutex},
-    time::Duration,
 };
 
 use axum::{
@@ -12,31 +11,14 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use jiff::Timestamp;
-use reqwest::{
-    Certificate,
-    dns::{Addrs, Name, Resolve, Resolving},
-};
 use serde_json::json;
-use server::{CalendarClient, CalendarFetcher, OutsideSettings};
+use server::{CalendarClient, CalendarFetcher};
 use sqlx::PgPool;
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    net::{TcpListener, TcpStream},
-};
-use tokio_rustls::{
-    TlsAcceptor,
-    rustls::{
-        ServerConfig,
-        crypto::aws_lc_rs,
-        pki_types::{CertificateDer, PrivatePkcs8KeyDer, pem::PemObject},
-    },
-};
 
-use super::{ALLAN, Api, calendar_key, issuer::ED25519_PKCS8_PREFIX, shared_home, uuid};
+use super::{ALLAN, Api, calendar_key, shared_home, tls::Outside, uuid};
 
 pub const WORK: u128 = 0x400;
 pub const FAMILY: u128 = 0x401;
-const CERTIFICATE: &[u8] = include_bytes!("example.test.pem");
 
 #[derive(Clone)]
 pub enum Answer {
@@ -49,6 +31,7 @@ pub enum Answer {
 #[derive(Clone)]
 pub struct CalendarHost {
     pub address: SocketAddr,
+    outside: Outside,
     shared: Arc<Shared>,
 }
 
@@ -56,7 +39,6 @@ pub struct CalendarHost {
 struct Shared {
     answers: Mutex<BTreeMap<String, Answer>>,
     requests: Mutex<Vec<String>>,
-    names: Mutex<BTreeMap<String, Vec<SocketAddr>>>,
 }
 
 pub fn calendar_file(title: &str) -> String {
@@ -67,27 +49,21 @@ pub fn calendar_file(title: &str) -> String {
 
 impl CalendarHost {
     pub async fn start() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
         let shared = Arc::new(Shared::default());
         let app = Router::new().fallback(answer).with_state(shared.clone());
-        let plain = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let behind = plain.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(plain, app).await });
-        let tls = acceptor();
-        tokio::spawn(async move {
-            while let Ok((stream, _)) = listener.accept().await {
-                tokio::spawn(pass_on(tls.clone(), stream, behind));
-            }
-        });
-        let host = Self { address, shared };
+        let outside = Outside::serve(app).await;
+        let address = outside.address;
+        let host = Self {
+            address,
+            outside,
+            shared,
+        };
         host.name("calendar.example.test", address);
         host
     }
 
     pub fn name(&self, name: &str, address: SocketAddr) {
-        let mut names = self.shared.names.lock().unwrap();
-        names.entry(name.to_owned()).or_default().push(address);
+        self.outside.name(name, address);
     }
 
     pub fn answer(&self, path: &str, answer: Answer) {
@@ -100,58 +76,8 @@ impl CalendarHost {
     }
 
     pub fn client(&self) -> CalendarClient {
-        CalendarClient::new(OutsideSettings {
-            names: Arc::new(Names(self.shared.clone())),
-            also_allowed: Some(self.address),
-            only_certificate: Some(Certificate::from_pem(CERTIFICATE).unwrap()),
-            time_limit: Duration::from_secs(2),
-        })
-        .unwrap()
+        CalendarClient::new(self.outside.settings()).unwrap()
     }
-}
-
-struct Names(Arc<Shared>);
-
-impl Resolve for Names {
-    fn resolve(&self, name: Name) -> Resolving {
-        let found = self.0.names.lock().unwrap().get(name.as_str()).cloned();
-        Box::pin(async move {
-            let addresses: Addrs = Box::new(found.ok_or("no such name")?.into_iter());
-            Ok(addresses)
-        })
-    }
-}
-
-fn acceptor() -> TlsAcceptor {
-    let key = [ED25519_PKCS8_PREFIX.as_slice(), &[7; 32]].concat();
-    let certificate = CertificateDer::from_pem_slice(CERTIFICATE).unwrap();
-    let provider = Arc::new(aws_lc_rs::default_provider());
-    let config = ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .unwrap()
-        .with_no_client_auth()
-        .with_single_cert(vec![certificate], PrivatePkcs8KeyDer::from(key).into())
-        .unwrap();
-    TlsAcceptor::from(Arc::new(config))
-}
-
-async fn pass_on(tls: TlsAcceptor, stream: TcpStream, to: SocketAddr) {
-    let Ok(outside) = tls.accept(stream).await else {
-        return;
-    };
-    let inside = TcpStream::connect(to).await.unwrap();
-    let (mut from_client, mut to_client) = tokio::io::split(outside);
-    let (mut from_app, mut to_app) = inside.into_split();
-    tokio::spawn(async move {
-        let mut buffer = [0; 8192];
-        while let Ok(read @ 1..) = from_client.read(&mut buffer).await {
-            if to_app.write_all(&buffer[..read]).await.is_err() {
-                break;
-            }
-        }
-    });
-    let _ = tokio::io::copy(&mut from_app, &mut to_client).await;
-    let _ = to_client.shutdown().await;
 }
 
 async fn answer(State(shared): State<Arc<Shared>>, request: Request) -> Response {

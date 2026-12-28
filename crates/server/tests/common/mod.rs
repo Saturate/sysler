@@ -10,6 +10,7 @@ pub mod gate;
 pub mod issuer;
 pub mod logs;
 pub mod ntfy;
+pub mod tls;
 
 use std::time::Duration;
 
