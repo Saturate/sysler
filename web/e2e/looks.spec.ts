@@ -64,6 +64,7 @@ async function household(page: Page, request: APIRequestContext): Promise<Home> 
 }
 
 async function wear(page: Page, look: string): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const theme = look.split(' ')[0] ?? ''
   await page.route('**/v1/me', async (route) => {
     const response = await route.fetch()
@@ -249,16 +250,21 @@ test('text twice as large still fits a phone', async ({ page, request }) => {
   }
 })
 
-test('nothing moves for someone who asked for less motion', async ({ page, request }) => {
-  const { title } = await household(page, request)
-  const box = page.getByRole('checkbox', { name: title })
-  const moving = () => page.evaluate(() => document.getAnimations().length)
-  await box.click()
-  await expect.poll(moving).toBeGreaterThan(0)
-  await box.click()
-  await expect(box).not.toBeChecked()
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await box.click()
-  await expect(box).toBeChecked()
-  expect(await moving()).toBe(0)
-})
+for (const look of ['freesia light', 'clementine light']) {
+  test(`${look}: nothing moves for someone who asked for less motion`, async ({ page, request }) => {
+    const { title } = await household(page, request)
+    await wear(page, look)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const box = page.getByRole('checkbox', { name: title })
+    const moving = () => page.evaluate(() => document.getAnimations().length)
+    await box.click()
+    await expect.poll(moving).toBeGreaterThan(0)
+    await box.click()
+    await expect(box).not.toBeChecked()
+    await expect.poll(moving).toBe(0)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await box.click()
+    await expect(box).toBeChecked()
+    expect(await moving()).toBe(0)
+  })
+}

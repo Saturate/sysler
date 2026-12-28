@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect } from 'react'
+import { Settling } from '../parts/Settling'
 
 interface Props {
   readonly name: 'today' | 'week' | 'boards' | 'settings' | 'single'
@@ -15,10 +16,10 @@ export function Page({ name, title, notices, aside, children }: Props) {
   return (
     <>
       <div className={aside == null ? `view ${name} alone` : `view ${name}`}>
-        <div className="list">
+        <Settling className="list">
           {notices}
           {children}
-        </div>
+        </Settling>
         {aside}
       </div>
       <div className="plant" />

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react'
+import type { CSSProperties, ReactNode, Ref } from 'react'
 import type { Action, Task } from '../api/schema'
 import type { HouseholdState } from '../device/household'
 import { dotColour } from '../look/colours'
@@ -10,6 +10,7 @@ import { withVariables } from './style'
 import { Tick } from './Tick'
 
 export type Submit = (...actions: readonly Action[]) => void
+export type Save = (...actions: readonly Action[]) => Promise<void>
 
 interface Props {
   readonly task: Task
@@ -22,6 +23,8 @@ interface Props {
   readonly isCard?: boolean
   readonly rowRef?: Ref<HTMLLIElement>
   readonly rowClass?: string
+  readonly rowStyle?: CSSProperties
+  readonly lands?: boolean
   readonly children?: ReactNode
 }
 
@@ -36,7 +39,7 @@ function peopleOf(task: Task, state: HouseholdState): string | undefined {
 }
 
 export function TaskRow(props: Props) {
-  const { task, state, day, zone, submit, selection, isProjectShown = true, isCard = false, rowRef, rowClass = '', children } = props
+  const { task, state, day, zone, submit, selection, isProjectShown = true, isCard = false, rowRef, rowClass = '', rowStyle, lands = false, children } = props
   const project = state.projects.find(({ id }) => id === task.project)
   const isDone = task.status.state === 'done'
   const late = task.due == null || isDone ? undefined : lateBy(task.due.date, day)
@@ -49,7 +52,13 @@ export function TaskRow(props: Props) {
   )
 
   return (
-    <li ref={rowRef} className={`task ${isDone ? 'done' : ''} ${rowClass}`}>
+    <li
+      ref={rowRef}
+      className={`task ${isDone ? 'done' : ''} ${rowClass}`}
+      style={rowStyle}
+      data-slides={task.id}
+      data-lands={lands ? '' : undefined}
+    >
       {selection.isOn ? (
         <input
           type="checkbox"
@@ -65,6 +74,7 @@ export function TaskRow(props: Props) {
         <Tick
           label={task.title}
           isDone={isDone}
+          doneAt={task.status.state === 'done' ? task.status.at : undefined}
           isDisabled={isDisabled}
           onChange={(done) => {
             submit(

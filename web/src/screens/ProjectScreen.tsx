@@ -8,7 +8,7 @@ import type { Submit } from '../parts/TaskRow'
 import { useDraft } from '../parts/useDraft'
 import { rankBetween } from '../rules/rules'
 import { Page } from './Page'
-import { inRankOrder, ranksBetween } from './placing'
+import { inRankOrder, moveColumn } from './placing'
 import { addressOf, go } from './route'
 
 const ROLES: Record<Role, string> = {
@@ -101,19 +101,7 @@ function Columns({ project, submit, isDisabled }: PartProps) {
   const ordered = inRankOrder(columns)
 
   function move(from: number, to: number) {
-    const order = ordered.toSpliced(from, 1)
-    const moved = ordered[from]
-    const ranks = ranksBetween(ordered.length)
-    if (moved === undefined || ranks === undefined) return
-    const after = order.toSpliced(to, 0, moved)
-    submit(
-      ...after.flatMap(([column, { rank }], index) => {
-        const next = ranks[index] ?? rank
-        return next === rank
-          ? []
-          : [{ type: 'move_column', project: project.id, column, rank: { seen: rank, to: next } } as const]
-      }),
-    )
+    submit(...moveColumn(project, from, to))
   }
 
   return (
@@ -121,7 +109,7 @@ function Columns({ project, submit, isDisabled }: PartProps) {
       <h2 className="apart">Columns</h2>
       <ul className="rows">
         {ordered.map(([column, { name }], index) => (
-          <li key={column}>
+          <li key={column} data-slides={column}>
             <EditableText
               label={`Name of the column ${name}`}
               value={name}

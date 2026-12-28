@@ -11,7 +11,7 @@ import { moveDue } from '../parts/moveDue'
 import { QuickAdd } from '../parts/QuickAdd'
 import { useSelection } from '../parts/selection'
 import { withVariables } from '../parts/style'
-import { mayEdit, type Submit, TaskRow } from '../parts/TaskRow'
+import { mayEdit, type Save, type Submit, TaskRow } from '../parts/TaskRow'
 import { useClock } from '../parts/useClock'
 import { CalendarPanel } from './CalendarPanel'
 import { Page } from './Page'
@@ -24,10 +24,11 @@ interface Props {
   readonly state: HouseholdState
   readonly zone: string
   readonly submit: Submit
+  readonly save: Save
   readonly notices: ReactNode
 }
 
-export function WeekScreen({ household, state, zone, submit, notices }: Props) {
+export function WeekScreen({ household, state, zone, submit, save, notices }: Props) {
   const { day: today, time } = useClock(zone)
   const { shown } = useLook()
   const selection = useSelection()
@@ -50,11 +51,11 @@ export function WeekScreen({ household, state, zone, submit, notices }: Props) {
   const places = week.map(({ date, name }) => ({ value: date, name }))
   const row = { state, zone, submit, selection, isCard: true }
 
-  function move(id: string, to: string) {
+  async function move(id: string, to: string): Promise<void> {
     const task = state.tasks.find((one) => one.id === id)
     if (task === undefined) return
     const shownOn = week.find(({ due }) => due.some((one) => one.id === id))?.date
-    if (shownOn !== to) submit(moveDue(task, to, zone, shownOn))
+    if (shownOn !== to) await save(moveDue(task, to, zone, shownOn))
   }
 
   return (
@@ -73,9 +74,7 @@ export function WeekScreen({ household, state, zone, submit, notices }: Props) {
       {state.isCalendarInTrouble && <p>The calendar could not be read just now.</p>}
       <BulkBar selection={selection} state={state} zone={zone} submit={submit} />
       <Dragging
-        onDrop={(id, { place }) => {
-          move(id, place)
-        }}
+        onDrop={(id, { place }) => move(id, place)}
       >
         <div className="days" style={withVariables({ '--n': DAYS.length })}>
           {week.map(({ date, isToday, name, dayAndMonth, late, due, done, events }) => (
@@ -111,7 +110,7 @@ export function WeekScreen({ household, state, zone, submit, notices }: Props) {
                     place={due.includes(task) ? date : 'late'}
                     places={places}
                     onMove={(to) => {
-                      move(task.id, to)
+                      void move(task.id, to)
                     }}
                   />
                 ))}

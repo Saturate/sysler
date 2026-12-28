@@ -29,7 +29,7 @@ button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
 .day{min-width:0}
 @container (max-width:640px){.side{display:none!important}.tabs{display:flex}.next{display:block}}
 
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 a{color:inherit;text-decoration:none}
 .app[data-mode=light]{color-scheme:light}
 .app[data-mode=dark]{color-scheme:dark}
@@ -90,8 +90,22 @@ a{color:inherit;text-decoration:none}
 .day .adding .add,.column .adding .add{margin:0}
 .day .add::placeholder{opacity:1}
 .movable{position:relative;cursor:grab}
-.movable.before::before,.movable.after::before{content:"";position:absolute;left:0;right:0;top:-6px;border-top:3px solid var(--accent);border-radius:3px}
-.movable.after::before{top:auto;bottom:-6px}
+.task.movable{translate:0 calc(var(--shift,0)*(var(--h,0px) + var(--between,0px)))}
+.column.movable{cursor:auto;translate:calc(var(--shift,0)*(var(--w,0px) + var(--gap,0px))) 0}
+.shifting{transition:translate .2s cubic-bezier(.2,.8,.3,1)}
+.grip{position:relative;cursor:grab;touch-action:pan-x pan-y}
+.grip .handle{right:0;top:0}
+.grip:hover .handle{opacity:1}
+.movable:hover .grip:not(:hover) .handle:not(:focus-visible){opacity:0}
+[data-dnd-dragging]:not([data-dnd-placeholder]){cursor:grabbing;transition:box-shadow .15s}
+.task[data-dnd-dragging]:not([data-dnd-dropping]){box-shadow:0 0 0 1px var(--accent),0 14px 30px -8px #0007}
+.column[data-dnd-dragging]{background:none;overflow:visible;color:var(--ink)}
+.column[data-dnd-dragging]:not([data-dnd-dropping])::before{content:"";position:absolute;z-index:-1;inset:-10px;border-radius:10px;background:var(--held);box-shadow:0 0 0 1px var(--accent),0 18px 40px #0007}
+:root{view-transition-name:none}
+main{view-transition-name:screen}
+.headline h1{view-transition-name:opened-task}
+::view-transition{pointer-events:none}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.2s}
 .column{padding-bottom:56px}
 .moving{display:flex;align-items:center;gap:2px;margin-left:auto}
 .handle{position:absolute;right:34px;top:8px;border-radius:6px;background:var(--card);opacity:0;display:grid;place-items:center;width:28px;height:32px;color:var(--soft);cursor:grab;touch-action:none}

@@ -1,7 +1,10 @@
 import { Accessibility, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom'
 import { DragDropProvider, useDraggable, useDragOperation, useDroppable } from '@dnd-kit/react'
-import type { ReactNode } from 'react'
+import { createContext, type CSSProperties, type ReactNode, type Ref, useContext, useMemo, useState } from 'react'
 import { OnePlaceAtATime } from './arrowKeys'
+import { isSameOrder, type Order, shiftsFor, type Spot } from './makingRoom'
+import { overItsRestingPlace } from './restingPlace'
+import { withVariables } from './style'
 
 const BEHIND_ITS_CARDS = 1
 const MOUSE_PX = 5
@@ -9,14 +12,12 @@ const TOUCH_MS = 250
 const TOUCH_TOLERANCE_PX = 8
 const CONTROLS = 'button:not([data-handle]), input, select, textarea'
 
-export interface Spot {
-  readonly place: string
-  readonly before?: string
-}
+type Kind = 'card' | 'column'
 
 const sensors = [
   PointerSensor.configure({
-    activatorElements: (source) => [source.element, source.handle],
+    activatorElements: (source) =>
+      source.type === 'column' ? [source.handle?.closest('h2') ?? undefined] : [source.element, source.handle],
     preventActivation: ({ target }) => target instanceof Element && target.closest(CONTROLS) !== null,
     activationConstraints: ({ pointerType }) =>
       pointerType === 'touch'
@@ -65,68 +66,171 @@ const spoken: NonNullable<ConstructorParameters<typeof Accessibility>[1]> = {
   },
 }
 
+interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+interface Room {
+  readonly shifts: ReturnType<typeof shiftsFor>
+  readonly isMoving: boolean
+  readonly size: Size
+}
+
+const NO_SIZE: Size = { width: 0, height: 0 }
+const NO_SHIFTS: Room['shifts'] = new Map()
+const MakingRoom = createContext<Room>({ shifts: NO_SHIFTS, isMoving: false, size: NO_SIZE })
+
+type LetGo = { readonly in: Order } | 'put back'
+
+function spotOf(target: Data): Spot | undefined {
+  const [place, before] = [textIn(target, 'place'), textIn(target, 'before')]
+  if (place === undefined) return undefined
+  return before === undefined ? { place } : { place, before }
+}
+
 interface ProviderProps {
-  readonly onDrop: (task: string, spot: Spot) => void
+  readonly order?: Order
+  readonly onDrop: (id: string, spot: Spot) => Promise<void>
   readonly children: ReactNode
 }
 
-export function Dragging({ onDrop, children }: ProviderProps) {
+const UNORDERED: Order = []
+
+export function Dragging({ order = UNORDERED, onDrop, children }: ProviderProps) {
+  const [size, setSize] = useState(NO_SIZE)
+  const [letGo, setLetGo] = useState<LetGo>()
   return (
     <DragDropProvider
       sensors={sensors}
       plugins={(defaults) => [...defaults, Accessibility.configure(spoken)]}
-      onDragEnd={({ operation: { source, target }, canceled }) => {
-        const place = textIn(target?.data, 'place')
-        if (canceled || source === null || place === undefined) return
-        const before = textIn(target?.data, 'before')
-        if (before === String(source.id)) return
-        onDrop(String(source.id), before === undefined ? { place } : { place, before })
+      onDragStart={({ operation: { source } }) => {
+        setLetGo(undefined)
+        const { width, height } = source?.element?.getBoundingClientRect() ?? NO_SIZE
+        setSize({ width, height })
+      }}
+      onDragEnd={(event) => {
+        const { source, target } = event.operation
+        const spot = spotOf(target?.data)
+        if (event.canceled || source === null || spot === undefined || spot.before === String(source.id)) {
+          setLetGo('put back')
+          return
+        }
+        setLetGo({ in: order })
+        const held = event.suspend()
+        void onDrop(String(source.id), spot).finally(() => {
+          held.resume()
+        })
       }}
     >
-      {children}
+      <RoomFor order={order} size={size} letGo={letGo}>
+        {children}
+      </RoomFor>
     </DragDropProvider>
   )
+}
+
+interface RoomProps {
+  readonly order: Order
+  readonly size: Size
+  readonly letGo: LetGo | undefined
+  readonly children: ReactNode
+}
+
+function RoomFor({ order, size, letGo, children }: RoomProps) {
+  const { source, target } = useDragOperation()
+  const [moving, spot] = [source?.id, spotOf(target?.data)]
+  const [place, before] = [spot?.place, spot?.before]
+  const room = useMemo((): Room => {
+    const hasLanded = typeof letGo === 'object' && !isSameOrder(letGo.in, order)
+    if (moving === undefined || hasLanded) return { shifts: NO_SHIFTS, isMoving: false, size }
+    const isOnItsWay = place !== undefined && letGo !== 'put back'
+    const to = isOnItsWay && (before === undefined ? { place } : { place, before })
+    return { shifts: to ? shiftsFor(order, String(moving), to) : NO_SHIFTS, isMoving: true, size }
+  }, [order, size, letGo, moving, place, before])
+  return <MakingRoom value={room}>{children}</MakingRoom>
 }
 
 interface PlaceProps {
   readonly place: string
   readonly name: string
   readonly className: string
+  readonly sectionRef?: (element: HTMLElement | null) => void
+  readonly style?: CSSProperties
+  readonly slides?: string
+  readonly lands?: boolean
   readonly children: ReactNode
 }
 
-export function DropPlace({ place, name, className, children }: PlaceProps) {
+export function DropPlace({ place, name, className, sectionRef, style, slides, lands, children }: PlaceProps) {
   const { ref, isDropTarget } = useDroppable({
     id: `place:${place}`,
     data: { place, name },
+    accept: 'card',
     collisionPriority: BEHIND_ITS_CARDS,
   })
   return (
-    <section ref={ref} aria-label={name} className={isDropTarget ? `${className} over` : className}>
+    <section
+      ref={(element) => {
+        ref(element)
+        sectionRef?.(element)
+      }}
+      aria-label={name}
+      className={isDropTarget ? `${className} over` : className}
+      style={style}
+      data-slides={slides}
+      data-lands={lands === true ? '' : undefined}
+    >
       {children}
     </section>
   )
 }
 
-interface CardOptions {
+interface Options {
+  readonly kind: Kind
   readonly id: string
   readonly name: string
   readonly place: string
   readonly index: number | undefined
 }
 
-export function useCard({ id, name, place, index }: CardOptions) {
+export function useMovable({ kind, id, name, place, index }: Options) {
   const data = { name, place, index, before: id }
   const { source } = useDragOperation()
-  const { ref: dragRef, handleRef } = useDraggable({ id, data })
-  const { ref: dropRef, isDropTarget } = useDroppable({ id: `card:${id}`, data, disabled: index === undefined })
+  const { shifts, isMoving, size } = useContext(MakingRoom)
+  const { ref: dragRef, handleRef } = useDraggable({ id, type: kind, data })
+  const { ref: dropRef, isDropTarget } = useDroppable({
+    id: `${kind}:${id}`,
+    data,
+    accept: kind,
+    disabled: index === undefined,
+    collisionDetector: overItsRestingPlace,
+  })
   const isOverAnother = isDropTarget && source?.id !== id
+  const dropSide = isOverAnother ? (isBelowSource(source?.data, data) ? 'after' : 'before') : ''
+  const shift = shifts.get(id) ?? 0
   return {
     handleRef,
-    dropSide: isOverAnother ? (isBelowSource(source?.data, data) ? 'after' : 'before') : undefined,
+    className: `movable ${isMoving ? 'shifting' : ''} ${dropSide}`,
+    style: withVariables(shift === 0 ? {} : { '--shift': shift, '--w': `${size.width}px`, '--h': `${size.height}px` }),
     ref: (element: HTMLElement | null) => {
       dragRef(element)
       dropRef(element)
     },
   }
+}
+
+interface HandleProps {
+  readonly handleRef: Ref<HTMLButtonElement>
+  readonly label: string
+}
+
+export function Handle({ handleRef, label }: HandleProps) {
+  return (
+    <button type="button" ref={handleRef} className="handle" data-handle aria-label={label}>
+      <svg viewBox="0 0 10 16" aria-hidden="true">
+        {[3, 8, 13].flatMap((y) => [2.5, 7.5].map((x) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.3" />))}
+      </svg>
+    </button>
+  )
 }

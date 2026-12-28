@@ -3,6 +3,7 @@ import type { EventList, Task } from '../api/schema'
 import type { Household, HouseholdState } from '../device/household'
 import { calendarColours } from '../look/colours'
 import { useLook } from '../look/look'
+import { isCalm } from '../parts/calm'
 import { BulkBar } from '../parts/BulkBar'
 import { clock, isOnDay, weekdayAndDate } from '../parts/dates'
 import { useSelection } from '../parts/selection'
@@ -104,7 +105,7 @@ function Section({ title, tasks, children }: SectionProps) {
   const open = openIn(tasks)
   return (
     <section aria-label={title}>
-      <h2>
+      <h2 data-slides={`heading ${title}`}>
         {title}
         {open > 0 && (
           <span className="count" aria-hidden="true">
@@ -146,8 +147,7 @@ function NextEvent({ list, day, time, mode }: NextEventProps) {
       className="next"
       style={withVariables({ '--c': fill, '--ce': edge })}
       onClick={() => {
-        const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
-        document.getElementById('calendar')?.scrollIntoView({ behavior: isCalm ? 'auto' : 'smooth' })
+        document.getElementById('calendar')?.scrollIntoView({ behavior: isCalm() ? 'auto' : 'smooth' })
       }}
     >
       {clock(next.starts.time)} {next.is_private ? 'Busy' : (next.title ?? 'No title')}

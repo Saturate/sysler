@@ -2,6 +2,7 @@
 [data-theme=freesia][data-mode=dark]{--late:#f0a08f;--bg:#23261b;--card:#2b2f22;--ink:#f1ecd9;--soft:#b5b196;--line:#4a4d3a;--accent:#d6bd74;--plant:#e9e2c4}
 [data-theme=freesia]{
  display:grid;grid-template-columns:190px minmax(0,1fr);align-content:stretch;
+ --between:11px;--gap:26px;--held:var(--bg);
  .plant{position:absolute;z-index:-1;background:var(--plant);-webkit-mask:url(./freesia.webp) center/contain no-repeat;mask:url(./freesia.webp) center/contain no-repeat;aspect-ratio:2440/3080;pointer-events:none}
  .side{padding:38px 0 0 32px}
  .side a{display:block;padding:7px 0;color:var(--soft)}

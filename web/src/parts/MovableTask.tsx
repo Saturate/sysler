@@ -1,9 +1,9 @@
 import type { ComponentProps } from 'react'
 import { Pick } from './BulkBar'
-import { useCard } from './dragging'
+import { Handle, useMovable } from './dragging'
 import { mayEdit, TaskRow } from './TaskRow'
 
-type RowProps = Omit<ComponentProps<typeof TaskRow>, 'rowRef' | 'rowClass' | 'children'>
+type RowProps = Omit<ComponentProps<typeof TaskRow>, 'rowRef' | 'rowClass' | 'rowStyle' | 'lands' | 'children'>
 
 interface Props extends RowProps {
   readonly place: string
@@ -20,15 +20,11 @@ export function MovableTask({ place, index, places, onMove, ...row }: Props) {
 
 function Movable({ place, index, places, onMove, ...row }: Props) {
   const { task } = row
-  const { ref, handleRef, dropSide = '' } = useCard({ id: task.id, name: task.title, place, index })
+  const { ref, handleRef, className, style } = useMovable({ kind: 'card', id: task.id, name: task.title, place, index })
   return (
-    <TaskRow {...row} rowRef={ref} rowClass={`movable ${dropSide}`}>
+    <TaskRow {...row} rowRef={ref} rowClass={className} rowStyle={style} lands>
       <div className="moving">
-        <button type="button" ref={handleRef} className="handle" data-handle aria-label={`Drag ${task.title}`}>
-          <svg viewBox="0 0 10 16" aria-hidden="true">
-            {[3, 8, 13].flatMap((y) => [2.5, 7.5].map((x) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.3" />))}
-          </svg>
-        </button>
+        <Handle handleRef={handleRef} label={`Drag ${task.title}`} />
         <span className="mover">
           <svg viewBox="0 0 16 10" aria-hidden="true">
             {[3, 8, 13].map((x) => (

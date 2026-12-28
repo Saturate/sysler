@@ -1,16 +1,18 @@
 import { useState } from 'react'
 
+const FRESH_MS = 1500
 const PETALS = [0, 1, 2, 3, 4, 5]
 
 interface Props {
   readonly label: string
   readonly isDone: boolean
+  readonly doneAt?: string | undefined
   readonly isDisabled?: boolean
   readonly onChange: (isDone: boolean) => void
 }
 
-export function Tick({ label, isDone, isDisabled = false, onChange }: Props) {
-  const [isFresh, setIsFresh] = useState(false)
+export function Tick({ label, isDone, doneAt, isDisabled = false, onChange }: Props) {
+  const [isFresh, setIsFresh] = useState(() => doneAt !== undefined && Date.now() - Date.parse(doneAt) < FRESH_MS)
   return (
     <button
       type="button"

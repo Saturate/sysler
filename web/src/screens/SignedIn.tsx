@@ -6,6 +6,7 @@ import type { Household } from '../device/household'
 import type { ReminderChannels } from '../device/reminderChannels'
 import { useHousehold } from '../device/useHousehold'
 import { whatWasDone } from '../device/whatWasDone'
+import type { Submit } from '../parts/TaskRow'
 import { BoardScreen } from './BoardScreen'
 import { NewProjectScreen } from './NewProjectScreen'
 import { ProjectScreen } from './ProjectScreen'
@@ -51,26 +52,28 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
     }
   }, [done])
 
-  function submit(...actions: readonly Action[]) {
+  async function save(...actions: readonly Action[]): Promise<void> {
     const what = whatWasDone(actions, [...state.tasks, ...state.trash])
     setRefusal(undefined)
     setDone(undefined)
-    household.submit(...actions).then(
-      (reply) => {
-        if (reply.result === 'refused') {
-          setRefusal(`That was not done: ${explain(reply.why)}.`)
-          return
-        }
-        const ids = reply.ids.filter((_, position) => {
-          const action = actions[position]
-          return action !== undefined && 'task' in action
-        })
-        if (what !== undefined) setDone({ what, ids })
-      },
-      () => {
-        setRefusal('This device could not save the change. Check that it has free space.')
-      },
-    )
+    try {
+      const reply = await household.submit(...actions)
+      if (reply.result === 'refused') {
+        setRefusal(`That was not done: ${explain(reply.why)}.`)
+        return
+      }
+      const ids = reply.ids.filter((_, position) => {
+        const action = actions[position]
+        return action !== undefined && 'task' in action
+      })
+      if (what !== undefined) setDone({ what, ids })
+    } catch {
+      setRefusal('This device could not save the change. Check that it has free space.')
+    }
+  }
+
+  const submit: Submit = (...actions) => {
+    void save(...actions)
   }
 
   const notices = (
@@ -109,7 +112,7 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
         <TodayScreen household={household} state={state} zone={zone} submit={submit} notices={notices} />
       )}
       {route.screen === 'week' && (
-        <WeekScreen household={household} state={state} zone={zone} submit={submit} notices={notices} />
+        <WeekScreen household={household} state={state} zone={zone} submit={submit} save={save} notices={notices} />
       )}
       {route.screen === 'board' && (
         <BoardScreen
@@ -118,6 +121,7 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
           state={state}
           zone={zone}
           submit={submit}
+          save={save}
           explain={setRefusal}
           notices={notices}
         />

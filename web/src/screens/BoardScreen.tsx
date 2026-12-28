@@ -2,19 +2,21 @@ import { type ReactNode, useState } from 'react'
 import type { Project, Task } from '../api/schema'
 import type { Household, HouseholdState } from '../device/household'
 import { BulkBar } from '../parts/BulkBar'
-import { Dragging, DropPlace, type Spot } from '../parts/dragging'
+import { Dragging, DropPlace, Handle, useMovable } from '../parts/dragging'
+import type { Spot } from '../parts/makingRoom'
 import { MovableTask } from '../parts/MovableTask'
 import { QuickAdd } from '../parts/QuickAdd'
 import { useSelection } from '../parts/selection'
 import { withVariables } from '../parts/style'
-import { mayEdit, type Submit, TaskRow } from '../parts/TaskRow'
+import { mayEdit, type Save, type Submit, TaskRow } from '../parts/TaskRow'
 import { useClock } from '../parts/useClock'
 import { Page } from './Page'
-import { type Lane, lanesOf, placeCards, spotIn } from './placing'
+import { type Lane, lanesOf, moveColumn, placeCards, spotIn } from './placing'
 import { addressOf } from './route'
 
 const DONE_SHOWN = 10
 const NO_COLUMN = 'none'
+const COLUMNS = 'columns'
 const NO_ROOM = 'There is no room left between those cards. Move one of them first.'
 
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
   readonly state: HouseholdState
   readonly zone: string
   readonly submit: Submit
+  readonly save: Save
   readonly explain: (trouble: string) => void
   readonly notices: ReactNode
 }
@@ -75,7 +78,7 @@ export function BoardScreen({ id, ...rest }: Props) {
 
 const keyOf = ({ column }: Lane) => column ?? NO_COLUMN
 
-function ProjectBoard({ project, household, state, zone, submit, explain }: Omit<Props, 'id'> & { project: Project }) {
+function ProjectBoard({ project, household, state, zone, submit, save, explain }: Omit<Props, 'id'> & { project: Project }) {
   const { day } = useClock(zone)
   const selection = useSelection()
   const [isAllDoneShown, setIsAllDoneShown] = useState(false)
@@ -85,15 +88,30 @@ function ProjectBoard({ project, household, state, zone, submit, explain }: Omit
   const isEditable = mayEdit(state, project.id) && !project.archived
   const row = { state, day, zone, submit, selection, isProjectShown: false, isCard: true }
 
-  function move(chosen: readonly Task[], { place, before }: Spot) {
+  async function move(chosen: readonly Task[], { place, before }: Spot): Promise<void> {
     const lane = lanes.find((one) => keyOf(one) === place)
     if (lane === undefined) return
     const tasks = lanes.flatMap(({ open, done }) => [...open, ...done]).filter((task) => chosen.includes(task))
     const { others, position } = spotIn(lane.open, tasks, before)
     const actions = placeCards(tasks, lane.column, others, position, new Date().toISOString())
     if (actions === undefined) explain(NO_ROOM)
-    else submit(...actions)
+    else await save(...actions)
   }
+
+  async function drop(id: string, spot: Spot): Promise<void> {
+    if (spot.place === COLUMNS) {
+      const ids = named.map((column) => column.id)
+      await save(...moveColumn(project, ids.indexOf(id), ids.indexOf(spot.before ?? id)))
+      return
+    }
+    const task = state.tasks.find((one) => one.id === id)
+    if (task !== undefined) await move([task], spot)
+  }
+
+  const order = [
+    ...lanes.map((lane) => ({ place: keyOf(lane), items: lane.open.map((task) => task.id) })),
+    { place: COLUMNS, items: named.map((column) => column.id) },
+  ]
 
   function atTheEndOf(lane: Lane) {
     const { columns, done_column } = project.board
@@ -104,12 +122,7 @@ function ProjectBoard({ project, household, state, zone, submit, explain }: Omit
   }
 
   return (
-    <Dragging
-      onDrop={(id, spot) => {
-        const task = state.tasks.find((one) => one.id === id)
-        if (task !== undefined) move([task], spot)
-      }}
-    >
+    <Dragging order={order} onDrop={drop}>
       {isEditable && (
         <BulkBar
           selection={selection}
@@ -118,21 +131,18 @@ function ProjectBoard({ project, household, state, zone, submit, explain }: Omit
           submit={submit}
           columns={named}
           onColumn={(tasks, place) => {
-            move(tasks, { place })
+            void move(tasks, { place })
           }}
         />
       )}
       <div className="board" style={withVariables({ '--n': lanes.length })}>
         {lanes.map((lane) => (
-          <DropPlace key={keyOf(lane)} place={keyOf(lane)} name={lane.name} className="column">
-            <h2>
-              {lane.name}
-              {lane.open.length > 0 && (
-                <span className="count" aria-hidden="true">
-                  {lane.open.length}
-                </span>
-              )}
-            </h2>
+          <Column
+            key={keyOf(lane)}
+            lane={lane}
+            index={named.findIndex((column) => column.id === lane.column)}
+            isMovable={isEditable && lane.column !== null && named.length > 1 && !selection.isOn}
+          >
             {isEditable && lane.column !== project.board.done_column && (
               <QuickAdd
                 household={household}
@@ -155,7 +165,7 @@ function ProjectBoard({ project, household, state, zone, submit, explain }: Omit
                   index={index}
                   places={places}
                   onMove={(place) => {
-                    move([task], { place })
+                    void move([task], { place })
                   }}
                 />
               ))}
@@ -174,9 +184,57 @@ function ProjectBoard({ project, household, state, zone, submit, explain }: Omit
                 Show all {lane.done.length} that are done
               </button>
             )}
-          </DropPlace>
+          </Column>
         ))}
       </div>
     </Dragging>
+  )
+}
+
+interface ColumnProps {
+  readonly lane: Lane
+  readonly index: number
+  readonly isMovable: boolean
+  readonly children: ReactNode
+}
+
+function Column({ isMovable, ...column }: ColumnProps) {
+  return isMovable ? (
+    <MovableColumn {...column} />
+  ) : (
+    <DropPlace place={keyOf(column.lane)} name={column.lane.name} className="column" slides={keyOf(column.lane)}>
+      <h2>
+        <ColumnName lane={column.lane} />
+      </h2>
+      {column.children}
+    </DropPlace>
+  )
+}
+
+function MovableColumn({ lane, index, children }: Omit<ColumnProps, 'isMovable'>) {
+  const { name } = lane
+  const id = keyOf(lane)
+  const { ref, handleRef, className, style } = useMovable({ kind: 'column', id, name, place: COLUMNS, index })
+  return (
+    <DropPlace place={id} name={name} className={`column ${className}`} sectionRef={ref} style={style} slides={id} lands>
+      <h2 className="grip">
+        <ColumnName lane={lane} />
+        <Handle handleRef={handleRef} label={`Drag the column ${name}`} />
+      </h2>
+      {children}
+    </DropPlace>
+  )
+}
+
+function ColumnName({ lane }: { readonly lane: Lane }) {
+  return (
+    <>
+      {lane.name}
+      {lane.open.length > 0 && (
+        <span className="count" aria-hidden="true">
+          {lane.open.length}
+        </span>
+      )}
+    </>
   )
 }

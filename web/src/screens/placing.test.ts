@@ -2,7 +2,7 @@ import { beforeAll, expect, it } from 'vitest'
 import type { Project, Task } from '../api/schema'
 import { exampleTask } from '../parts/exampleTask'
 import { loadRulesFromDisk } from '../rules/story'
-import { lanesOf, placeCards, spotIn } from './placing'
+import { inRankOrder, lanesOf, moveColumn, placeCards, spotIn } from './placing'
 
 const NOW = '2027-01-05T10:00:00Z'
 
@@ -95,4 +95,17 @@ it.each([
 ])('drops %s on %s where the line shows it: after a card below it, before any other', (moved, target, order) => {
   const { others, position } = spotIn(FRESH, [card(moved)], target)
   expect(others.map(({ id }) => id).toSpliced(position, 0, moved).join('')).toBe(order)
+})
+
+it.each([
+  [0, 2, 'bca'],
+  [2, 0, 'cab'],
+  [1, 2, 'acb'],
+  [1, 1, 'abc'],
+])('moves the column at %i to %i', (from, to, order) => {
+  const columns = { a: { name: 'A', rank: 'b' }, b: { name: 'B', rank: 'c' }, c: { name: 'C', rank: 'd' } }
+  const moved = moveColumn(board(columns), from, to).flatMap((action) =>
+    action.type === 'move_column' ? [[action.column, { name: '', rank: action.rank.to }] as const] : [],
+  )
+  expect(inRankOrder({ ...columns, ...Object.fromEntries(moved) }).map(([id]) => id).join('')).toBe(order)
 })

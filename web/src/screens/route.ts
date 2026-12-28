@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { changeScreen } from './changeScreen'
 
 export type Route =
   | { readonly screen: 'today' | 'week' | 'search' | 'settings' | 'trash' | 'new-project' }
@@ -47,9 +48,20 @@ export function routeAt(hash: string): Route {
 }
 
 function subscribe(listener: () => void): () => void {
-  addEventListener('hashchange', listener)
+  let isAnimatedByTheBrowser = false
+  const onPop = ({ hasUAVisualTransition }: PopStateEvent) => {
+    isAnimatedByTheBrowser = hasUAVisualTransition
+  }
+  const onChange = ({ oldURL, newURL }: HashChangeEvent) => {
+    if (isAnimatedByTheBrowser || oldURL === '') listener()
+    else changeScreen(listener, new URL(oldURL).hash, new URL(newURL).hash)
+    isAnimatedByTheBrowser = false
+  }
+  addEventListener('popstate', onPop)
+  addEventListener('hashchange', onChange)
   return () => {
-    removeEventListener('hashchange', listener)
+    removeEventListener('popstate', onPop)
+    removeEventListener('hashchange', onChange)
   }
 }
 

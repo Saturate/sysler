@@ -95,3 +95,17 @@ export function placeCards(
   }
   return undefined
 }
+
+export function moveColumn(project: Project, from: number, to: number): readonly Action[] {
+  const ordered = inRankOrder(project.board.columns)
+  const moved = ordered[from]
+  const ranks = ranksBetween(ordered.length)
+  if (moved === undefined || ranks === undefined || from === to) return []
+  const after = ordered.toSpliced(from, 1).toSpliced(to, 0, moved)
+  return after.flatMap(([column, { rank }], index) => {
+    const next = ranks[index] ?? rank
+    return next === rank
+      ? []
+      : [{ type: 'move_column', project: project.id, column, rank: { seen: rank, to: next } } as const]
+  })
+}

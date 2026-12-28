@@ -4,6 +4,7 @@
  --work:#17233d;--worke:#4b7be0;--yours:#251c3b;--yourse:#8a63dc;--family:#112c22;--familye:#22a273}
 [data-theme=clementine]{
  display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;
+ --between:7px;--gap:18px;--held:var(--panel);
  .plant,.flower{display:none}
  .side{display:flex;align-items:center;gap:3px;padding:9px 14px}
  .side a{padding:7px 12px;border-radius:7px;color:var(--soft);display:flex;align-items:center;gap:8px}
@@ -35,6 +36,9 @@
  .tick{width:19px;height:19px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--soft) 75%,var(--card));margin-top:1px;color:var(--card)}
  .headline .tick{margin-top:5px}
  .check{width:10px;fill:none;stroke:currentColor;stroke-width:2.4;opacity:0}
+ .tick.fresh{position:relative;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+ .tick.fresh .check path{stroke-dasharray:13;animation:draw .28s .08s ease-out backwards}
+ .tick.fresh::after{content:"";position:absolute;inset:-9px;border-radius:50%;pointer-events:none;opacity:0;background:repeating-conic-gradient(var(--fill) 0 34deg,#0000 34deg 45deg);-webkit-mask:radial-gradient(closest-side,#0000 62%,#000 64%);mask:radial-gradient(closest-side,#0000 62%,#000 64%);animation:segments .55s ease-out}
  .tick[aria-checked=true]{background:var(--ok);border-color:var(--ok)}.tick[aria-checked=true] .check{opacity:1}
  .steps{margin-top:6px}.steps li{gap:8px;padding:2px 0}.steps .name{font-weight:400;font-size:0.8438rem;color:var(--soft)}
  .steps .tick{width:15px;height:15px;margin:0}.steps .check{width:8px}
@@ -62,6 +66,9 @@
  .tabs{background:var(--frame);justify-content:space-around;padding-bottom:5px}
  .tabs a{padding:13px 14px 15px;color:var(--soft)}.tabs [aria-current]{color:var(--accent);font-weight:600}
 }
+@keyframes pop{from{transform:scale(.6)}}
+@keyframes draw{from{stroke-dashoffset:13}}
+@keyframes segments{from{opacity:1;transform:scale(.45) rotate(-30deg)}to{opacity:0;transform:scale(1.15)}}
 @container (max-width:980px){[data-theme=clementine]{.view{grid-template-columns:minmax(0,1fr) 270px}}}
 @container (max-width:640px){[data-theme=clementine]{grid-template-rows:minmax(0,1fr) auto;
  main{margin:7px 7px 0}.view{display:block;overflow:auto}.list{padding:20px 15px 16px;overflow:visible}

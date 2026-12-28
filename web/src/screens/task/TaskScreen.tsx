@@ -157,7 +157,7 @@ function Checklist({ task, isDisabled, submit }: PartProps) {
       <h2 className="apart">Checklist</h2>
       <ul className="steps">
         {task.checklist.map(({ id, text, done }) => (
-          <li key={id} className={done ? 'done' : ''}>
+          <li key={id} className={done ? 'done' : ''} data-slides={id}>
             <Tick
               label={text}
               isDone={done}

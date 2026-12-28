@@ -1,4 +1,5 @@
 import { KeyboardSensor } from '@dnd-kit/dom'
+import { restingPlaceOf } from './restingPlace'
 
 const EDGE_PX = 24
 
@@ -21,7 +22,8 @@ export class OnePlaceAtATime extends KeyboardSensor {
   protected override handleMove(direction: Direction, event: KeyboardEvent): void {
     event.preventDefault()
     const isSideways = direction === 'left' || direction === 'right'
-    const to = isSideways ? this.#inNextPlace(direction) : this.#onNextCard(direction)
+    const isColumn = this.manager.dragOperation.source?.type === 'column'
+    const to = isColumn ? this.#onNextColumn(direction) : isSideways ? this.#inNextPlace(direction) : this.#onNextCard(direction)
     if (to === undefined) return
     this.manager.actions.move({ event, to })
     queueMicrotask(() => {
@@ -34,7 +36,7 @@ export class OnePlaceAtATime extends KeyboardSensor {
     this.manager.collisionObserver.forceUpdate()
   }
 
-  #elements(kind: 'place' | 'card'): Element[] {
+  #elements(kind: 'place' | 'card' | 'column'): Element[] {
     return [...this.manager.registry.droppables]
       .filter(({ id, disabled }) => !disabled && String(id).startsWith(`${kind}:`))
       .flatMap(({ element }) => element ?? [])
@@ -62,13 +64,27 @@ export class OnePlaceAtATime extends KeyboardSensor {
     }
   }
 
+  #onNextColumn(direction: Direction): Point | undefined {
+    if (direction === 'up' || direction === 'down') return undefined
+    const { current } = this.manager.dragOperation.position
+    const columns = this.#elements('column')
+    const next =
+      direction === 'right'
+        ? columns.find((column) => restingPlaceOf(column).left > current.x)
+        : columns.findLast((column) => restingPlaceOf(column).right < current.x)
+    if (next === undefined) return undefined
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const { left, width } = restingPlaceOf(next)
+    return { x: left + width / 2, y: current.y }
+  }
+
   #onNextCard(direction: 'up' | 'down'): Point | undefined {
     const { current } = this.manager.dragOperation.position
     const here = this.#placeUnder(current)
     if (here === undefined) return undefined
     const cards = this.#elements('card')
       .filter((card) => here.contains(card))
-      .map((card) => card.getBoundingClientRect())
+      .map(restingPlaceOf)
     const next =
       direction === 'down'
         ? cards.find(({ top }) => top > current.y)

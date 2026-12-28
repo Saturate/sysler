@@ -7,7 +7,12 @@ function dayFromNow(days: number): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE }).format(Date.now() + days * 86_400_000)
 }
 
+async function untilNothingMoves(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+}
+
 async function middleOf(target: Locator): Promise<{ x: number; y: number }> {
+  await untilNothingMoves(target.page())
   await target.scrollIntoViewIfNeeded()
   const box = await target.boundingBox()
   if (box === null) throw new Error('it is not on the screen')
@@ -22,6 +27,15 @@ async function dragWithMouse(page: Page, from: Locator, to: Locator): Promise<vo
   await page.mouse.move(end.x, end.y, { steps: 12 })
   await expect(to).toHaveClass(/\b(over|before|after)\b/)
   await page.mouse.up()
+}
+
+async function pickUp(page: Page, what: Locator, over: Locator): Promise<void> {
+  const [start, end] = [await middleOf(what), await middleOf(over)]
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 20, start.y + 10, { steps: 4 })
+  await page.mouse.move(end.x, end.y, { steps: 12 })
+  await page.mouse.move(end.x + 1, end.y + 2, { steps: 2 })
 }
 
 const column = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
@@ -201,4 +215,97 @@ test('several tasks change together, and one undo puts them all back', async ({ 
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(titlesIn(todo)).toHaveCount(0)
   await expect(column(page, 'Done').getByRole('checkbox')).toHaveCount(2)
+})
+
+const WATCHED_MS = 900
+
+function placesOf(card: Locator): Promise<readonly { readonly x: number; readonly y: number }[]> {
+  return card.evaluate(async (element, watchedMs) => {
+    const places: { x: number; y: number }[] = []
+    const start = performance.now()
+    while (performance.now() - start < watchedMs) {
+      const { x, y } = element.getBoundingClientRect()
+      places.push({ x, y })
+      await new Promise(requestAnimationFrame)
+    }
+    return places
+  }, WATCHED_MS)
+}
+
+test('the other cards make room, and do not jump when the card is dropped', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await signIn(page, 'allan')
+  const board = await boardWith(request, await bearerOf(page), ['Paint', 'Sand', 'Wax'])
+  await page.goto(`/#/board/${board.project}`)
+  await page.reload()
+  const card = (title: string) =>
+    page.locator('.task:not([data-dnd-placeholder])').filter({ has: page.getByRole('link', { name: title, exact: true }) })
+  await expect(card('Wax')).toBeVisible()
+  await untilNothingMoves(page)
+  const topOf = async (title: string) => (await card(title).boundingBox())?.y ?? 0
+  const [first, second, third] = [await topOf('Paint'), await topOf('Sand'), await topOf('Wax')]
+
+  await pickUp(page, card('Wax'), card('Paint'))
+  await expect.poll(() => topOf('Paint')).toBeCloseTo(second, 0)
+  await expect.poll(() => topOf('Sand')).toBeCloseTo(third, 0)
+
+  const watched = Promise.all([placesOf(card('Paint')), placesOf(card('Wax'))])
+  await page.mouse.up()
+  await expect(titlesIn(column(page, 'To do'))).toHaveText(['Wax', 'Paint', 'Sand'])
+  const [neighbour, dropped] = await watched
+  expect(Math.max(...neighbour.map(({ y }) => Math.abs(y - second)))).toBeLessThan(2)
+  expect(Math.max(...dropped.map(({ y }) => y)), 'it does not go back to where it came from').toBeLessThan(second)
+  expect(await topOf('Wax')).toBeCloseTo(first, 0)
+  await expect(page.locator('[data-dnd-dragging], [data-dnd-placeholder]')).toHaveCount(0)
+})
+
+test('a column moves with the mouse and with the keyboard', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await signIn(page, 'allan')
+  const board = await boardWith(request, await bearerOf(page), ['Paint', 'Sand'])
+  await page.goto(`/#/board/${board.project}`)
+  await page.reload()
+  const names = page.locator('.board > .column:not([data-dnd-placeholder])')
+  const expectOrder = async (...order: readonly string[]) => {
+    await expect.poll(() => names.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')))).toEqual(order)
+  }
+  await expectOrder('To do', 'Doing', 'Done')
+
+  await pickUp(page, column(page, 'To do').getByRole('heading'), column(page, 'Doing').getByRole('heading'))
+  await expect(names.nth(1)).toHaveClass(/after/)
+  await page.mouse.up()
+  await expectOrder('Doing', 'To do', 'Done')
+  await untilNothingMoves(page)
+  await expect(titlesIn(column(page, 'To do'))).toHaveText(['Paint', 'Sand'])
+
+  await page.getByRole('button', { name: 'Drag the column Done' }).focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByText('Picked up Done.')).toBeAttached()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('.column.before')).toHaveCount(1)
+  await page.keyboard.press('Space')
+  await expectOrder('Doing', 'Done', 'To do')
+  await untilNothingMoves(page)
+  await page.reload()
+  await expectOrder('Doing', 'Done', 'To do')
+})
+
+test('a task opens from its card and goes back into it', async ({ page, request }) => {
+  await signIn(page, 'allan')
+  const board = await boardWith(request, await bearerOf(page), ['Paint'])
+  await page.goto(`/#/board/${board.project}`)
+  await page.reload()
+  await untilNothingMoves(page)
+  const names = () =>
+    page.evaluate(() =>
+      document.getAnimations().flatMap(({ effect }) => (effect instanceof KeyframeEffect ? [effect.pseudoElement ?? ''] : [])),
+    )
+  await page.getByRole('link', { name: 'Paint' }).click()
+  await expect.poll(names, { intervals: [10] }).toContain('::view-transition-group(opened-task)')
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Paint')
+  await untilNothingMoves(page)
+  await page.goBack()
+  await expect(page.getByRole('link', { name: 'Paint' })).toBeVisible()
+  await untilNothingMoves(page)
+  expect(await page.locator('.name').evaluateAll((all) => all.map((one) => one.getAttribute('style') ?? '').join(''))).toBe('')
 })
