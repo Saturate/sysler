@@ -38,6 +38,13 @@ async function pickUp(page: Page, what: Locator, over: Locator): Promise<void> {
   await page.mouse.move(end.x + 1, end.y + 2, { steps: 2 })
 }
 
+async function pickUpWithKeys(page: Page, handle: Locator, spoken: string): Promise<void> {
+  await expect(handle, 'a screen reader can hear it').toHaveAttribute('aria-describedby')
+  await handle.focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByText(spoken)).toBeAttached()
+}
+
 const column = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const titlesIn = (place: Locator) => place.locator('.task > .body > .name')
 
@@ -96,9 +103,7 @@ test('a task moves to the next day with the keyboard, and only that one when it 
   const days = page.locator('.day')
   await expect(days.nth(1).getByRole('link', { name: title })).toBeVisible()
 
-  await page.getByRole('button', { name: `Drag ${title}` }).focus()
-  await page.keyboard.press('Space')
-  await expect(page.getByText(`Picked up ${title}.`)).toBeAttached()
+  await pickUpWithKeys(page, page.getByRole('button', { name: `Drag ${title}` }), `Picked up ${title}.`)
   await page.keyboard.press('ArrowRight')
   await expect(days.nth(2)).toHaveClass(/over/)
   await page.keyboard.press('Space')
@@ -117,9 +122,7 @@ test('the arrow keys move a card one place at a time', async ({ page, request })
   await page.reload()
   const card = (title: string) => page.locator('.task:not([data-dnd-placeholder])').filter({ hasText: title })
   const drag = async (title: string, ...steps: readonly (readonly [string, Locator])[]) => {
-    await page.getByRole('button', { name: `Drag ${title}` }).focus()
-    await page.keyboard.press('Space')
-    await expect(page.getByText(`Picked up ${title}.`)).toBeAttached()
+    await pickUpWithKeys(page, page.getByRole('button', { name: `Drag ${title}` }), `Picked up ${title}.`)
     for (const [key, over] of steps) {
       await page.keyboard.press(key)
       await expect(over).toHaveClass(/\b(over|before|after)\b/)
@@ -139,9 +142,7 @@ test('escape puts a card back', async ({ page, request }) => {
   const board = await boardWith(request, await bearerOf(page), ['Paint', 'Sand'])
   await page.goto(`/#/board/${board.project}`)
   await page.reload()
-  await page.getByRole('button', { name: 'Drag Paint' }).focus()
-  await page.keyboard.press('Space')
-  await expect(page.getByText('Picked up Paint.')).toBeAttached()
+  await pickUpWithKeys(page, page.getByRole('button', { name: 'Drag Paint' }), 'Picked up Paint.')
   await page.keyboard.press('ArrowRight')
   await expect(column(page, 'Doing')).toHaveClass(/over/)
   await page.keyboard.press('Escape')
@@ -278,9 +279,7 @@ test('a column moves with the mouse and with the keyboard', async ({ page, reque
   await untilNothingMoves(page)
   await expect(titlesIn(column(page, 'To do'))).toHaveText(['Paint', 'Sand'])
 
-  await page.getByRole('button', { name: 'Drag the column Done' }).focus()
-  await page.keyboard.press('Space')
-  await expect(page.getByText('Picked up Done.')).toBeAttached()
+  await pickUpWithKeys(page, page.getByRole('button', { name: 'Drag the column Done' }), 'Picked up Done.')
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('.column.before')).toHaveCount(1)
   await page.keyboard.press('Space')
@@ -323,9 +322,7 @@ test('a checklist item moves with the mouse and the keyboard, and undo puts it b
   await expect.poll(() => stepsOf(page)).toEqual(['Dry', 'Unplug', 'Rinse'])
   await untilNothingMoves(page)
 
-  await grabber('Dry').focus()
-  await page.keyboard.press('Space')
-  await expect(page.getByText('Picked up Dry.')).toBeAttached()
+  await pickUpWithKeys(page, grabber('Dry'), 'Picked up Dry.')
   await page.keyboard.press('ArrowDown')
   await expect(stepWith(page, 'Unplug')).toHaveClass(/after/)
   await page.keyboard.press('Space')
