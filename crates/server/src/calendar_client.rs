@@ -84,7 +84,7 @@ impl CalendarClient {
             .no_proxy()
             .redirect(Policy::none())
             .pool_max_idle_per_host(0)
-            .user_agent("Sysler")
+            .user_agent("calendar-reader")
             .dns_resolver(Arc::new(names));
         let builder = match settings.only_certificate {
             Some(certificate) => builder.tls_certs_only([certificate]),
