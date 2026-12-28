@@ -1,26 +1,21 @@
-use std::{
-    error::Error,
-    fmt, io,
-    net::{IpAddr, SocketAddr},
-    sync::Arc,
-    time::Duration,
-};
+use std::{error::Error, net::IpAddr, time::Duration};
 
 use reqwest::{
-    Certificate, Client, Response, StatusCode,
-    dns::{Addrs, Name, Resolve, Resolving},
+    Client, Response, StatusCode,
     header::{ACCEPT, LOCATION},
-    redirect::Policy,
 };
 use serde::{Deserialize, Serialize};
-use tokio::{net::lookup_host, time::timeout};
+use tokio::time::timeout;
 use utoipa::ToSchema;
 
-use crate::{calendar_link::CalendarLink, public_address::is_public};
+use crate::{
+    calendar_link::CalendarLink,
+    outside::{NoPublicAddress, OutsideSettings},
+    public_address::is_public,
+};
 
 const LARGEST_FILE: usize = 10 * 1024 * 1024;
 const MOST_REDIRECTS: usize = 5;
-const TIME_LIMIT: Duration = Duration::from_secs(30);
 const FIRST_LINE: &str = "BEGIN:VCALENDAR";
 const LAST_LINE: &str = "END:VCALENDAR";
 
@@ -39,61 +34,17 @@ pub enum Problem {
     NotACalendar,
 }
 
-pub struct FetchSettings {
-    pub names: Arc<dyn Resolve>,
-    pub also_allowed: Option<SocketAddr>,
-    pub only_certificate: Option<Certificate>,
-    pub time_limit: Duration,
-}
-
 #[derive(Clone)]
 pub struct CalendarClient {
     http: Client,
     time_limit: Duration,
 }
 
-struct SystemNames;
-
-struct PublicOnly {
-    names: Arc<dyn Resolve>,
-    also_allowed: Option<SocketAddr>,
-}
-
-#[derive(Debug)]
-struct NoPublicAddress;
-
-impl Default for FetchSettings {
-    fn default() -> Self {
-        Self {
-            names: Arc::new(SystemNames),
-            also_allowed: None,
-            only_certificate: None,
-            time_limit: TIME_LIMIT,
-        }
-    }
-}
-
 impl CalendarClient {
-    pub fn new(settings: FetchSettings) -> Result<Self, reqwest::Error> {
-        let names = PublicOnly {
-            names: settings.names,
-            also_allowed: settings.also_allowed,
-        };
-        let builder = Client::builder()
-            .https_only(true)
-            .no_proxy()
-            .redirect(Policy::none())
-            .pool_max_idle_per_host(0)
-            .user_agent("calendar-reader")
-            .dns_resolver(Arc::new(names));
-        let builder = match settings.only_certificate {
-            Some(certificate) => builder.tls_certs_only([certificate]),
-            None => builder,
-        };
-        Ok(Self {
-            http: builder.build()?,
-            time_limit: settings.time_limit,
-        })
+    pub fn new(settings: OutsideSettings) -> Result<Self, reqwest::Error> {
+        let time_limit = settings.time_limit;
+        let http = settings.client().user_agent("calendar-reader").build()?;
+        Ok(Self { http, time_limit })
     }
 
     pub async fn fetch(&self, link: &CalendarLink) -> Result<String, Problem> {
@@ -175,46 +126,3 @@ fn problem_of(error: &reqwest::Error) -> Problem {
     }
     Problem::NoAnswer
 }
-
-impl Resolve for SystemNames {
-    fn resolve(&self, name: Name) -> Resolving {
-        Box::pin(async move {
-            let found: Addrs = Box::new(
-                lookup_host((name.as_str(), 0))
-                    .await?
-                    .collect::<Vec<_>>()
-                    .into_iter(),
-            );
-            Ok(found)
-        })
-    }
-}
-
-impl Resolve for PublicOnly {
-    fn resolve(&self, name: Name) -> Resolving {
-        let (found, also_allowed) = (self.names.resolve(name), self.also_allowed);
-        Box::pin(async move {
-            let found: Vec<SocketAddr> = found.await?.collect();
-            if found.is_empty() {
-                return Err(io::Error::from(io::ErrorKind::NotFound).into());
-            }
-            let public: Vec<SocketAddr> = found
-                .into_iter()
-                .filter(|address| is_public(address.ip()) || Some(*address) == also_allowed)
-                .collect();
-            if public.is_empty() {
-                return Err(NoPublicAddress.into());
-            }
-            let public: Addrs = Box::new(public.into_iter());
-            Ok(public)
-        })
-    }
-}
-
-impl fmt::Display for NoPublicAddress {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the name has no public address")
-    }
-}
-
-impl Error for NoPublicAddress {}

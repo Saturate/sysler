@@ -8,8 +8,8 @@ use std::{
 
 use jiff::Timestamp;
 use server::{
-    CalendarClient, CalendarFetcher, CalendarKey, Everything, FetchSettings, KeyRefresh, McpUrl,
-    Ntfy, Reminders, SignIn, TrustedIssuer,
+    CalendarClient, CalendarFetcher, CalendarKey, Everything, KeyRefresh, McpUrl, Ntfy,
+    OutsideSettings, Reminders, SignIn, TrustedIssuer,
 };
 use sqlx::PgPool;
 use tokio::{
@@ -97,7 +97,7 @@ async fn serve() -> Result<(), Box<dyn Error>> {
     tracing::info!(address = %listener.local_addr()?, "listening");
     let mut terminate = signal(SignalKind::terminate())?;
     let ntfy = ntfy_from_environment()?;
-    let client = CalendarClient::new(FetchSettings::default())?;
+    let client = CalendarClient::new(OutsideSettings::default())?;
     let fetcher = CalendarFetcher::new(pool.clone(), calendar_key.clone(), client);
     let fetching = tokio::spawn(fetcher.run(LOOK_FOR_CALENDARS_EVERY));
     let reminding = keep_reminding(pool.clone(), ntfy.clone());

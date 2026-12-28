@@ -1,10 +1,11 @@
-use std::{fmt, sync::Arc};
+use std::fmt;
 
-use aws_lc_rs::aead::{AES_256_GCM, Aad, NONCE_LEN, Nonce, RandomizedNonceKey};
 use domain::{CalendarId, UserId};
 use reqwest::Url;
 use serde::Deserialize;
 use utoipa::ToSchema;
+
+use crate::sealing::{CannotOpen, CannotSeal, Seal, key_from};
 
 const LONGEST_LINK: usize = 2048;
 
@@ -22,7 +23,7 @@ pub enum InvalidLink {
 }
 
 #[derive(Clone)]
-pub struct CalendarKey(Arc<RandomizedNonceKey>);
+pub struct CalendarKey(Seal);
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -68,14 +69,8 @@ impl CalendarLink {
 
 impl CalendarKey {
     pub fn new(hexadecimal: &str) -> Result<Self, InvalidKey> {
-        if hexadecimal.len() != 64 || !hexadecimal.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(InvalidKey);
-        }
-        let (first, second) = hexadecimal.split_at(32);
-        let half = |digits| u128::from_str_radix(digits, 16).map_err(|_| InvalidKey);
-        let bytes = [half(first)?.to_be_bytes(), half(second)?.to_be_bytes()].concat();
-        let key = RandomizedNonceKey::new(&AES_256_GCM, &bytes).map_err(|_| InvalidKey)?;
-        Ok(Self(Arc::new(key)))
+        let key = key_from(hexadecimal).ok_or(InvalidKey)?;
+        Seal::new(&key).map(Self).ok_or(InvalidKey)
     }
 
     pub fn seal(
@@ -84,7 +79,9 @@ impl CalendarKey {
         calendar: CalendarId,
         owner: UserId,
     ) -> Result<Vec<u8>, SealError> {
-        self.seal_text(link.0.as_str(), &belonging(Kind::Link, calendar, owner))
+        Ok(self
+            .0
+            .seal(link.0.as_str(), &belonging(Kind::Link, calendar, owner))?)
     }
 
     pub fn seal_file(
@@ -93,7 +90,7 @@ impl CalendarKey {
         calendar: CalendarId,
         owner: UserId,
     ) -> Result<Vec<u8>, SealError> {
-        self.seal_text(file, &belonging(Kind::File, calendar, owner))
+        Ok(self.0.seal(file, &belonging(Kind::File, calendar, owner))?)
     }
 
     pub fn open(
@@ -102,7 +99,9 @@ impl CalendarKey {
         calendar: CalendarId,
         owner: UserId,
     ) -> Result<CalendarLink, SealError> {
-        let link = self.open_text(sealed, &belonging(Kind::Link, calendar, owner))?;
+        let link = self
+            .0
+            .open(sealed, &belonging(Kind::Link, calendar, owner))?;
         CalendarLink::new(&link).map_err(|_| SealError::CannotOpen)
     }
 
@@ -112,30 +111,9 @@ impl CalendarKey {
         calendar: CalendarId,
         owner: UserId,
     ) -> Result<String, SealError> {
-        self.open_text(sealed, &belonging(Kind::File, calendar, owner))
-    }
-
-    fn seal_text(&self, text: &str, belonging: &[u8]) -> Result<Vec<u8>, SealError> {
-        let mut text = text.as_bytes().to_vec();
-        let nonce = self
+        Ok(self
             .0
-            .seal_in_place_append_tag(Aad::from(belonging), &mut text)
-            .map_err(|_| SealError::CannotSeal)?;
-        Ok([nonce.as_ref().as_slice(), &text].concat())
-    }
-
-    fn open_text(&self, sealed: &[u8], belonging: &[u8]) -> Result<String, SealError> {
-        let (nonce, text) = sealed
-            .split_at_checked(NONCE_LEN)
-            .ok_or(SealError::CannotOpen)?;
-        let nonce = Nonce::try_assume_unique_for_key(nonce).map_err(|_| SealError::CannotOpen)?;
-        let mut text = text.to_vec();
-        let text = self
-            .0
-            .open_in_place(nonce, Aad::from(belonging), &mut text)
-            .map_err(|_| SealError::CannotOpen)?;
-        let text = str::from_utf8(text).map_err(|_| SealError::CannotOpen)?;
-        Ok(text.to_owned())
+            .open(sealed, &belonging(Kind::File, calendar, owner))?)
     }
 }
 
@@ -182,6 +160,18 @@ impl fmt::Display for InvalidKey {
 }
 
 impl std::error::Error for InvalidKey {}
+
+impl From<CannotSeal> for SealError {
+    fn from(_: CannotSeal) -> Self {
+        Self::CannotSeal
+    }
+}
+
+impl From<CannotOpen> for SealError {
+    fn from(_: CannotOpen) -> Self {
+        Self::CannotOpen
+    }
+}
 
 impl fmt::Display for SealError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

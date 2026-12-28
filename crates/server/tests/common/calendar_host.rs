@@ -17,7 +17,7 @@ use reqwest::{
     dns::{Addrs, Name, Resolve, Resolving},
 };
 use serde_json::json;
-use server::{CalendarClient, CalendarFetcher, FetchSettings};
+use server::{CalendarClient, CalendarFetcher, OutsideSettings};
 use sqlx::PgPool;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -100,7 +100,7 @@ impl CalendarHost {
     }
 
     pub fn client(&self) -> CalendarClient {
-        CalendarClient::new(FetchSettings {
+        CalendarClient::new(OutsideSettings {
             names: Arc::new(Names(self.shared.clone())),
             also_allowed: Some(self.address),
             only_certificate: Some(Certificate::from_pem(CERTIFICATE).unwrap()),
