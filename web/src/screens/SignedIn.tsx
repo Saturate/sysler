@@ -6,11 +6,15 @@ import type { Household } from '../device/household'
 import { useHousehold } from '../device/useHousehold'
 import { whatWasDone } from '../device/whatWasDone'
 import { BoardScreen } from './BoardScreen'
+import { NewProjectScreen } from './NewProjectScreen'
+import { ProjectScreen } from './ProjectScreen'
 import { useRoute } from './route'
+import { SearchScreen } from './SearchScreen'
 import { SettingsScreen } from './SettingsScreen'
 import { Shell } from './Shell'
 import { TaskScreen } from './task/TaskScreen'
 import { TodayScreen } from './TodayScreen'
+import { TrashScreen } from './TrashScreen'
 import { WeekScreen } from './WeekScreen'
 
 const UNDO_SHOWN_MS = 20_000
@@ -90,7 +94,7 @@ export function SignedIn({ household, zone, notices: fromApp, onSignIn, onSignOu
 
   return (
     <Shell route={route} projects={state.projects}>
-      {route.screen === 'settings' && <SettingsScreen state={state} notices={notices} onSignOut={onSignOut} />}
+      {route.screen === 'settings' && <SettingsScreen household={household} state={state} notices={notices} onSignOut={onSignOut} />}
       {route.screen === 'today' && (
         <TodayScreen household={household} state={state} zone={zone} submit={submit} notices={notices} />
       )}
@@ -107,6 +111,14 @@ export function SignedIn({ household, zone, notices: fromApp, onSignIn, onSignOu
           explain={setRefusal}
           notices={notices}
         />
+      )}
+      {route.screen === 'search' && (
+        <SearchScreen household={household} state={state} zone={zone} submit={submit} notices={notices} />
+      )}
+      {route.screen === 'trash' && <TrashScreen state={state} submit={submit} notices={notices} />}
+      {route.screen === 'new-project' && <NewProjectScreen submit={submit} notices={notices} />}
+      {route.screen === 'project' && (
+        <ProjectScreen key={route.project} id={route.project} state={state} submit={submit} notices={notices} />
       )}
       {route.screen === 'task' && (
         <TaskScreen key={route.task} id={route.task} state={state} zone={zone} submit={submit} notices={notices} />

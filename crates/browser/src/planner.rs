@@ -123,6 +123,10 @@ impl Planner {
         }
     }
 
+    pub fn search(&self, text: &str) -> Vec<&Task> {
+        self.state.viewed_by(self.me).search(text)
+    }
+
     pub fn quick_add(&self, typed: &Typed) -> QuickAddReply {
         let project = typed
             .project

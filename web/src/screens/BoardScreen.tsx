@@ -35,7 +35,14 @@ export function BoardScreen({ id, ...rest }: Props) {
     return (
       <Page name="boards" title="Boards" notices={notices}>
         <h1>{id === undefined ? 'No projects yet' : 'This project is not here'}</h1>
-        {id !== undefined && <p>It was removed, or it is not shared with you.</p>}
+        <p>
+          {id === undefined
+            ? 'A project holds tasks that belong together, like the household or work.'
+            : 'It was removed, or it is not shared with you.'}
+        </p>
+        <p>
+          <a href={addressOf({ screen: 'new-project' })}>Create a project</a>
+        </p>
       </Page>
     )
   }
@@ -55,6 +62,12 @@ export function BoardScreen({ id, ...rest }: Props) {
           ))}
         </nav>
       )}
+      <p className="links">
+        <a href={addressOf({ screen: 'project', project: project.id })}>Project settings</a>
+        <a className="next" href={addressOf({ screen: 'new-project' })}>
+          New project
+        </a>
+      </p>
       <ProjectBoard key={project.id} project={project} {...rest} />
     </Page>
   )

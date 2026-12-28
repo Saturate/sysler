@@ -1,9 +1,10 @@
 import { type Api, dataOf, RequestRefused } from '../api/client'
-import type { Action, Person, Refusal } from '../api/schema'
+import type { Action, Person, Refusal, Task } from '../api/schema'
 import { type DueNow, Planner, type QuickAddReply, type Visible } from '../rules/rules'
 import { SignInNeeded } from '../session/session'
 import type { Device, RefusedChange, SavedEvents } from './device'
 import { addDays, dayIn } from '../parts/dates'
+import { CalendarLinks } from './calendarLinks'
 import { exchange } from './exchange'
 
 export type Link = 'checking' | 'up_to_date' | 'out_of_reach' | 'sign_in_needed' | 'not_allowed' | 'device_trouble'
@@ -55,6 +56,7 @@ function linkAfter(error: unknown): Link {
 export class Household {
   readonly #api: Api
   readonly #device: Device
+  readonly calendars: CalendarLinks
   readonly #zone: string
   readonly #listeners = new Set<() => void>()
   readonly #otherTabs = new BroadcastChannel(CHANGED)
@@ -70,6 +72,7 @@ export class Household {
     this.#api = api
     this.#device = device
     this.#zone = zone
+    this.calendars = new CalendarLinks(api, () => this.readCalendars(0))
     this.#otherTabs.onmessage = () => {
       void this.#reload().catch(() => undefined)
     }
@@ -99,6 +102,10 @@ export class Household {
       window.removeEventListener('online', look)
       document.removeEventListener('visibilitychange', look)
     }
+  }
+
+  search(text: string): readonly Task[] {
+    return this.#planner?.search(text) ?? []
   }
 
   dueOn(day: string, zone: string): DueNow {

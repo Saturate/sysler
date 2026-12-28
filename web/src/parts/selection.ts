@@ -10,6 +10,14 @@ export interface Selection {
 
 const NONE: ReadonlySet<string> = new Set()
 
+export const NOTHING_TO_SELECT: Selection = {
+  isOn: false,
+  ids: NONE,
+  start: () => undefined,
+  stop: () => undefined,
+  toggle: () => undefined,
+}
+
 export function useSelection(): Selection {
   const [ids, setIds] = useState<ReadonlySet<string>>()
   return {

@@ -1,7 +1,8 @@
-import { type ReactNode, type SubmitEvent, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Priority, Project, Task } from '../../api/schema'
 import type { HouseholdState } from '../../device/household'
 import { capitalised } from '../../parts/describe'
+import { AddLine } from '../../parts/AddLine'
 import { EditableText } from '../../parts/EditableText'
 import { mayEdit, type Submit } from '../../parts/TaskRow'
 import { Tick } from '../../parts/Tick'
@@ -12,7 +13,6 @@ import { ReminderFields } from './ReminderFields'
 import { DueFields, RepeatFields } from './WhenFields'
 
 const PRIORITIES = ['high', 'normal', 'low'] as const satisfies readonly Priority[]
-const MAX_CHARS = 500
 
 interface Props {
   readonly id: string
@@ -198,36 +198,6 @@ function Checklist({ task, isDisabled, submit }: PartProps) {
         />
       )}
     </section>
-  )
-}
-
-function AddLine({ label, onAdd }: { readonly label: string; readonly onAdd: (text: string) => void }) {
-  const [text, setText] = useState('')
-  function add(event: SubmitEvent) {
-    event.preventDefault()
-    if (text.trim() === '') return
-    onAdd(text.trim())
-    setText('')
-  }
-  return (
-    <form className="line" onSubmit={add}>
-      <input
-        className="add"
-        aria-label={label}
-        placeholder={label}
-        maxLength={MAX_CHARS}
-        autoComplete="off"
-        value={text}
-        onChange={({ target }) => {
-          setText(target.value)
-        }}
-      />
-      {text.trim() !== '' && (
-        <button type="submit" className="button">
-          Add
-        </button>
-      )}
-    </form>
   )
 }
 

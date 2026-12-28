@@ -56,7 +56,7 @@ async function household(page: Page, request: APIRequestContext): Promise<Home> 
   const board = await boardWith(request, authorization, ['Paint', 'Sand'])
   await page.reload()
   await expect(page.getByRole('checkbox', { name: title })).toBeVisible()
-  return { task, title, places: ['', 'week', `board/${board.project}`, 'settings', `task/${task}`] }
+  return { task, title, places: ['', 'week', 'search', `board/${board.project}`, `project/${board.project}`, 'settings', `task/${task}`] }
 }
 
 async function wear(page: Page, look: string): Promise<void> {
@@ -109,6 +109,10 @@ async function hardToRead(page: Page, leastForText: number, leastForShapes: numb
         const { color } = getComputedStyle(element)
         const text = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.nodeValue)
         const written = text.join('').trim()
+        const isMeantToHide = element.closest('.moving') !== null
+        if (written !== '' && !isMeantToHide && !element.checkVisibility({ opacityProperty: true })) {
+          problems.add(`“${written.slice(0, 30)}” is see-through`)
+        }
         if (written !== '') check(`“${written.slice(0, 30)}” in ${element.className || element.tagName}`, color, element, textLimit)
         if (element.matches('input, textarea, select')) check(`field ${element.className}`, color, element, textLimit)
         if (element.matches('[placeholder]')) {
@@ -149,6 +153,7 @@ for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
         await page.goto(`/#/${place}`)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         const where = `${look} /${place.split('/')[0] ?? ''}`
+        if (place === 'settings') await expect(page.getByRole('button', { name: 'Add the calendar' })).toBeVisible()
         if (place === '') {
           await expect(page.getByText('Choir meeting').last()).toBeVisible()
           await page.getByLabel('Add a task').fill('call Mum friday !high #new')

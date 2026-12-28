@@ -115,3 +115,23 @@ a{color:inherit;text-decoration:none}
 .movable a{-webkit-touch-callout:none}
 .tabs{flex-wrap:wrap}
 .app .tabs a{padding-inline:min(14px,2vw)}
+.rows{list-style:none;margin:8px 0 0;padding:0}
+.rows li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rows .text,.grow{flex:1 1 9rem;min-width:0;width:auto}
+.rows small{display:block;color:var(--soft);font-size:.9em}
+.app .rows select,.app .line select,.app .setting select,.app .setting input,.app .stack input:not([type=checkbox]){min-height:38px;padding:6px 10px;border:1px solid var(--soft);border-radius:6px;background:var(--card);max-width:100%}
+.confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.setting{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:14px}
+.stack{margin-top:18px;max-width:34rem}
+.stack .button{margin-top:14px}
+.stack .setting input{flex:1 1 14rem;min-width:0}
+.option{display:flex;gap:8px;align-items:center;min-height:32px}
+.option input{accent-color:var(--accent);width:18px;height:18px;margin:0}
+.links{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px}
+.rows+.line{flex-wrap:wrap;margin-top:12px}.rows+.line>*{min-width:0}
+.settings .list{max-width:46rem}
+.settings p a,.links a{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:4px}
+.settings h1+.add{margin-top:14px}
+.settings .task+.task{margin-top:10px}
+.stack>p{max-width:none}
+@container (max-width:640px){.rows .text{flex-basis:100%}}

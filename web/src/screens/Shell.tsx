@@ -13,6 +13,7 @@ interface Place {
 const FIRST: readonly Place[] = [
   { name: 'Today', route: { screen: 'today' } },
   { name: 'Week', route: { screen: 'week' } },
+  { name: 'Search', route: { screen: 'search' } },
 ]
 const BOARDS: Route = { screen: 'board', project: undefined }
 const LAST: Place = { name: 'Settings', route: { screen: 'settings' } }
@@ -62,6 +63,7 @@ export function Shell({ route, projects, children }: Props) {
                 <i className="dot" style={withVariables({ '--d': dotColour(id) })} />
               </Link>
             ))}
+          <Link place={{ name: 'New project', route: { screen: 'new-project' } }} at={route} />
           <div className="gap" />
           <Link place={LAST} at={route} />
         </nav>

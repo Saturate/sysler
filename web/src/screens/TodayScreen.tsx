@@ -12,6 +12,7 @@ import { mayEdit, type Submit, TaskRow } from '../parts/TaskRow'
 import { useClock } from '../parts/useClock'
 import { CalendarPanel } from './CalendarPanel'
 import { Page } from './Page'
+import { addressOf } from './route'
 import { hourOf, isAllDay } from './rail'
 import { todayLists } from './todayLists'
 
@@ -60,6 +61,11 @@ export function TodayScreen({ household, state, zone, submit, notices }: Props) 
       ) : (
         <>
           <Progress tasks={[...overdue, ...today]} />
+          {state.projects.length === 0 && (
+            <p>
+              Tasks live in projects. <a href={addressOf({ screen: 'new-project' })}>Create a project</a>
+            </p>
+          )}
           <QuickAdd
             household={household}
             projects={state.projects.filter(({ id, archived }) => !archived && mayEdit(state, id))}

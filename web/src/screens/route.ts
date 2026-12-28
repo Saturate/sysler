@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
 
 export type Route =
-  | { readonly screen: 'today' | 'week' | 'settings' }
+  | { readonly screen: 'today' | 'week' | 'search' | 'settings' | 'trash' | 'new-project' }
   | { readonly screen: 'board'; readonly project: string | undefined }
+  | { readonly screen: 'project'; readonly project: string }
   | { readonly screen: 'task'; readonly task: string }
 
 export function addressOf(route: Route): string {
@@ -10,10 +11,15 @@ export function addressOf(route: Route): string {
     case 'today':
       return '#/'
     case 'week':
+    case 'search':
     case 'settings':
+    case 'trash':
+    case 'new-project':
       return `#/${route.screen}`
     case 'board':
       return route.project === undefined ? '#/board' : `#/board/${route.project}`
+    case 'project':
+      return `#/project/${route.project}`
     case 'task':
       return `#/task/${route.task}`
   }
@@ -23,10 +29,15 @@ export function routeAt(hash: string): Route {
   const [, screen, id = ''] = hash.split('/')
   switch (screen) {
     case 'week':
+    case 'search':
     case 'settings':
+    case 'trash':
+    case 'new-project':
       return { screen }
     case 'board':
       return { screen, project: id === '' ? undefined : id }
+    case 'project':
+      return id === '' ? { screen: 'today' } : { screen, project: id }
     case 'task':
       return id === '' ? { screen: 'today' } : { screen, task: id }
     case undefined:

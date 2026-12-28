@@ -21,6 +21,10 @@ function doneAt({ status }: Task): string {
   return status.state === 'done' ? status.at : ''
 }
 
+export function inRankOrder(columns: Project['board']['columns']) {
+  return byKey(Object.entries(columns), ([id, { rank }]) => `${rank} ${id}`)
+}
+
 export function lanesOf(project: Project, tasks: readonly Task[]): readonly Lane[] {
   const { columns } = project.board
   const here = tasks.filter((task) => task.project === project.id)
@@ -37,7 +41,7 @@ export function lanesOf(project: Project, tasks: readonly Task[]): readonly Lane
       ).toReversed(),
     }
   }
-  const named = byKey(Object.entries(columns), ([id, { rank }]) => `${rank} ${id}`)
+  const named = inRankOrder(columns)
   const elsewhere = lane(null, named.length === 0 ? 'Tasks' : 'Not in a column')
   const isNeeded = named.length === 0 || elsewhere.open.length + elsewhere.done.length > 0
   return [...(isNeeded ? [elsewhere] : []), ...named.map(([id, { name }]) => lane(id, name))]
@@ -57,7 +61,7 @@ export function spotIn(
   return { others, position: comesFromAbove ? found + 1 : found }
 }
 
-function ranksBetween(count: number, left: string | undefined, right: string | undefined): readonly string[] | undefined {
+export function ranksBetween(count: number, left?: string, right?: string): readonly string[] | undefined {
   const ranks: string[] = []
   let last = left
   while (ranks.length < count) {
