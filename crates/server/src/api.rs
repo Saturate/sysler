@@ -58,6 +58,12 @@ const MOST_SEARCH_RESULTS: usize = 100;
 )]
 struct Documentation;
 
+pub fn api_description() -> serde_json::Result<String> {
+    let mut description = Documentation::openapi().to_pretty_json()?;
+    description.push('\n');
+    Ok(description)
+}
+
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct NewAction {

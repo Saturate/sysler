@@ -40,7 +40,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
             server::start_logging(log_filter, io::stderr);
             import().await
         }
-        Some(_) => Err("use `server`, `server export > file` or `server import < file`".into()),
+        Some("openapi") => {
+            io::stdout().write_all(server::api_description()?.as_bytes())?;
+            Ok(())
+        }
+        Some(_) => Err(
+            "use `server`, `server export > file`, `server import < file` or `server openapi`"
+                .into(),
+        ),
     }
 }
 

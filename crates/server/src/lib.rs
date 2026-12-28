@@ -14,7 +14,7 @@ mod public_address;
 mod reminders;
 mod store;
 
-pub use api::router;
+pub use api::{api_description, router};
 pub use auth::{InvalidSignIn, KeyRefresh, McpUrl, SignIn, TrustedIssuer};
 pub use calendar_client::{CalendarClient, FetchSettings, Problem};
 pub use calendar_fetcher::CalendarFetcher;

@@ -1,0 +1,4767 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sysler",
+    "description": "A planner for a household",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/v1/actions": {
+      "post": {
+        "tags": [],
+        "operationId": "submit_action",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/calendars": {
+      "get": {
+        "tags": [],
+        "operationId": "list_calendars",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarView"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "add_calendar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCalendar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/calendars/{calendar}": {
+      "delete": {
+        "tags": [],
+        "operationId": "remove_calendar",
+        "parameters": [
+          {
+            "name": "calendar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CalendarId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [],
+        "operationId": "change_calendar",
+        "parameters": [
+          {
+            "name": "calendar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CalendarId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "tags": [],
+        "operationId": "list_events",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "zone",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Zone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/export": {
+      "get": {
+        "tags": [],
+        "operationId": "download",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Download"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "tags": [],
+        "operationId": "read_me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/reminders": {
+      "get": {
+        "tags": [],
+        "operationId": "read_reminder_channel",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderChannel"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/people": {
+      "get": {
+        "tags": [],
+        "operationId": "list_people",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Person"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "tags": [],
+        "operationId": "list_projects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectSummary"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project}/sync": {
+      "get": {
+        "tags": [],
+        "operationId": "sync_project",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSync"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project}/tasks": {
+      "get": {
+        "tags": [],
+        "operationId": "list_tasks",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/quick-add": {
+      "post": {
+        "tags": [],
+        "operationId": "read_quick_add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickAddReply"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "tags": [],
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{task}": {
+      "get": {
+        "tags": [],
+        "operationId": "read_task",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/today": {
+      "get": {
+        "tags": [],
+        "operationId": "show_today",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Zone"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Today"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Action": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "name",
+              "type"
+            ],
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/Title"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "create_project"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "name",
+              "type"
+            ],
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/Edit_Title"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "rename_project"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "archived",
+              "type"
+            ],
+            "properties": {
+              "archived": {
+                "type": "boolean"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "archive_project"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "user",
+              "role",
+              "type"
+            ],
+            "properties": {
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "role": {
+                "$ref": "#/components/schemas/Role"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_member"
+                ]
+              },
+              "user": {
+                "$ref": "#/components/schemas/UserId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "user",
+              "type"
+            ],
+            "properties": {
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "remove_member"
+                ]
+              },
+              "user": {
+                "$ref": "#/components/schemas/UserId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "column",
+              "name",
+              "rank",
+              "type"
+            ],
+            "properties": {
+              "column": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "name": {
+                "$ref": "#/components/schemas/Title"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "rank": {
+                "$ref": "#/components/schemas/Rank"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "add_column"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "column",
+              "name",
+              "type"
+            ],
+            "properties": {
+              "column": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "name": {
+                "$ref": "#/components/schemas/Edit_Title"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "rename_column"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "column",
+              "rank",
+              "type"
+            ],
+            "properties": {
+              "column": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "rank": {
+                "$ref": "#/components/schemas/Edit_Rank"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "move_column"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "column",
+              "type"
+            ],
+            "properties": {
+              "column": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "remove_column"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "column",
+              "type"
+            ],
+            "properties": {
+              "column": {
+                "$ref": "#/components/schemas/Edit_Option_ColumnId"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_done_column"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "remind",
+              "type"
+            ],
+            "properties": {
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "remind": {
+                "$ref": "#/components/schemas/Edit_RemindWhenUnassigned"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_unassigned_reminders"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "time",
+              "type"
+            ],
+            "properties": {
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "time": {
+                "$ref": "#/components/schemas/Edit_String"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_whole_day_reminder_time"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "label",
+              "name",
+              "type"
+            ],
+            "properties": {
+              "label": {
+                "$ref": "#/components/schemas/LabelId"
+              },
+              "name": {
+                "$ref": "#/components/schemas/Title"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "add_label"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "label",
+              "name",
+              "type"
+            ],
+            "properties": {
+              "label": {
+                "$ref": "#/components/schemas/LabelId"
+              },
+              "name": {
+                "$ref": "#/components/schemas/Edit_Title"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "rename_label"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "label",
+              "type"
+            ],
+            "properties": {
+              "label": {
+                "$ref": "#/components/schemas/LabelId"
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "remove_label"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "task",
+              "title",
+              "type"
+            ],
+            "properties": {
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "title": {
+                "$ref": "#/components/schemas/Title"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "create_task"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "title",
+              "type"
+            ],
+            "properties": {
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "title": {
+                "$ref": "#/components/schemas/Edit_Title"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_title"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "due",
+              "applies_to",
+              "type"
+            ],
+            "properties": {
+              "applies_to": {
+                "$ref": "#/components/schemas/AppliesTo"
+              },
+              "due": {
+                "$ref": "#/components/schemas/Edit_Option_Due"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_due"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "repeat",
+              "type"
+            ],
+            "properties": {
+              "repeat": {
+                "$ref": "#/components/schemas/Edit_Option_RepeatRule"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_repeat"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "priority",
+              "type"
+            ],
+            "properties": {
+              "priority": {
+                "$ref": "#/components/schemas/Edit_Priority"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_priority"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "reminder",
+              "type"
+            ],
+            "properties": {
+              "reminder": {
+                "$ref": "#/components/schemas/Edit_Option_Reminder"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_reminder"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "completed_at",
+              "type"
+            ],
+            "properties": {
+              "completed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "complete_task"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "type"
+            ],
+            "properties": {
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "reopen_task"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "item",
+              "text",
+              "type"
+            ],
+            "properties": {
+              "item": {
+                "$ref": "#/components/schemas/ChecklistItemId"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "text": {
+                "$ref": "#/components/schemas/Title"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "add_checklist_item"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "item",
+              "text",
+              "type"
+            ],
+            "properties": {
+              "item": {
+                "$ref": "#/components/schemas/ChecklistItemId"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "text": {
+                "$ref": "#/components/schemas/Edit_Title"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "rename_checklist_item"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "item",
+              "done",
+              "type"
+            ],
+            "properties": {
+              "done": {
+                "type": "boolean"
+              },
+              "item": {
+                "$ref": "#/components/schemas/ChecklistItemId"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_checklist_item_done"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "item",
+              "type"
+            ],
+            "properties": {
+              "item": {
+                "$ref": "#/components/schemas/ChecklistItemId"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "remove_checklist_item"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "based_on",
+              "text",
+              "type"
+            ],
+            "properties": {
+              "based_on": {
+                "$ref": "#/components/schemas/ActionId"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "text": {
+                "$ref": "#/components/schemas/NotesText"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "edit_notes"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "resolves",
+              "text",
+              "type"
+            ],
+            "properties": {
+              "resolves": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ActionId"
+                },
+                "uniqueItems": true
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "text": {
+                "$ref": "#/components/schemas/NotesText"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "resolve_notes"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "project",
+              "type"
+            ],
+            "properties": {
+              "project": {
+                "$ref": "#/components/schemas/Edit_ProjectId"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "move_task"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "placement",
+              "moved_at",
+              "type"
+            ],
+            "properties": {
+              "moved_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "placement": {
+                "$ref": "#/components/schemas/Edit_Placement"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "move_card"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "label",
+              "on",
+              "type"
+            ],
+            "properties": {
+              "label": {
+                "$ref": "#/components/schemas/LabelId"
+              },
+              "on": {
+                "type": "boolean"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_label"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "user",
+              "assigned",
+              "type"
+            ],
+            "properties": {
+              "assigned": {
+                "type": "boolean"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_assignee"
+                ]
+              },
+              "user": {
+                "$ref": "#/components/schemas/UserId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "type"
+            ],
+            "properties": {
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "delete_task"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "type"
+            ],
+            "properties": {
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "restore_task"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action",
+              "type"
+            ],
+            "properties": {
+              "action": {
+                "$ref": "#/components/schemas/ActionId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "undo"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ActionId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "AppliesTo": {
+        "type": "string",
+        "enum": [
+          "this_occurrence",
+          "whole_series"
+        ]
+      },
+      "Board": {
+        "type": "object",
+        "required": [
+          "columns",
+          "labels",
+          "done_column"
+        ],
+        "properties": {
+          "columns": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "done_column": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Cadence": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "daily"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "days",
+              "type"
+            ],
+            "properties": {
+              "days": {
+                "$ref": "#/components/schemas/Weekdays"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "weekly"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "day",
+              "type"
+            ],
+            "properties": {
+              "day": {
+                "$ref": "#/components/schemas/DayOfMonth"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "monthly_on"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "monthly_on_last_day"
+                ]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayOfYear"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "yearly_on"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "Calendar": {
+        "type": "object",
+        "required": [
+          "id",
+          "owner",
+          "name",
+          "shared"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/CalendarId"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CalendarChange": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CalendarLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Title"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "CalendarId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "CalendarLink": {
+        "type": "string",
+        "example": "https://calendar.example.com/private/calendar.ics",
+        "maxLength": 2048
+      },
+      "CalendarView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Calendar"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "problem": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Problem"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "Change": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProjectChange"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "of"
+                ],
+                "properties": {
+                  "of": {
+                    "type": "string",
+                    "enum": [
+                      "project"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskChange"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "of"
+                ],
+                "properties": {
+                  "of": {
+                    "type": "string",
+                    "enum": [
+                      "task"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "ChecklistChange": {
+        "type": "object",
+        "required": [
+          "item",
+          "position",
+          "swap"
+        ],
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ChecklistItemId"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "swap": {
+            "$ref": "#/components/schemas/Swap_Option_ChecklistItem"
+          }
+        }
+      },
+      "ChecklistItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "done"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ChecklistItemId"
+          },
+          "text": {
+            "$ref": "#/components/schemas/Title"
+          }
+        }
+      },
+      "ChecklistItemId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "Column": {
+        "type": "object",
+        "required": [
+          "name",
+          "rank"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "rank": {
+            "$ref": "#/components/schemas/Rank"
+          }
+        }
+      },
+      "ColumnId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "Conflict": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "field",
+              "type"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "#/components/schemas/Field"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "overwrote"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "kept_both_notes"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "DayOfMonth": {
+        "type": "integer",
+        "format": "int32",
+        "maximum": 31,
+        "minimum": 1
+      },
+      "DayOfYear": {
+        "type": "object",
+        "required": [
+          "month",
+          "day"
+        ],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Download": {
+        "type": "object",
+        "required": [
+          "exported_at",
+          "people",
+          "projects",
+          "tasks",
+          "history"
+        ],
+        "properties": {
+          "calendars": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CalendarView"
+            }
+          },
+          "exported_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PastChange"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          }
+        }
+      },
+      "Due": {
+        "type": "object",
+        "required": [
+          "date",
+          "zone"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "08:00:00"
+          },
+          "zone": {
+            "$ref": "#/components/schemas/Zone"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_Option_ColumnId": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_Option_Due": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "date",
+                  "zone"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "example": "08:00:00"
+                  },
+                  "zone": {
+                    "$ref": "#/components/schemas/Zone"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "date",
+                  "zone"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "example": "08:00:00"
+                  },
+                  "zone": {
+                    "$ref": "#/components/schemas/Zone"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_Option_Reminder": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "minutes_before",
+                  "nag_every_minutes"
+                ],
+                "properties": {
+                  "minutes_before": {
+                    "$ref": "#/components/schemas/MinutesBefore"
+                  },
+                  "nag_every_minutes": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/NagInterval"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "minutes_before",
+                  "nag_every_minutes"
+                ],
+                "properties": {
+                  "minutes_before": {
+                    "$ref": "#/components/schemas/MinutesBefore"
+                  },
+                  "nag_every_minutes": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/NagInterval"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_Option_RepeatRule": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "every",
+                      "cadence",
+                      "from"
+                    ],
+                    "properties": {
+                      "cadence": {
+                        "$ref": "#/components/schemas/Cadence"
+                      },
+                      "every": {
+                        "$ref": "#/components/schemas/Every"
+                      },
+                      "from": {
+                        "type": "string",
+                        "enum": [
+                          "due"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "every",
+                      "unit",
+                      "from"
+                    ],
+                    "properties": {
+                      "every": {
+                        "$ref": "#/components/schemas/Every"
+                      },
+                      "from": {
+                        "type": "string",
+                        "enum": [
+                          "completion"
+                        ]
+                      },
+                      "unit": {
+                        "$ref": "#/components/schemas/Unit"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "every",
+                      "cadence",
+                      "from"
+                    ],
+                    "properties": {
+                      "cadence": {
+                        "$ref": "#/components/schemas/Cadence"
+                      },
+                      "every": {
+                        "$ref": "#/components/schemas/Every"
+                      },
+                      "from": {
+                        "type": "string",
+                        "enum": [
+                          "due"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "every",
+                      "unit",
+                      "from"
+                    ],
+                    "properties": {
+                      "every": {
+                        "$ref": "#/components/schemas/Every"
+                      },
+                      "from": {
+                        "type": "string",
+                        "enum": [
+                          "completion"
+                        ]
+                      },
+                      "unit": {
+                        "$ref": "#/components/schemas/Unit"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_Placement": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "type": "object",
+            "required": [
+              "rank"
+            ],
+            "properties": {
+              "column": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ColumnId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rank": {
+                "$ref": "#/components/schemas/Rank"
+              }
+            },
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "required": [
+              "rank"
+            ],
+            "properties": {
+              "column": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ColumnId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rank": {
+                "$ref": "#/components/schemas/Rank"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_Priority": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_ProjectId": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_Rank": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[0-9a-z]*$"
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[0-9a-z]*$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_RemindWhenUnassigned": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "whoever_set_it",
+              "nobody"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "whoever_set_it",
+              "nobody"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_String": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edit_Title": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "ErrorBody": {
+        "type": "object",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ErrorCode": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Refusal"
+          },
+          {
+            "$ref": "#/components/schemas/Fault"
+          }
+        ]
+      },
+      "Event": {
+        "type": "object",
+        "required": [
+          "starts",
+          "ends",
+          "is_private",
+          "calendar"
+        ],
+        "properties": {
+          "calendar": {
+            "$ref": "#/components/schemas/CalendarId"
+          },
+          "ends": {
+            "$ref": "#/components/schemas/Moment"
+          },
+          "is_private": {
+            "type": "boolean"
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts": {
+            "$ref": "#/components/schemas/Moment"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EventList": {
+        "type": "object",
+        "required": [
+          "events",
+          "calendars",
+          "incomplete"
+        ],
+        "properties": {
+          "calendars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarView"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            }
+          },
+          "incomplete": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarId"
+            }
+          }
+        }
+      },
+      "Every": {
+        "type": "integer",
+        "format": "int32",
+        "maximum": 1000,
+        "minimum": 1
+      },
+      "Fault": {
+        "type": "string",
+        "enum": [
+          "unauthorized",
+          "missing_scope",
+          "sign_in_unavailable",
+          "invalid_request",
+          "busy",
+          "internal"
+        ]
+      },
+      "Field": {
+        "type": "string",
+        "enum": [
+          "title",
+          "due",
+          "repeat",
+          "priority",
+          "reminder",
+          "checklist_item",
+          "project_name",
+          "project",
+          "placement",
+          "column_name",
+          "column_order",
+          "done_column",
+          "label_name",
+          "unassigned_reminders",
+          "whole_day_reminder_time"
+        ]
+      },
+      "LabelId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "MinutesBefore": {
+        "type": "integer",
+        "format": "int32",
+        "example": 30,
+        "maximum": 40320,
+        "minimum": 0
+      },
+      "Moment": {
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "08:00:00"
+          }
+        }
+      },
+      "NagInterval": {
+        "type": "integer",
+        "format": "int32",
+        "example": 60,
+        "maximum": 1440,
+        "minimum": 5
+      },
+      "NewAction": {
+        "type": "object",
+        "required": [
+          "id",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ActionId"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewCalendar": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "link"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/CalendarId"
+          },
+          "link": {
+            "$ref": "#/components/schemas/CalendarLink"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Notes": {
+        "type": "object",
+        "required": [
+          "current",
+          "others"
+        ],
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/NotesVersion"
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotesVersion"
+            }
+          }
+        }
+      },
+      "NotesText": {
+        "type": "string",
+        "maxLength": 50000
+      },
+      "NotesVersion": {
+        "type": "object",
+        "required": [
+          "text",
+          "written_by"
+        ],
+        "properties": {
+          "text": {
+            "$ref": "#/components/schemas/NotesText"
+          },
+          "written_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionId"
+            },
+            "uniqueItems": true
+          }
+        }
+      },
+      "NtfyTopic": {
+        "type": "object",
+        "required": [
+          "server",
+          "topic"
+        ],
+        "properties": {
+          "server": {
+            "type": "string",
+            "example": "https://ntfy.sh/"
+          },
+          "topic": {
+            "type": "string"
+          }
+        }
+      },
+      "Outcome": {
+        "type": "object",
+        "required": [
+          "changes",
+          "conflicts"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Conflict"
+            }
+          }
+        }
+      },
+      "PastChange": {
+        "type": "object",
+        "required": [
+          "action",
+          "at",
+          "by",
+          "change"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ActionId"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "change": {
+            "$ref": "#/components/schemas/TaskChange"
+          }
+        }
+      },
+      "Person": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "kind": {
+            "type": "string",
+            "example": "person"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "Placement": {
+        "type": "object",
+        "required": [
+          "rank"
+        ],
+        "properties": {
+          "column": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rank": {
+            "$ref": "#/components/schemas/Rank"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Priority": {
+        "type": "string",
+        "enum": [
+          "low",
+          "normal",
+          "high"
+        ]
+      },
+      "Problem": {
+        "type": "string",
+        "enum": [
+          "link_unreadable",
+          "not_public",
+          "no_answer",
+          "too_slow",
+          "link_not_accepted",
+          "server_trouble",
+          "too_many_redirects",
+          "unsafe_redirect",
+          "too_large",
+          "not_a_calendar"
+        ]
+      },
+      "Project": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "archived",
+          "members",
+          "board",
+          "reminders"
+        ],
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "board": {
+            "$ref": "#/components/schemas/Board"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "members": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "reminders": {
+            "$ref": "#/components/schemas/ReminderSettings"
+          }
+        }
+      },
+      "ProjectChange": {
+        "type": "object",
+        "required": [
+          "project",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ProjectChangeKind"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectId"
+          }
+        }
+      },
+      "ProjectChangeKind": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Project"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "created"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Title"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "name"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_bool"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "archived"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "user",
+              "role",
+              "type"
+            ],
+            "properties": {
+              "role": {
+                "$ref": "#/components/schemas/Swap_Option_Role"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "member"
+                ]
+              },
+              "user": {
+                "$ref": "#/components/schemas/UserId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "column",
+              "swap",
+              "type"
+            ],
+            "properties": {
+              "column": {
+                "$ref": "#/components/schemas/ColumnId"
+              },
+              "swap": {
+                "$ref": "#/components/schemas/Swap_Option_Column"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "column"
+                ]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Option_ColumnId"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "done_column"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_RemindWhenUnassigned"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "unassigned_reminders"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_String"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "whole_day_reminder_time"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "label",
+              "name",
+              "type"
+            ],
+            "properties": {
+              "label": {
+                "$ref": "#/components/schemas/LabelId"
+              },
+              "name": {
+                "$ref": "#/components/schemas/Swap_Option_Title"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "label"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ProjectId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "ProjectSummary": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Project"
+          },
+          {
+            "type": "object",
+            "required": [
+              "sequence"
+            ],
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        ]
+      },
+      "ProjectSync": {
+        "type": "object",
+        "required": [
+          "sequence",
+          "is_snapshot",
+          "project",
+          "tasks",
+          "removed"
+        ],
+        "properties": {
+          "is_snapshot": {
+            "type": "boolean"
+          },
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          }
+        }
+      },
+      "ProposedLabel": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LabelId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "$ref": "#/components/schemas/Title"
+          }
+        }
+      },
+      "QuickAdd": {
+        "type": "object",
+        "required": [
+          "text",
+          "zone"
+        ],
+        "properties": {
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "zone": {
+            "$ref": "#/components/schemas/Zone"
+          }
+        },
+        "additionalProperties": false
+      },
+      "QuickAddReply": {
+        "type": "object",
+        "required": [
+          "title",
+          "labels",
+          "understood"
+        ],
+        "properties": {
+          "due": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Due"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedLabel"
+            }
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Priority"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepeatRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "understood": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Rank": {
+        "type": "string",
+        "maxLength": 200,
+        "pattern": "^[0-9a-z]*$"
+      },
+      "Refusal": {
+        "type": "string",
+        "enum": [
+          "not_found",
+          "not_allowed",
+          "last_owner",
+          "id_taken",
+          "action_id_reused",
+          "repeat_needs_due_date",
+          "reminder_needs_due_date",
+          "task_is_done",
+          "task_in_trash",
+          "outside_calendar",
+          "nothing_to_undo",
+          "changed_since",
+          "unknown_person",
+          "not_a_member"
+        ]
+      },
+      "RemindWhenUnassigned": {
+        "type": "string",
+        "enum": [
+          "everyone",
+          "whoever_set_it",
+          "nobody"
+        ]
+      },
+      "Reminder": {
+        "type": "object",
+        "required": [
+          "minutes_before",
+          "nag_every_minutes"
+        ],
+        "properties": {
+          "minutes_before": {
+            "$ref": "#/components/schemas/MinutesBefore"
+          },
+          "nag_every_minutes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NagInterval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReminderChannel": {
+        "type": "object",
+        "properties": {
+          "ntfy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NtfyTopic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ReminderSettings": {
+        "type": "object",
+        "required": [
+          "when_unassigned",
+          "whole_day_tasks_at"
+        ],
+        "properties": {
+          "when_unassigned": {
+            "$ref": "#/components/schemas/RemindWhenUnassigned",
+            "default": "everyone"
+          },
+          "whole_day_tasks_at": {
+            "type": "string",
+            "default": "09:00:00",
+            "example": "09:00:00"
+          }
+        }
+      },
+      "Repeat": {
+        "type": "object",
+        "required": [
+          "series",
+          "rule",
+          "scheduled"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "#/components/schemas/RepeatRule"
+          },
+          "scheduled": {
+            "$ref": "#/components/schemas/Due"
+          },
+          "series": {
+            "$ref": "#/components/schemas/SeriesId"
+          }
+        }
+      },
+      "RepeatRule": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "every",
+              "cadence",
+              "from"
+            ],
+            "properties": {
+              "cadence": {
+                "$ref": "#/components/schemas/Cadence"
+              },
+              "every": {
+                "$ref": "#/components/schemas/Every"
+              },
+              "from": {
+                "type": "string",
+                "enum": [
+                  "due"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "every",
+              "unit",
+              "from"
+            ],
+            "properties": {
+              "every": {
+                "$ref": "#/components/schemas/Every"
+              },
+              "from": {
+                "type": "string",
+                "enum": [
+                  "completion"
+                ]
+              },
+              "unit": {
+                "$ref": "#/components/schemas/Unit"
+              }
+            }
+          }
+        ]
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "viewer",
+          "editor",
+          "owner"
+        ]
+      },
+      "SeriesId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "Status": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "open"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "at",
+              "by",
+              "state"
+            ],
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "by": {
+                "$ref": "#/components/schemas/UserId"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "done"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Swap_Notes": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "object",
+            "required": [
+              "current",
+              "others"
+            ],
+            "properties": {
+              "current": {
+                "$ref": "#/components/schemas/NotesVersion"
+              },
+              "others": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NotesVersion"
+                }
+              }
+            }
+          },
+          "to": {
+            "type": "object",
+            "required": [
+              "current",
+              "others"
+            ],
+            "properties": {
+              "current": {
+                "$ref": "#/components/schemas/NotesVersion"
+              },
+              "others": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NotesVersion"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Swap_Option_ChecklistItem": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "text",
+                  "done"
+                ],
+                "properties": {
+                  "done": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "$ref": "#/components/schemas/ChecklistItemId"
+                  },
+                  "text": {
+                    "$ref": "#/components/schemas/Title"
+                  }
+                }
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "text",
+                  "done"
+                ],
+                "properties": {
+                  "done": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "$ref": "#/components/schemas/ChecklistItemId"
+                  },
+                  "text": {
+                    "$ref": "#/components/schemas/Title"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_Column": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "rank"
+                ],
+                "properties": {
+                  "name": {
+                    "$ref": "#/components/schemas/Title"
+                  },
+                  "rank": {
+                    "$ref": "#/components/schemas/Rank"
+                  }
+                }
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "rank"
+                ],
+                "properties": {
+                  "name": {
+                    "$ref": "#/components/schemas/Title"
+                  },
+                  "rank": {
+                    "$ref": "#/components/schemas/Rank"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_ColumnId": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_Due": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "date",
+                  "zone"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "example": "08:00:00"
+                  },
+                  "zone": {
+                    "$ref": "#/components/schemas/Zone"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "date",
+                  "zone"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "example": "08:00:00"
+                  },
+                  "zone": {
+                    "$ref": "#/components/schemas/Zone"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_Reminder": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "minutes_before",
+                  "nag_every_minutes"
+                ],
+                "properties": {
+                  "minutes_before": {
+                    "$ref": "#/components/schemas/MinutesBefore"
+                  },
+                  "nag_every_minutes": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/NagInterval"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "minutes_before",
+                  "nag_every_minutes"
+                ],
+                "properties": {
+                  "minutes_before": {
+                    "$ref": "#/components/schemas/MinutesBefore"
+                  },
+                  "nag_every_minutes": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/NagInterval"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_Repeat": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "series",
+                  "rule",
+                  "scheduled"
+                ],
+                "properties": {
+                  "rule": {
+                    "$ref": "#/components/schemas/RepeatRule"
+                  },
+                  "scheduled": {
+                    "$ref": "#/components/schemas/Due"
+                  },
+                  "series": {
+                    "$ref": "#/components/schemas/SeriesId"
+                  }
+                }
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "series",
+                  "rule",
+                  "scheduled"
+                ],
+                "properties": {
+                  "rule": {
+                    "$ref": "#/components/schemas/RepeatRule"
+                  },
+                  "scheduled": {
+                    "$ref": "#/components/schemas/Due"
+                  },
+                  "series": {
+                    "$ref": "#/components/schemas/SeriesId"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_Role": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "owner"
+                ]
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "viewer",
+                  "editor",
+                  "owner"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_String": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_Title": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Option_UserId": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          }
+        }
+      },
+      "Swap_Placement": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "object",
+            "required": [
+              "rank"
+            ],
+            "properties": {
+              "column": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ColumnId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rank": {
+                "$ref": "#/components/schemas/Rank"
+              }
+            },
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "required": [
+              "rank"
+            ],
+            "properties": {
+              "column": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ColumnId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rank": {
+                "$ref": "#/components/schemas/Rank"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "Swap_Priority": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          }
+        }
+      },
+      "Swap_ProjectId": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Swap_RemindWhenUnassigned": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "whoever_set_it",
+              "nobody"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "whoever_set_it",
+              "nobody"
+            ]
+          }
+        }
+      },
+      "Swap_Status": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "state"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "open"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "at",
+                  "by",
+                  "state"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "by": {
+                    "$ref": "#/components/schemas/UserId"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "done"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "state"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "open"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "at",
+                  "by",
+                  "state"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "by": {
+                    "$ref": "#/components/schemas/UserId"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "done"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "Swap_String": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "Swap_Title": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          }
+        }
+      },
+      "Swap_bool": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "required": [
+          "id",
+          "project",
+          "title",
+          "notes",
+          "status",
+          "priority",
+          "reminder",
+          "reminder_set_by",
+          "checklist",
+          "placement",
+          "labels",
+          "assignees"
+        ],
+        "properties": {
+          "assignees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserId"
+            },
+            "uniqueItems": true
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItem"
+            }
+          },
+          "due": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Due"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelId"
+            },
+            "uniqueItems": true
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/Placement"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "reminder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Reminder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reminder_set_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Repeat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          },
+          "trashed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskChange": {
+        "type": "object",
+        "required": [
+          "project",
+          "task",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TaskChangeKind"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskId"
+          }
+        }
+      },
+      "TaskChangeKind": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Task"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "created"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Task"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "removed"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskEdit"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "edited"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "TaskEdit": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Title"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "title"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Option_Due"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "due"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Option_Repeat"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "repeat"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Priority"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "priority"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Option_Reminder"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "reminder"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Option_UserId"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "reminder_set_by"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Status"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "status"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChecklistChange"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "checklist"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Notes"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "notes"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_ProjectId"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "project"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Placement"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "placement"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "label",
+              "on",
+              "field"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "label"
+                ]
+              },
+              "label": {
+                "$ref": "#/components/schemas/LabelId"
+              },
+              "on": {
+                "$ref": "#/components/schemas/Swap_bool"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "user",
+              "assigned",
+              "field"
+            ],
+            "properties": {
+              "assigned": {
+                "$ref": "#/components/schemas/Swap_bool"
+              },
+              "field": {
+                "type": "string",
+                "enum": [
+                  "assignee"
+                ]
+              },
+              "user": {
+                "$ref": "#/components/schemas/UserId"
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Swap_Option_String"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "trashed"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "TaskId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "Title": {
+        "type": "string",
+        "maxLength": 500,
+        "minLength": 1
+      },
+      "Today": {
+        "type": "object",
+        "required": [
+          "date",
+          "overdue",
+          "due"
+        ],
+        "properties": {
+          "calendar_events": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventList"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          },
+          "overdue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          }
+        }
+      },
+      "Unit": {
+        "type": "string",
+        "enum": [
+          "days",
+          "weeks",
+          "months",
+          "years"
+        ]
+      },
+      "UserId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "WeekdayName": {
+        "type": "string",
+        "enum": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ]
+      },
+      "Weekdays": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/WeekdayName"
+        },
+        "minItems": 1
+      },
+      "Zone": {
+        "type": "string",
+        "example": "Europe/Copenhagen"
+      }
+    }
+  }
+}
