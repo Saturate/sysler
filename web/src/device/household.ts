@@ -88,7 +88,7 @@ export class Household {
   }
 
   dueOn(day: string, zone: string): DueNow {
-    return this.#planner?.dueOn(day, zone) ?? { overdue: [], due: [] }
+    return this.#planner?.dueOn(day, zone) ?? { overdue: [], due: [], done: [] }
   }
 
   submit(action: Action): Promise<Reply> {

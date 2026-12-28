@@ -49,6 +49,7 @@ export interface Visible {
 export interface DueNow {
   readonly overdue: readonly Task[]
   readonly due: readonly Task[]
+  readonly done: readonly Task[]
 }
 
 export interface Typed {

@@ -142,3 +142,41 @@ fn today_leaves_out_what_is_done_deleted_archived_or_somebody_elses() {
     );
     assert_eq!(strangers, [""; 0]);
 }
+
+#[test]
+fn what_was_finished_today_stays_in_sight_until_midnight_where_the_viewer_is() {
+    let complete = |task, completed: &str| Action::CompleteTask {
+        task: task_id(task),
+        completed_at: at(completed),
+    };
+    let state = state_after([
+        create(1, 1, "Last"),
+        complete(1, "2027-01-05T20:00:00Z"),
+        create(1, 2, "First"),
+        whole_day(2, 2),
+        complete(2, "2027-01-04T23:30:00Z"),
+        create(1, 3, "Yesterday"),
+        whole_day(3, 5),
+        complete(3, "2027-01-04T22:30:00Z"),
+        create(1, 4, "Partner's"),
+        Action::SetAssignee {
+            task: task_id(4),
+            user: partner(),
+            assigned: true,
+        },
+        complete(4, "2027-01-05T08:00:00Z"),
+        create(1, 5, "Open"),
+    ]);
+    let finished = |user, zone| {
+        let zone = Zone::named(zone).unwrap();
+        let today = state.viewed_by(user).due_on(date(2027, 1, 5), &zone);
+        let titles = today.done.into_iter().map(|task| task.title.as_str());
+        titles.map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(finished(allan(), "Europe/Copenhagen"), ["First", "Last"]);
+    assert_eq!(
+        finished(partner(), "Europe/Copenhagen"),
+        ["First", "Partner's", "Last"]
+    );
+    assert_eq!(finished(allan(), "America/New_York"), ["Last"]);
+}

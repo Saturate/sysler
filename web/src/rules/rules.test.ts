@@ -49,6 +49,6 @@ describe('the rules in the browser', () => {
     const planner = new Planner({ me: ME, projects: [], tasks: [] })
     expect(() => planner.dueOn('2027-13-01', 'Europe/Copenhagen')).toThrow(/month/)
     expect(() => planner.dueOn('2027-01-01', 'Mars/Base')).toThrow()
-    expect(planner.dueOn('2027-01-01', 'Europe/Copenhagen')).toEqual({ overdue: [], due: [] })
+    expect(planner.dueOn('2027-01-01', 'Europe/Copenhagen')).toEqual({ overdue: [], due: [], done: [] })
   })
 })

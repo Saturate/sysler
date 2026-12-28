@@ -21,6 +21,7 @@ pub struct HistoryEntry<'a> {
 pub struct DueTasks<'a> {
     pub overdue: Vec<&'a Task>,
     pub due: Vec<&'a Task>,
+    pub done: Vec<&'a Task>,
 }
 
 impl State {
@@ -73,7 +74,22 @@ impl<'a> View<'a> {
         DueTasks {
             overdue: tasks(overdue),
             due: tasks(due),
+            done: self.done_on(day, zone),
         }
+    }
+
+    fn done_on(self, day: Date, zone: &Zone) -> Vec<&'a Task> {
+        let mut done: Vec<_> = self
+            .tasks()
+            .filter(|task| self.is_for_the_viewer(task))
+            .filter_map(|task| match task.status {
+                Status::Done { at, .. } => Some((at, task)),
+                Status::Open => None,
+            })
+            .filter(|(at, _)| zone.rules().to_datetime(*at).date() == day)
+            .collect();
+        done.sort_by_key(|(at, task)| (*at, task.id));
+        done.into_iter().map(|(_, task)| task).collect()
     }
 
     pub fn trash(self) -> impl Iterator<Item = &'a Task> {

@@ -37,6 +37,7 @@ pub struct Visible<'a> {
 pub struct DueNow<'a> {
     overdue: Vec<&'a Task>,
     due: Vec<&'a Task>,
+    done: Vec<&'a Task>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -90,6 +91,7 @@ impl Planner {
         DueNow {
             overdue: tasks.overdue,
             due: tasks.due,
+            done: tasks.done,
         }
     }
 
