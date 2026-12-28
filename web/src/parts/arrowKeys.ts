@@ -32,15 +32,16 @@ export class OnePlaceAtATime extends KeyboardSensor {
             ? this.#inNextPlace(direction)
             : this.#onNextCard(direction)
     if (to === undefined) return
+    this.#measureWhatScrolled()
     this.manager.actions.move({ event, to })
     queueMicrotask(() => {
-      this.#lookAgainWhatIsUnderIt()
+      this.#measureWhatScrolled()
+      this.manager.collisionObserver.forceUpdate()
     })
   }
 
-  #lookAgainWhatIsUnderIt(): void {
+  #measureWhatScrolled(): void {
     for (const droppable of this.manager.registry.droppables) droppable.refreshShape()
-    this.manager.collisionObserver.forceUpdate()
   }
 
   #elements(kind: 'place' | 'card' | 'column' | 'step'): Element[] {

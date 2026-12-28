@@ -2,6 +2,7 @@ import { type APIRequestContext, expect, type Locator, type Page, test } from '@
 import { bearerOf, boardWith, signIn, submit } from './people'
 
 const ZONE = 'Europe/Copenhagen'
+const A_SHORT_PAUSE_MS = 50
 
 function dayFromNow(days: number): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE }).format(Date.now() + days * 86_400_000)
@@ -135,6 +136,22 @@ test('the arrow keys move a card one place at a time', async ({ page, request })
   await expect(titlesIn(column(page, 'To do'))).toHaveText(['Sand', 'Wax', 'Paint'])
   await drag('Sand', ['ArrowRight', column(page, 'Doing')], ['ArrowRight', column(page, 'Done')])
   await expect(column(page, 'Done').getByRole('checkbox', { name: 'Sand' })).toBeChecked()
+})
+
+test('an arrow key reaches the next column when the board has to scroll to it', async ({ page, request }) => {
+  await page.setViewportSize({ width: 393, height: 659 })
+  await signIn(page, 'allan')
+  const board = await boardWith(request, await bearerOf(page), ['Paint'])
+  await page.goto(`/#/board/${board.project}`)
+  await page.reload()
+  await pickUpWithKeys(page, page.getByRole('button', { name: 'Drag Paint' }), 'Picked up Paint.')
+  for (const name of ['Doing', 'Done']) {
+    await page.waitForTimeout(A_SHORT_PAUSE_MS)
+    await page.keyboard.press('ArrowRight')
+    await expect(column(page, name)).toHaveClass(/\bover\b/)
+  }
+  await page.keyboard.press('Space')
+  await expect(column(page, 'Done').getByRole('checkbox', { name: 'Paint' })).toBeChecked()
 })
 
 test('escape puts a card back', async ({ page, request }) => {
