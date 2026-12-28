@@ -8,14 +8,17 @@ use std::{
 use axum::{
     Router,
     extract::{Request, State},
-    http::{StatusCode, header::LOCATION},
+    http::{Method, StatusCode, header::LOCATION},
     response::{IntoResponse, Response},
 };
+use jiff::Timestamp;
 use reqwest::{
     Certificate,
     dns::{Addrs, Name, Resolve, Resolving},
 };
-use server::{CalendarClient, FetchSettings};
+use serde_json::json;
+use server::{CalendarClient, CalendarFetcher, FetchSettings};
+use sqlx::PgPool;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -29,8 +32,10 @@ use tokio_rustls::{
     },
 };
 
-use super::issuer::ED25519_PKCS8_PREFIX;
+use super::{ALLAN, Api, calendar_key, issuer::ED25519_PKCS8_PREFIX, shared_home, uuid};
 
+pub const WORK: u128 = 0x400;
+pub const FAMILY: u128 = 0x401;
 const CERTIFICATE: &[u8] = include_bytes!("example.test.pem");
 
 #[derive(Clone)]
@@ -160,4 +165,23 @@ async fn answer(State(shared): State<Arc<Shared>>, request: Request) -> Response
         Some(Answer::Never) => std::future::pending().await,
         None => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+pub async fn with_calendars(pool: PgPool) -> Api {
+    let api = shared_home(pool.clone()).await;
+    let host = CalendarHost::start().await;
+    let private = calendar_file("Doctor").replace("SUMMARY", "CLASS:PRIVATE\r\nSUMMARY");
+    host.answer("/work.ics", Answer::File(calendar_file("Standup")));
+    host.answer("/family.ics", Answer::File(private));
+    for (id, name, shared) in [(WORK, "work", false), (FAMILY, "family", true)] {
+        let link = format!("https://calendar.example.test/{name}.ics");
+        let calendar = json!({"id": uuid(id), "name": name, "link": link, "shared": shared});
+        let added = api
+            .call(ALLAN, Method::POST, "/v1/calendars", Some(calendar))
+            .await;
+        assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+    }
+    let fetcher = CalendarFetcher::new(pool, calendar_key(), host.client());
+    fetcher.fetch_due(Timestamp::now()).await.unwrap();
+    api
 }

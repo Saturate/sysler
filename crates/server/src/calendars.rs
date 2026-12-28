@@ -1,14 +1,18 @@
-use domain::{Calendar, CalendarId, Refusal, Title, UserId};
-use jiff::{SignedDuration, Timestamp};
+use std::collections::BTreeSet;
+
+use domain::{Calendar, CalendarId, Refusal, Title, UserId, Zone};
+use jiff::{SignedDuration, Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool, types::Json};
+use tokio::task::spawn_blocking;
 use utoipa::ToSchema;
 
 use crate::{
     calendar_client::Problem,
     calendar_link::{CalendarKey, CalendarLink, SealError},
     error::ApiError,
-    identity::CalendarUser,
+    events::{Event, Found, Period, ShownTo, read_events},
+    identity::{CalendarUser, SignedIn},
     store::StoreError,
 };
 
@@ -46,6 +50,19 @@ pub struct CalendarView {
     #[schema(value_type = Option<String>, format = DateTime)]
     updated_at: Option<Timestamp>,
     problem: Option<Problem>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct EventList {
+    pub events: Vec<Event>,
+    pub calendars: Vec<CalendarView>,
+    #[schema(value_type = Vec<CalendarId>)]
+    pub incomplete: BTreeSet<CalendarId>,
+}
+
+struct SealedCalendar {
+    view: CalendarView,
+    sealed_file: Option<Vec<u8>>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
@@ -89,6 +106,105 @@ impl Calendars {
             let calendar = calendar(row.id.into(), row.owner.into(), &row.name, row.shared)?;
             if calendar.is_visible_to(caller.user) {
                 visible.push(CalendarView::new(calendar, row.fetching.0));
+            }
+        }
+        Ok(visible)
+    }
+
+    pub async fn events(
+        &self,
+        caller: &CalendarUser,
+        period: Period,
+    ) -> Result<EventList, ApiError> {
+        let mut list = EventList {
+            events: Vec::new(),
+            calendars: Vec::new(),
+            incomplete: BTreeSet::new(),
+        };
+        for SealedCalendar { view, sealed_file } in self.sealed_calendars(caller).await? {
+            let calendar = view.calendar.clone();
+            list.calendars.push(view);
+            let Some(sealed_file) = sealed_file else {
+                list.incomplete.insert(calendar.id);
+                continue;
+            };
+            let found = self
+                .read(calendar.clone(), sealed_file, caller.user, period.clone())
+                .await;
+            list.events.extend(found.events);
+            if found.is_incomplete {
+                list.incomplete.insert(calendar.id);
+            }
+        }
+        list.events.sort();
+        Ok(list)
+    }
+
+    pub async fn events_if_allowed(
+        &self,
+        caller: &SignedIn,
+        day: Date,
+        zone: Zone,
+    ) -> Result<Option<EventList>, ApiError> {
+        let Ok(caller) = caller.calendar_user() else {
+            return Ok(None);
+        };
+        let day = Period::new(day, day, zone)?;
+        self.events(&caller, day).await.map(Some)
+    }
+
+    async fn read(
+        &self,
+        calendar: Calendar,
+        sealed_file: Vec<u8>,
+        viewer: UserId,
+        period: Period,
+    ) -> Found {
+        let key = self.key.clone();
+        let id = calendar.id.as_uuid();
+        let shown_to = if calendar.owner == viewer {
+            ShownTo::Owner
+        } else {
+            ShownTo::Others
+        };
+        let reading = spawn_blocking(move || {
+            let file = key.open_file(&sealed_file, calendar.id, calendar.owner)?;
+            Ok::<_, SealError>(read_events(calendar.id, &file, &period, shown_to))
+        });
+        match reading.await {
+            Ok(Ok(found)) => return found,
+            Ok(Err(error)) => tracing::error!(calendar = %id, %error, "cannot read a calendar"),
+            Err(_) => tracing::error!(calendar = %id, "reading a calendar stopped halfway"),
+        }
+        Found {
+            events: Vec::new(),
+            is_incomplete: true,
+        }
+    }
+
+    async fn sealed_calendars(
+        &self,
+        caller: &CalendarUser,
+    ) -> Result<Vec<SealedCalendar>, ApiError> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT id, owner, name, shared, fetching AS "fetching: Json<Fetching>", sealed_file
+            FROM calendars
+            WHERE owner = $1 OR shared
+            ORDER BY name, id
+            "#,
+            caller.user.as_uuid()
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let mut visible = Vec::new();
+        for row in rows {
+            let calendar = calendar(row.id.into(), row.owner.into(), &row.name, row.shared)?;
+            if calendar.is_visible_to(caller.user) {
+                visible.push(SealedCalendar {
+                    view: CalendarView::new(calendar, row.fetching.0),
+                    sealed_file: row.sealed_file,
+                });
             }
         }
         Ok(visible)

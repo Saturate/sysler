@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, owner, name, shared, fetching AS \"fetching: Json<Fetching>\", sealed_file\n            FROM calendars\n            WHERE owner = $1 OR shared\n            ORDER BY name, id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "owner"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "shared",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "shared"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "fetching: Json<Fetching>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "fetching"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "sealed_file",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "sealed_file"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "f12612f5a09d98c4ac8d9dab30afbd490c98b75fc427d5b6a31e0b226ba82e50"
+}

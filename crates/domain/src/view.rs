@@ -1,4 +1,8 @@
-use crate::{Project, ProjectId, State, Submission, Task, TaskChange, TaskId, UserId};
+use jiff::civil::Date;
+
+use crate::{
+    Project, ProjectId, State, Status, Submission, Task, TaskChange, TaskId, UserId, Zone,
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct View<'a> {
@@ -10,6 +14,12 @@ pub struct View<'a> {
 pub struct HistoryEntry<'a> {
     pub submission: &'a Submission,
     pub change: &'a TaskChange,
+}
+
+#[derive(Debug)]
+pub struct DueTasks<'a> {
+    pub overdue: Vec<&'a Task>,
+    pub due: Vec<&'a Task>,
 }
 
 impl State {
@@ -47,6 +57,24 @@ impl<'a> View<'a> {
             .filter(move |task| task.trashed_at.is_none() && self.can_see(task.project))
     }
 
+    pub fn due_on(self, day: Date, zone: &Zone) -> DueTasks<'a> {
+        let mut dated: Vec<_> = self
+            .tasks()
+            .filter(|task| task.status == Status::Open && self.is_for_the_viewer(task))
+            .filter_map(|task| Some((task.due.as_ref()?.seen_from(zone), task)))
+            .filter(|((date, _), _)| *date <= day)
+            .collect();
+        dated.sort_by_key(|(due, task)| (*due, task.id));
+        let (overdue, due) = dated
+            .into_iter()
+            .partition::<Vec<_>, _>(|((date, _), _)| *date < day);
+        let tasks = |dated: Vec<(_, &'a Task)>| dated.into_iter().map(|(_, task)| task).collect();
+        DueTasks {
+            overdue: tasks(overdue),
+            due: tasks(due),
+        }
+    }
+
     pub fn trash(self) -> impl Iterator<Item = &'a Task> {
         self.state
             .tasks
@@ -65,6 +93,14 @@ impl<'a> View<'a> {
                     change,
                 })
         })
+    }
+
+    fn is_for_the_viewer(self, task: &Task) -> bool {
+        let is_archived = self
+            .project(task.project)
+            .is_none_or(|project| project.archived);
+        let is_theirs = task.assignees.is_empty() || task.assignees.contains(&self.viewer);
+        is_theirs && !is_archived
     }
 
     fn can_see(self, project: ProjectId) -> bool {

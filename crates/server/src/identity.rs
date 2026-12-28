@@ -12,6 +12,7 @@ use crate::{
 
 pub struct Reader(pub UserId);
 pub struct Writer(pub SignedIn);
+pub struct Viewer(pub SignedIn);
 
 #[derive(Debug, Clone, Copy)]
 pub struct CalendarUser {
@@ -36,6 +37,19 @@ where
         signed_in(parts, state, &[READ])
             .await
             .map(|caller| Self(caller.user))
+    }
+}
+
+impl<S> FromRequestParts<S> for Viewer
+where
+    S: Send + Sync,
+    Store: FromRef<S>,
+    Authenticator: FromRef<S>,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
+        signed_in(parts, state, &[READ]).await.map(Self)
     }
 }
 

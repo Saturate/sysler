@@ -9,9 +9,9 @@ use axum::{
 };
 use domain::{
     Action, ActionId, CalendarId, Outcome, Project, ProjectId, Refusal, Submission, Task, TaskId,
-    UserId,
+    UserId, Zone,
 };
-use jiff::Timestamp;
+use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use utoipa::{IntoParams, OpenApi, ToSchema};
@@ -19,9 +19,10 @@ use utoipa::{IntoParams, OpenApi, ToSchema};
 use crate::{
     auth::{Authenticator, SignIn},
     calendar_link::CalendarKey,
-    calendars::{CalendarChange, CalendarView, Calendars, NewCalendar},
+    calendars::{CalendarChange, CalendarView, Calendars, EventList, NewCalendar},
     error::{ApiError, ErrorBody},
-    identity::{CalendarUser, Reader, Writer},
+    events::Period,
+    identity::{CalendarUser, Reader, Viewer, Writer},
     mcp,
     ntfy::Ntfy,
     store::{Person, Store, StoreError},
@@ -46,7 +47,9 @@ const MOST_SEARCH_RESULTS: usize = 100;
         list_calendars,
         add_calendar,
         change_calendar,
-        remove_calendar
+        remove_calendar,
+        list_events,
+        show_today
     )
 )]
 struct Documentation;
@@ -78,6 +81,35 @@ struct SyncFrom {
 #[into_params(parameter_in = Query)]
 struct Search {
     q: String,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+struct EventQuery {
+    #[param(value_type = String, format = Date)]
+    from: Date,
+    #[param(value_type = String, format = Date)]
+    to: Date,
+    zone: Zone,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+struct TodayQuery {
+    zone: Zone,
+    #[param(value_type = Option<String>, format = Date)]
+    date: Option<Date>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct Today {
+    #[schema(value_type = String, format = Date)]
+    date: Date,
+    overdue: Vec<Task>,
+    due: Vec<Task>,
+    calendar_events: Option<EventList>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -175,6 +207,8 @@ pub fn router(
             "/v1/calendars/{calendar}",
             patch(change_calendar).delete(remove_calendar),
         )
+        .route("/v1/events", get(list_events))
+        .route("/v1/today", get(show_today))
         .route("/healthz", get(async || "ok"))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(AppState {
@@ -402,4 +436,40 @@ async fn remove_calendar(
     let Path(id) = calendar?;
     calendars.remove(&caller, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    get, path = "/v1/events", params(EventQuery),
+    responses((status = 200, body = EventList), (status = "4XX", body = ErrorBody))
+)]
+async fn list_events(
+    State(calendars): State<Calendars>,
+    caller: CalendarUser,
+    query: Result<Query<EventQuery>, QueryRejection>,
+) -> Result<Json<EventList>, ApiError> {
+    let Query(EventQuery { from, to, zone }) = query?;
+    let period = Period::new(from, to, zone)?;
+    Ok(Json(calendars.events(&caller, period).await?))
+}
+
+#[utoipa::path(
+    get, path = "/v1/today", params(TodayQuery),
+    responses((status = 200, body = Today), (status = "4XX", body = ErrorBody))
+)]
+async fn show_today(
+    State(store): State<Store>,
+    State(calendars): State<Calendars>,
+    Viewer(caller): Viewer,
+    query: Result<Query<TodayQuery>, QueryRejection>,
+) -> Result<Json<Today>, ApiError> {
+    let Query(TodayQuery { zone, date }) = query?;
+    let date = date.unwrap_or_else(|| zone.date_at(Timestamp::now()));
+    let state = store.everything_for(caller.user).await?;
+    let tasks = state.viewed_by(caller.user).due_on(date, &zone);
+    Ok(Json(Today {
+        date,
+        overdue: tasks.overdue.into_iter().cloned().collect(),
+        due: tasks.due.into_iter().cloned().collect(),
+        calendar_events: calendars.events_if_allowed(&caller, date, zone).await?,
+    }))
 }

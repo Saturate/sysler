@@ -1,6 +1,6 @@
 use std::fmt;
 
-use jiff::tz::TimeZone;
+use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -27,7 +27,11 @@ impl Zone {
         self.0.iana_name().unwrap_or(NAME_WHEN_MISSING)
     }
 
-    pub(crate) fn rules(&self) -> &TimeZone {
+    pub fn date_at(&self, moment: Timestamp) -> Date {
+        self.0.to_datetime(moment).date()
+    }
+
+    pub fn rules(&self) -> &TimeZone {
         &self.0
     }
 }

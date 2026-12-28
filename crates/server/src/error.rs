@@ -8,7 +8,7 @@ use domain::Refusal;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::{calendar_link::SealError, store::StoreError};
+use crate::{calendar_link::SealError, events::InvalidPeriod, store::StoreError};
 
 #[derive(Debug)]
 pub enum ApiError {
@@ -157,6 +157,12 @@ impl From<SealError> for ApiError {
     fn from(error: SealError) -> Self {
         tracing::error!(%error, "calendar link error");
         Self::Internal
+    }
+}
+
+impl From<InvalidPeriod> for ApiError {
+    fn from(error: InvalidPeriod) -> Self {
+        Self::invalid(&error.to_string())
     }
 }
 

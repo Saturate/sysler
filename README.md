@@ -87,6 +87,12 @@ Anyone who has the link can read the calendar, so the server encrypts it with `C
 
 Each calendar is fetched when you add it and then every 15 minutes, over HTTPS only and never from an address inside your network. `updated_at` says how old the copy is. When a fetch fails, the last good copy stays and `problem` says why: `link_not_accepted`, for example, usually means the link was reset.
 
+`GET /v1/events?from=2027-01-01&to=2027-01-31&zone=Europe/Copenhagen` lists events for up to a year. `GET /v1/today?zone=Europe/Copenhagen` puts overdue tasks, tasks due and events in one reply. It has the tasks assigned to you or to nobody, and `date` asks for another day.
+
+- `ends` is the last day of a whole-day event, not the day after.
+- In a calendar you share, others see that an event marked private is there, without its title or place.
+- `incomplete` lists calendars that could not be shown in full, for example because they have not been fetched yet.
+
 ## Develop
 
 The tests need the database above. Each one gets its own empty copy. The check against the real sign-in server also needs `rauthy`, so it runs on request:

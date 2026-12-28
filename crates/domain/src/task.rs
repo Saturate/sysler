@@ -141,6 +141,16 @@ impl Due {
         }
     }
 
+    pub(crate) fn seen_from(&self, zone: &Zone) -> (Date, Option<Time>) {
+        match (self.time, self.instant()) {
+            (Some(_), Ok(instant)) => {
+                let local = zone.rules().to_datetime(instant);
+                (local.date(), Some(local.time()))
+            }
+            _ => (self.date, self.time),
+        }
+    }
+
     pub(crate) fn on(&self, date: Date) -> Self {
         Self {
             date,
