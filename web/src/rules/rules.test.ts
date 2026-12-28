@@ -1,34 +1,10 @@
-import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { initSync, Planner, type Queued, type Typed } from './built/browser'
-
-interface Story {
-  readonly me: string
-  readonly start: { readonly projects: []; readonly tasks: [] }
-  readonly steps: readonly Queued[]
-  readonly looks: readonly { readonly day: string; readonly zone: string }[]
-  readonly typed: readonly Typed[]
-}
-
-function isStory(value: unknown): value is Story {
-  return typeof value === 'object' && value !== null && 'steps' in value && 'looks' in value && 'typed' in value
-}
-
-function saved(name: string): unknown {
-  return JSON.parse(readFileSync(new URL(`../../../crates/browser/tests/${name}`, import.meta.url), 'utf8'))
-}
-
-function savedStory(): Story {
-  const story = saved('story.json')
-  if (!isStory(story)) throw new Error('story.json is not a story')
-  return story
-}
+import { Planner } from './rules'
+import { loadRulesFromDisk, saved, savedStory } from './story'
 
 const ME = '00000000-0000-4000-8001-000000000001'
 
-beforeAll(() => {
-  initSync({ module: readFileSync(new URL('./built/browser_bg.wasm', import.meta.url)) })
-})
+beforeAll(loadRulesFromDisk)
 
 describe('the rules in the browser', () => {
   it('end the story exactly as the server does', () => {

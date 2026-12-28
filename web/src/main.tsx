@@ -1,7 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { connect } from './api/client'
-import { App, type Arrival } from './App'
+import { App } from './App'
+import { Device } from './device/device'
+import { Household } from './device/household'
+import { loadRules } from './rules/rules'
 import { clearDevice } from './session/clearDevice'
 import { openSession } from './session/session'
 import { deviceTokens } from './session/tokenStore'
@@ -14,27 +17,53 @@ const session = openSession(
   deviceTokens,
 )
 
+const api = connect(session, location.origin)
+
+interface Arrival {
+  readonly signedIn: boolean
+  readonly justNow: boolean
+  readonly problem?: string
+}
+
 async function arrive(): Promise<Arrival> {
-  if (location.pathname !== CALLBACK) return { signedIn: await session.isSignedIn() }
+  if (location.pathname !== CALLBACK) return { signedIn: await session.isSignedIn(), justNow: false }
   const returnedTo = new URL(location.href)
   history.replaceState(null, '', '/')
   try {
     await session.finishSignIn(returnedTo)
-    return { signedIn: true }
+    return { signedIn: true, justNow: true }
   } catch {
-    return { signedIn: await session.isSignedIn(), problem: 'The sign-in did not finish. Try again.' }
+    const problem = 'The sign-in did not finish. Try again.'
+    return { signedIn: await session.isSignedIn(), justNow: false, problem }
   }
+}
+
+async function openHousehold(justNow: boolean): Promise<Household> {
+  const [device] = await Promise.all([
+    Device.open(() => {
+      location.reload()
+    }),
+    loadRules(),
+  ])
+  const household = new Household(api, device)
+  if (!justNow) await household.showSaved()
+  void navigator.storage.persist()
+  return household
 }
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('index.html has no root element')
 
+const { signedIn, justNow, problem } = await arrive()
+const household = signedIn ? await openHousehold(justNow) : undefined
+
 createRoot(root).render(
   <StrictMode>
     <App
-      api={connect(session, location.origin)}
+      api={api}
       session={session}
-      arrival={await arrive()}
+      household={household}
+      problem={problem}
       zone={Intl.DateTimeFormat().resolvedOptions().timeZone}
       clearDevice={clearDevice}
       goTo={(address) => {

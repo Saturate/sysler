@@ -1,6 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import type { Action } from '../src/api/schema'
-import { fillInSignIn, signIn } from './people'
+import { bearerOf, fillInSignIn, signIn, taskDueToday } from './people'
 
 const RENEW_BEFORE_EXPIRY_SECONDS = 60
 
@@ -17,14 +16,6 @@ function claimOf(tokens: unknown, kind: string, claim: string): number {
   return seconds
 }
 
-async function bearerOf(page: Page): Promise<string> {
-  const asking = page.waitForRequest(/\/v1\/today/)
-  await page.reload()
-  const header = (await asking).headers()['authorization']
-  if (header === undefined) throw new Error('the app asked for Today without a token')
-  return header
-}
-
 async function storedOnDevice(page: Page): Promise<string[]> {
   return page.evaluate(async () => {
     const databases = await indexedDB.databases()
@@ -36,24 +27,7 @@ test('signing in shows what is really due today', async ({ page, request }) => {
   const title = `Tag skrald ud ${crypto.randomUUID()} <img src=x>`
   await signIn(page, 'allan')
   const authorization = await bearerOf(page)
-  const submit = async (action: Action) => {
-    const reply = await request.post('/v1/actions', {
-      headers: { authorization },
-      data: { id: crypto.randomUUID(), action },
-    })
-    expect(reply.status(), await reply.text()).toBe(200)
-  }
-  const project = crypto.randomUUID()
-  const today = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE').format(new Date()))
-  await submit({ type: 'create_project', project, name: 'Hjemmet' })
-  const task = crypto.randomUUID()
-  await submit({ type: 'create_task', task, project, title })
-  await submit({
-    type: 'set_due',
-    task,
-    applies_to: 'this_occurrence',
-    due: { seen: null, to: { date: today, time: '08:00:00', zone: 'Europe/Copenhagen' } },
-  })
+  await taskDueToday(request, authorization, title)
   await page.reload()
   const shown = page.getByRole('region', { name: 'Today' }).getByRole('listitem').filter({ hasText: title })
   await expect(shown).toContainText('08:00')

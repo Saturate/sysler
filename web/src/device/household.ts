@@ -1,0 +1,197 @@
+import { type Api, RequestRefused } from '../api/client'
+import type { Action, Person } from '../api/schema'
+import { type DueNow, Planner, type Reply, type Visible } from '../rules/rules'
+import { SignInNeeded } from '../session/session'
+import type { Device, RefusedChange } from './device'
+import { exchange } from './exchange'
+
+export type Link = 'checking' | 'up_to_date' | 'out_of_reach' | 'sign_in_needed' | 'not_allowed' | 'device_trouble'
+
+export interface HouseholdState extends Visible {
+  readonly me: Person | undefined
+  readonly people: ReadonlyMap<string, string>
+  readonly unsent: number
+  readonly refused: readonly RefusedChange[]
+  readonly link: Link
+}
+
+const LOOK_EVERY_MS = 15_000
+const EXCHANGE_LOCK = 'sysler-exchange'
+const CHANGED = 'sysler-household-changed'
+const NOTHING: HouseholdState = {
+  me: undefined,
+  people: new Map(),
+  projects: [],
+  tasks: [],
+  trash: [],
+  unsent: 0,
+  refused: [],
+  link: 'checking',
+}
+
+function isTimeout(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'TimeoutError'
+}
+
+function linkAfter(error: unknown): Link {
+  if (error instanceof SignInNeeded) return 'sign_in_needed'
+  if (error instanceof RequestRefused) return error.code === 'missing_scope' ? 'not_allowed' : 'out_of_reach'
+  if (error instanceof TypeError || isTimeout(error)) return 'out_of_reach'
+  console.error(error)
+  return 'device_trouble'
+}
+
+export class Household {
+  readonly #api: Api
+  readonly #device: Device
+  readonly #listeners = new Set<() => void>()
+  readonly #otherTabs = new BroadcastChannel(CHANGED)
+  #state = NOTHING
+  #planner: Planner | undefined
+  #turn: Promise<unknown> = Promise.resolve()
+  #exchanging: Promise<void> | undefined
+  #askedAgain = false
+  #stopped = false
+
+  constructor(api: Api, device: Device) {
+    this.#api = api
+    this.#device = device
+    this.#otherTabs.onmessage = () => {
+      void this.#reload().catch(() => undefined)
+    }
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener)
+    return () => this.#listeners.delete(listener)
+  }
+
+  readonly current = (): HouseholdState => this.#state
+
+  async showSaved(): Promise<void> {
+    await this.#reload()
+  }
+
+  keepUpToDate(): () => void {
+    const look = () => {
+      if (document.visibilityState === 'visible') void this.exchange()
+    }
+    const every = setInterval(look, LOOK_EVERY_MS)
+    window.addEventListener('online', look)
+    document.addEventListener('visibilitychange', look)
+    look()
+    return () => {
+      clearInterval(every)
+      window.removeEventListener('online', look)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }
+
+  dueOn(day: string, zone: string): DueNow {
+    return this.#planner?.dueOn(day, zone) ?? { overdue: [], due: [] }
+  }
+
+  submit(action: Action): Promise<Reply> {
+    return this.#inTurn(async () => {
+      const [planner, me] = [this.#planner, this.#state.me]
+      if (planner === undefined || me === undefined) throw new Error('nothing is loaded yet')
+      const change = { id: crypto.randomUUID(), at: new Date().toISOString(), action, by: me.id }
+      const reply = planner.submit(change)
+      if (reply.result === 'refused') return reply
+      try {
+        await this.#device.keepUnsent(change)
+      } catch (error) {
+        await this.#rebuild()
+        throw error
+      }
+      this.#show({ ...planner.visible(change.at), unsent: this.#state.unsent + 1 })
+      this.#otherTabs.postMessage(null)
+      void this.exchange()
+      return reply
+    })
+  }
+
+  exchange(): Promise<void> {
+    if (this.#exchanging !== undefined) {
+      this.#askedAgain = true
+      return this.#exchanging
+    }
+    this.#exchanging = this.#exchangeUntilQuiet().finally(() => {
+      this.#exchanging = undefined
+    })
+    return this.#exchanging
+  }
+
+  async forgetRefused(id: string): Promise<void> {
+    await this.#device.forgetRefused(id)
+    this.#otherTabs.postMessage(null)
+    await this.#reload()
+  }
+
+  stop(): void {
+    this.#stopped = true
+    this.#otherTabs.close()
+    this.#device.close()
+  }
+
+  async #exchangeUntilQuiet(): Promise<void> {
+    do {
+      this.#askedAgain = false
+      const link = await this.#exchangeOnce()
+      if (this.#isStopped()) return
+      this.#show({ link })
+    } while (this.#wasAskedAgain())
+  }
+
+  async #exchangeOnce(): Promise<Link> {
+    try {
+      await navigator.locks.request(EXCHANGE_LOCK, () => exchange(this.#api, this.#device, () => this.#reload()))
+      await this.#reload()
+      this.#otherTabs.postMessage(null)
+      return 'up_to_date'
+    } catch (error) {
+      if (this.#stopped) return 'checking'
+      return linkAfter(error)
+    }
+  }
+
+  #isStopped(): boolean {
+    return this.#stopped
+  }
+
+  #wasAskedAgain(): boolean {
+    return this.#askedAgain
+  }
+
+  #reload(): Promise<void> {
+    return this.#inTurn(() => this.#rebuild())
+  }
+
+  async #rebuild(): Promise<void> {
+    const { me, people, projects, tasks, unsent, refused } = await this.#device.read()
+    if (me === undefined) return
+    const planner = new Planner({ me: me.id, projects, tasks })
+    const mine = unsent.filter(({ by }) => by === me.id)
+    for (const change of mine) planner.submit(change)
+    this.#planner?.free()
+    this.#planner = planner
+    this.#show({
+      ...planner.visible(new Date().toISOString()),
+      me,
+      people: new Map(people.map(({ id, label }) => [id, label])),
+      unsent: mine.length,
+      refused,
+    })
+  }
+
+  #inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+    const turn = this.#turn.then(work)
+    this.#turn = turn.catch(() => undefined)
+    return turn
+  }
+
+  #show(changes: Partial<HouseholdState>): void {
+    this.#state = { ...this.#state, ...changes }
+    for (const listener of this.#listeners) listener()
+  }
+}

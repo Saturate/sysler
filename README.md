@@ -20,7 +20,7 @@ It listens on `127.0.0.1:8445`, set by `LISTEN_ADDRESS`. The API is described at
 
 ## Web app
 
-Optional, and still being built: it signs you in and shows Today. With the server running:
+Optional, and still being built: it signs you in, shows Today and completes tasks, also without a connection. With the server running:
 
 ```
 rustup target add wasm32-unknown-unknown

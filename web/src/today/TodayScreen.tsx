@@ -1,71 +1,58 @@
 import type { ReactNode } from 'react'
 import type { Api } from '../api/client'
 import type { Event, EventList, Task } from '../api/schema'
+import { DeviceStatus } from '../device/DeviceStatus'
+import type { Household } from '../device/household'
+import { useHousehold } from '../device/useHousehold'
 import { dueLabel, eventLabel, longDate } from './dates'
-import { type Names, useToday } from './useToday'
+import { useDay } from './useDay'
+import { useEvents } from './useEvents'
 
 interface Props {
   readonly api: Api
+  readonly household: Household
   readonly zone: string
   readonly onSignInAgain: () => void
 }
 
-export function TodayScreen({ api, zone, onSignInAgain }: Props) {
-  const { state, retry } = useToday(api, zone)
-  switch (state.kind) {
-    case 'loading':
-      return <p role="status">Loading today</p>
-    case 'signed_out':
-      return (
-        <Trouble says="Your sign-in has run out." fix="Sign in again" onFix={onSignInAgain} />
-      )
-    case 'not_allowed':
-      return (
-        <Trouble
-          says="Sysler was not allowed to read your tasks. Sign in again and allow sysler:read."
-          fix="Sign in again"
-          onFix={onSignInAgain}
+export function TodayScreen({ api, household, zone, onSignInAgain }: Props) {
+  const state = useHousehold(household)
+  const day = useDay(zone)
+  const events = useEvents(api, day, zone, state.link === 'up_to_date')
+  const { overdue, due } = household.dueOn(day, zone)
+  const projects = new Map(state.projects.map(({ id, name }) => [id, name]))
+  const list = (tasks: readonly Task[]) => (
+    <ul>
+      {tasks.map((task) => (
+        <TaskRow
+          key={task.id}
+          task={task}
+          when={task.due == null ? '' : dueLabel(task.due, day, zone)}
+          project={projects.get(task.project)}
+          people={task.assignees.map((id) => state.people.get(id) ?? 'someone')}
+          onDone={() =>
+            void household.submit({ type: 'complete_task', task: task.id, completed_at: new Date().toISOString() })
+          }
         />
-      )
-    case 'failed':
-      return (
-        <Trouble says="Sysler could not be reached. Check your connection." fix="Try again" onFix={retry} />
-      )
-    case 'ready': {
-      const { date, overdue, due, calendar_events } = state.today
-      const about = { today: date, zone, names: state.names }
-      return (
-        <>
-          <h1>{longDate(date)}</h1>
-          {overdue.length > 0 && (
-            <Section title="Overdue">
-              <TaskList tasks={overdue} {...about} />
-            </Section>
-          )}
-          <Section title="Today">
-            {due.length > 0 ? <TaskList tasks={due} {...about} /> : <p>Nothing is due today.</p>}
-          </Section>
-          {calendar_events != null && <Calendar list={calendar_events} today={date} />}
-        </>
-      )
-    }
-  }
-}
+      ))}
+    </ul>
+  )
 
-interface TroubleProps {
-  readonly says: string
-  readonly fix: string
-  readonly onFix: () => void
-}
-
-function Trouble({ says, fix, onFix }: TroubleProps) {
   return (
-    <div role="alert">
-      <p>{says}</p>
-      <button type="button" onClick={onFix}>
-        {fix}
-      </button>
-    </div>
+    <>
+      <DeviceStatus household={household} state={state} onSignInAgain={onSignInAgain} />
+      <h1>{longDate(day)}</h1>
+      {state.me === undefined ? (
+        <p>{state.link === 'checking' ? 'Loading your tasks' : 'Nothing is saved on this device yet.'}</p>
+      ) : (
+        <>
+          {overdue.length > 0 && <Section title="Overdue">{list(overdue)}</Section>}
+          <Section title="Today">{due.length > 0 ? list(due) : <p>Nothing is due today.</p>}</Section>
+        </>
+      )}
+      {events.kind === 'failed' && <p>The calendar could not be loaded.</p>}
+      {events.kind === 'ready' && events.list !== undefined && <Calendar list={events.list} today={day} />}
+    </>
   )
 }
 
@@ -78,32 +65,28 @@ function Section({ title, children }: { readonly title: string; readonly childre
   )
 }
 
-interface TaskListProps {
-  readonly tasks: readonly Task[]
-  readonly today: string
-  readonly zone: string
-  readonly names: Names
+interface TaskRowProps {
+  readonly task: Task
+  readonly when: string
+  readonly project: string | undefined
+  readonly people: readonly string[]
+  readonly onDone: () => void
 }
 
-function TaskList({ tasks, today, zone, names }: TaskListProps) {
+function TaskRow({ task, when, project, people, onDone }: TaskRowProps) {
+  const details = [
+    ...(project === undefined ? [] : [project]),
+    ...(people.length > 0 ? [`for ${people.join(' and ')}`] : []),
+  ]
   return (
-    <ul>
-      {tasks.map((task) => {
-        const people = task.assignees.map((id) => names.people.get(id) ?? 'someone')
-        const where = names.projects.get(task.project)
-        const details = [
-          ...(where === undefined ? [] : [where]),
-          ...(people.length > 0 ? [`for ${people.join(' and ')}`] : []),
-        ]
-        return (
-          <li key={task.id}>
-            <span className="title">{task.title}</span>
-            {task.due != null && <span className="when">{dueLabel(task.due, today, zone)}</span>}
-            <span className="details">{details.join(', ')}</span>
-          </li>
-        )
-      })}
-    </ul>
+    <li>
+      <label className="title">
+        <input type="checkbox" checked={false} onChange={onDone} />
+        {task.title}
+      </label>
+      <span className="when">{when}</span>
+      <span className="details">{details.join(', ')}</span>
+    </li>
   )
 }
 
