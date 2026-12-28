@@ -29,6 +29,7 @@ services:
       EPHEMERAL_CLIENTS_ALLOWED_SCOPES: "openid\nprofile\nemail\nsysler:read\nsysler:write\nsysler:share\nsysler:calendar"
       EPHEMERAL_CLIENTS_DEFAULT_SCOPES: "openid\nsysler:read"
       CONSENT_ENABLE: "true"
+      COOKIE_MODE: danger-insecure
     ports:
       - "127.0.0.1:8444:8080"
     volumes:

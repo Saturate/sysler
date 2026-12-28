@@ -18,6 +18,19 @@ cargo run -p server
 
 It listens on `127.0.0.1:8445`, set by `LISTEN_ADDRESS`. The API is described at `/openapi.json`.
 
+## Web app
+
+Optional, and still being built: it signs you in and shows Today. With the server running:
+
+```
+pnpm --dir web install
+pnpm --dir web dev
+```
+
+Open http://localhost:5173. `SYSLER_ISSUER` and `SYSLER_CLIENT_ID` choose the sign-in server when building.
+
+The app expects the API on its own address. Whatever serves it should also send `frame-ancestors 'none'`, which a page cannot set for itself.
+
 ## Sign in
 
 Sysler stores no passwords. Every request needs an access token from a sign-in server listed in `TRUSTED_ISSUERS`, with the permission for what it does:

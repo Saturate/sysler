@@ -23,7 +23,13 @@
       "sysler:calendar"
     ],
     "default_scopes": [
-      "openid"
+      "openid",
+      "profile",
+      "email",
+      "sysler:read",
+      "sysler:write",
+      "sysler:share",
+      "sysler:calendar"
     ],
     "challenges": [
       "S256"

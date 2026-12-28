@@ -7,7 +7,7 @@
 - `migrations/`: database changes. Never edit one that has been released.
 - `.sqlx/`: saved query checks, so the server builds without a database.
 - `rauthy/`: test people and clients for the local sign-in server. Never put real ones here.
-- `web/` (planned): optional web app that uses only the public API.
+- `web/`: optional web app that uses only the public API. Its types come from `crates/server/openapi.json`.
 
 ## Design rules
 
@@ -32,6 +32,17 @@
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --check
 ```
+
+After changing `web/`:
+
+```
+pnpm --dir web check
+pnpm --dir web e2e
+```
+
+The second one signs in through the local Rauthy, in Chromium and WebKit, with its own database.
+
+After changing the API, run `cargo run -p server openapi > crates/server/openapi.json`.
 
 After changing a query or a migration, run `cargo sqlx prepare --workspace` and commit `.sqlx/`.
 
