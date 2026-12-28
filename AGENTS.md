@@ -5,6 +5,7 @@
 - `crates/domain/`: actions, permissions, repeat rules. No I/O, no clock, no randomness: the caller passes in time and IDs.
 - `crates/browser/`: `domain` compiled for the web app, and nothing else. No rules of its own.
 - `crates/server/`: REST, MCP, reminders, calendars and database.
+- `images/`: container images of the server and the web app, and a setup to test them with.
 - `migrations/`: database changes. Never edit one that has been released.
 - `.sqlx/`: saved query checks, so the server builds without a database.
 - `rauthy/`: test people and clients for the local sign-in server. Never put real ones here.
@@ -42,6 +43,8 @@ pnpm --dir web e2e
 ```
 
 The second one signs in through the local Rauthy, in Chromium and WebKit, with its own database.
+
+After changing `images/`, build both as the README shows and run `SYSLER_IMAGES=yes pnpm --dir web exec playwright test`.
 
 After changing the API, run `cargo run -p server openapi > crates/server/openapi.json`.
 

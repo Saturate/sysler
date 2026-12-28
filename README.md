@@ -40,6 +40,22 @@ The app expects the API on its own address. Whatever serves it should also send 
 
 Chrome and Edge offer to install it from the address bar or their menu. On an iPhone, tap Share and then Add to Home Screen in Safari: reminders only work from there.
 
+## Images
+
+One for the server and one for the web app. The server works without the other.
+
+```
+docker build -f images/Dockerfile --target server -t sysler-server .
+docker build -f images/Dockerfile --target web -t sysler-web \
+  --build-arg SYSLER_ISSUER=http://localhost:8444/auth/v1/ .
+```
+
+The address of the sign-in server is built into the app, so a different one needs a new build. `SYSLER_CLIENT_ID` and `SYSLER_THEME` work the same way.
+
+Both listen on port 8080 and run without root on a read-only disk. The web app needs a writable `/tmp`. Put them on one address over HTTPS: `/v1/`, `/mcp` and `/.well-known/` go to the server, the rest to the app. `images/gateway.conf` does this for the tests.
+
+The server changes the database when it starts, and an older version may not work afterwards. Take a backup before you update.
+
 ## Sign in
 
 Sysler stores no passwords. Every request needs an access token from a sign-in server listed in `TRUSTED_ISSUERS`, with the permission for what it does:

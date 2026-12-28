@@ -1,0 +1,30 @@
+name: sysler-images
+services:
+  server:
+    image: sysler-server
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DATABASE_URL:
+      TRUSTED_ISSUERS:
+      MCP_URL:
+      CALENDAR_KEY:
+      NTFY_URL:
+      PUSH_KEY:
+      PUSH_CONTACT:
+      LISTEN_ADDRESS: 127.0.0.1:8447
+  web:
+    image: sysler-web
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: /tmp
+    ports:
+      - "127.0.0.1:8448:8080"
+  gateway:
+    image: nginxinc/nginx-unprivileged:stable-alpine-slim
+    network_mode: host
+    volumes:
+      - ./gateway.conf:/etc/nginx/conf.d/default.conf:ro

@@ -1,0 +1,15 @@
+*
+!.cargo
+!.sqlx
+!Cargo.lock
+!Cargo.toml
+!crates
+!images/web.conf
+!migrations
+!web
+web/dist
+web/node_modules
+web/src/api/schema.ts
+web/src/rules/built
+web/test-results
+**/.env*
