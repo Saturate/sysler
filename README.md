@@ -6,6 +6,8 @@ The server is headless, with a REST API and MCP. Every client is optional and us
 
 Status: early. Sign-in, sharing, boards, search, sync, reminders and calendars work over REST, from Claude Code and in the web app.
 
+There is no licence yet: you can read the code, but all rights are reserved, so please don't use, copy or sell it.
+
 ## Run
 
 ```
