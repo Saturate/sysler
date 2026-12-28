@@ -10,7 +10,9 @@ use axum::{
 };
 use common::{
     actions::{GARDEN, every_kind_of_action},
+    calendar_host::{FAMILY, WORK, calendar_file, with_calendars, with_files},
     issuer::AUDIENCE,
+    logs::everything_logged,
     *,
 };
 use serde_json::{Value, json};
@@ -49,7 +51,11 @@ async fn call_with(api: &Api, token: &str, tool: &str, arguments: Value) -> Valu
 }
 
 async fn call(api: &Api, user: u128, tool: &str, arguments: Value) -> Value {
-    let token = mcp_token(api, user, "sysler:read sysler:write sysler:share");
+    let token = mcp_token(
+        api,
+        user,
+        "sysler:read sysler:write sysler:share sysler:calendar",
+    );
     call_with(api, &token, tool, arguments).await
 }
 
@@ -361,6 +367,23 @@ fn every_change_for_owners() -> Vec<(&'static str, Value)> {
     ]
 }
 
+fn every_calendar_tool() -> Vec<(&'static str, Value)> {
+    let link = "https://calendar.example.test/new.ics";
+    vec![
+        ("list_calendars", json!({})),
+        (
+            "list_events",
+            json!({"from": "2027-01-01", "to": "2027-01-31", "zone": "Europe/Copenhagen"}),
+        ),
+        ("add_calendar", json!({"name": "New", "link": link})),
+        (
+            "update_calendar",
+            json!({"calendar": uuid(WORK), "name": "Job"}),
+        ),
+        ("remove_calendar", json!({"calendar": uuid(WORK)})),
+    ]
+}
+
 #[sqlx::test(migrator = "server::MIGRATOR")]
 async fn only_owners_can_share_or_rename_a_project_from_claude(pool: PgPool) {
     let api = filled_home(pool).await;
@@ -658,10 +681,13 @@ async fn tools_are_marked_so_that_claude_knows_what_to_ask_about(pool: PgPool) {
         [
             "get_reminder_channel",
             "get_task",
+            "list_calendars",
+            "list_events",
             "list_people",
             "list_projects",
             "list_tasks",
-            "search_tasks"
+            "search_tasks",
+            "show_today"
         ]
     );
     assert_eq!(
@@ -669,6 +695,7 @@ async fn tools_are_marked_so_that_claude_knows_what_to_ask_about(pool: PgPool) {
         [
             "delete_task",
             "merge_notes",
+            "remove_calendar",
             "remove_checklist_item",
             "remove_column",
             "remove_label",
@@ -677,14 +704,26 @@ async fn tools_are_marked_so_that_claude_knows_what_to_ask_about(pool: PgPool) {
             "rename_label",
             "share_project",
             "undo",
+            "update_calendar",
             "update_column",
             "update_project",
             "update_task"
         ]
     );
+    assert_eq!(
+        named("openWorldHint"),
+        [
+            "add_calendar",
+            "list_events",
+            "show_today",
+            "update_calendar"
+        ]
+    );
     let mut expected: Vec<_> = every_change().iter().map(|(tool, _)| *tool).collect();
     expected.extend(every_change_for_owners().iter().map(|(tool, _)| *tool));
+    expected.extend(every_calendar_tool().iter().map(|(tool, _)| *tool));
     expected.extend([
+        "show_today",
         "create_project",
         "get_reminder_channel",
         "get_task",
@@ -814,4 +853,99 @@ fn the_mcp_address_is_exact_and_never_shared_with_the_web() {
     let shared =
         TrustedIssuer::new("https://id.test/", [AUDIENCE, "https://sysler.test/mcp"]).unwrap();
     assert!(SignIn::new(vec![shared], mcp_url, KeyRefresh::default()).is_err());
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn claude_adds_shares_and_removes_a_calendar_without_repeating_its_link(pool: PgPool) {
+    let logged = everything_logged();
+    let api = shared_home(pool).await;
+    let link = "https://calendar.example.test/only-for-claude/calendar.ics";
+    let new = json!({"name": "Work", "link": link});
+    let added = must_call(&api, ALLAN, "add_calendar", new).await;
+    assert_eq!(added["name"], "Work");
+    assert_eq!(added["shared"], false);
+    let calendar = &added["id"];
+    let shown = async |user| {
+        let list = must_call(&api, user, "list_calendars", json!({})).await;
+        list["calendars"].as_array().unwrap().clone()
+    };
+    assert_eq!(shown(PARTNER).await, [Value::Null; 0]);
+    let update = json!({"calendar": calendar, "link": link, "shared": true, "name": "Job"});
+    let updated = must_call(&api, ALLAN, "update_calendar", update).await;
+    assert_eq!(updated["name"], "Job");
+    assert_eq!(shown(PARTNER).await[0]["name"], "Job");
+
+    let bad = json!({"name": "Work", "link": "http://only-for-claude.example.test/"});
+    let refused = call(&api, ALLAN, "add_calendar", bad).await;
+    assert!(!is_success(&refused), "{refused}");
+    for seen in [added.to_string(), updated.to_string(), refused.to_string()] {
+        assert!(!seen.contains("only-for-claude"), "{seen}");
+    }
+    assert!(!logged.text().contains("only-for-claude"));
+
+    let one = json!({"calendar": calendar});
+    let not_theirs = call(&api, PARTNER, "remove_calendar", one.clone()).await;
+    assert!(!is_success(&not_theirs));
+    must_call(&api, ALLAN, "remove_calendar", one).await;
+    assert_eq!(shown(ALLAN).await, [Value::Null; 0]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn claude_shows_today_with_names_and_events(pool: PgPool) {
+    let api = with_calendars(pool).await;
+    api.must(ALLAN, 50, create_task(HOME, 0x300, "Bins")).await;
+    api.must(ALLAN, 51, set_due(0x300, "2027-01-04")).await;
+    api.must(ALLAN, 52, set_due(PLANTS, "2027-01-05")).await;
+    let day = json!({"zone": "Europe/Copenhagen", "date": "2027-01-05"});
+    let today = must_call(&api, ALLAN, "show_today", day.clone()).await;
+    assert_eq!(today["date"], "2027-01-05");
+    assert_eq!(today["overdue"]["tasks"][0]["title"], "Bins");
+    assert_eq!(today["due"]["tasks"][0]["title"], "Water plants");
+    assert_eq!(today["due"]["tasks"][0]["project_name"], "Home");
+    let events = &today["calendar_events"];
+    assert_eq!(events["events"][0]["title"], "Doctor");
+    assert_eq!(events["events"][1]["title"], "Standup");
+    assert_eq!(events["left_out"], 0);
+
+    let theirs = must_call(&api, PARTNER, "show_today", day.clone()).await;
+    assert!(theirs.to_string().contains(&uuid(FAMILY)));
+    assert!(!theirs.to_string().contains("Doctor"), "{theirs}");
+    assert!(!theirs.to_string().contains("Standup"), "{theirs}");
+
+    let read = mcp_token(&api, ALLAN, "sysler:read");
+    let without = call_with(&api, &read, "show_today", day).await;
+    let without = &without["result"]["structuredContent"];
+    assert_eq!(without["due"]["tasks"][0]["title"], "Water plants");
+    assert_eq!(without["calendar_events"], Value::Null);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn calendars_need_their_own_permission_from_claude(pool: PgPool) {
+    let api = with_calendars(pool).await;
+    let others = mcp_token(&api, ALLAN, "sysler:read sysler:write sysler:share");
+    for (tool, arguments) in every_calendar_tool() {
+        let refused = call_with(&api, &others, tool, arguments).await;
+        assert!(complaint(&refused).contains("sysler:calendar"), "{tool}");
+    }
+    let calendars = mcp_token(&api, ALLAN, "sysler:read sysler:calendar");
+    let share = json!({"calendar": uuid(WORK), "shared": true});
+    let refused = call_with(&api, &calendars, "update_calendar", share).await;
+    assert!(complaint(&refused).contains("sysler:share"));
+    for (tool, arguments) in every_calendar_tool() {
+        let reply = call_with(&api, &calendars, tool, arguments).await;
+        assert!(is_success(&reply), "{tool}: {reply}");
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn claude_gets_the_first_events_of_a_long_list_and_how_many_are_left_out(pool: PgPool) {
+    let daily = calendar_file("Pill").replace("SUMMARY", "RRULE:FREQ=DAILY\r\nSUMMARY");
+    let api = with_files(pool, daily, calendar_file("Dinner")).await;
+    let year = json!({"from": "2027-01-01", "to": "2027-12-31", "zone": "Europe/Copenhagen"});
+    let list = must_call(&api, ALLAN, "list_events", year).await;
+    let shown = list["events"].as_array().unwrap().len();
+    assert_eq!(shown, 200);
+    assert_eq!(list["events"][0]["starts"]["date"], "2027-01-05");
+    let (dinner, pills) = (1, 361);
+    assert_eq!(list["left_out"], dinner + pills - 200);
 }

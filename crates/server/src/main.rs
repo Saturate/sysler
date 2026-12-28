@@ -24,9 +24,8 @@ const DEFAULT_ADDRESS: &str = "127.0.0.1:8080";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let log_filter =
-        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,rmcp=warn"));
-    tracing_subscriber::fmt().with_env_filter(log_filter).init();
+    let log_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    server::start_logging(log_filter, io::stdout);
 
     let database = env::var("DATABASE_URL").map_err(|_| "set DATABASE_URL")?;
     let pool = PgPool::connect(&database).await?;

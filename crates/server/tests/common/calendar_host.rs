@@ -168,11 +168,15 @@ async fn answer(State(shared): State<Arc<Shared>>, request: Request) -> Response
 }
 
 pub async fn with_calendars(pool: PgPool) -> Api {
+    let private = calendar_file("Doctor").replace("SUMMARY", "CLASS:PRIVATE\r\nSUMMARY");
+    with_files(pool, calendar_file("Standup"), private).await
+}
+
+pub async fn with_files(pool: PgPool, work: String, family: String) -> Api {
     let api = shared_home(pool.clone()).await;
     let host = CalendarHost::start().await;
-    let private = calendar_file("Doctor").replace("SUMMARY", "CLASS:PRIVATE\r\nSUMMARY");
-    host.answer("/work.ics", Answer::File(calendar_file("Standup")));
-    host.answer("/family.ics", Answer::File(private));
+    host.answer("/work.ics", Answer::File(work));
+    host.answer("/family.ics", Answer::File(family));
     for (id, name, shared) in [(WORK, "work", false), (FAMILY, "family", true)] {
         let link = format!("https://calendar.example.test/{name}.ics");
         let calendar = json!({"id": uuid(id), "name": name, "link": link, "shared": shared});

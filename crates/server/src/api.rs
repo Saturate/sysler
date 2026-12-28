@@ -23,7 +23,7 @@ use crate::{
     error::{ApiError, ErrorBody},
     events::Period,
     identity::{CalendarUser, Reader, Viewer, Writer},
-    mcp,
+    mcp::{self, Tools},
     ntfy::Ntfy,
     store::{Person, Store, StoreError},
 };
@@ -187,7 +187,12 @@ pub fn router(
 ) -> Router {
     let calendars = Calendars::new(pool.clone(), calendar_key);
     let store = Store::new(pool);
-    let mcp = mcp::routes(store.clone(), sign_in.mcp, sign_in.mcp_url, ntfy.clone());
+    let tools = Tools {
+        store: store.clone(),
+        calendars: calendars.clone(),
+        ntfy: ntfy.clone(),
+    };
+    let mcp = mcp::routes(tools, sign_in.mcp, sign_in.mcp_url);
     Router::new()
         .route("/v1/actions", post(submit_action))
         .route("/v1/projects", get(list_projects))

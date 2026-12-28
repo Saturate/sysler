@@ -4,7 +4,7 @@ A planner for a household: your own tasks, and the ones you share. "Sysler" is D
 
 The server is headless, with a REST API and MCP. Every client is optional and uses the same public API. Projects are private until you share them.
 
-Status: early. Sign-in, sharing, boards, search, sync and reminders work over REST and from Claude Code.
+Status: early. Sign-in, sharing, boards, search, sync, reminders and calendars work over REST and from Claude Code.
 
 ## Run
 
@@ -83,7 +83,7 @@ Everyone has a private topic. `GET /v1/me/reminders`, or asking Claude, shows yo
 
 Add the private read-only link that Outlook.com or Fastmail gives you with `POST /v1/calendars`. A calendar is yours alone until you turn on `shared`, and then everyone with an account can see it. Only you can change or remove it.
 
-Anyone who has the link can read the calendar, so the server encrypts it with `CALENDAR_KEY` and never shows it again. If you lose the key, add the links again. If a link leaks, reset it where the calendar lives.
+Anyone who has the link can read the calendar, so the server encrypts it with `CALENDAR_KEY` and never shows it again. If you lose the key, add the links again. If a link leaks, reset it where the calendar lives. A link you give to Claude stays in that conversation, so add it over REST if you would rather not share it.
 
 Each calendar is fetched when you add it and then every 15 minutes, over HTTPS only and never from an address inside your network. `updated_at` says how old the copy is. When a fetch fails, the last good copy stays and `problem` says why: `link_not_accepted`, for example, usually means the link was reset.
 
