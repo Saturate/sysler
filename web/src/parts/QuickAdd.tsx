@@ -11,7 +11,10 @@ const LAST_PROJECT = 'sysler-last-project'
 interface Props {
   readonly household: Household
   readonly projects: readonly Project[]
-  readonly day: string
+  readonly today: string
+  readonly dueWithoutDate: string | null
+  readonly alsoFor?: (task: string) => readonly Action[]
+  readonly label?: string
   readonly zone: string
   readonly submit: Submit
 }
@@ -50,7 +53,8 @@ function preview({ due, repeat, priority, labels }: Proposal, day: string, zone:
   ].join(', ')
 }
 
-export function QuickAdd({ household, projects, day, zone, submit }: Props) {
+export function QuickAdd(props: Props) {
+  const { household, projects, today, dueWithoutDate, alsoFor, label = 'Add a task', zone, submit } = props
   const [text, setText] = useState('')
   const [isPlain, setIsPlain] = useState(false)
   const [chosen, setChosen] = useState(() => localStorage.getItem(LAST_PROJECT))
@@ -59,16 +63,17 @@ export function QuickAdd({ household, projects, day, zone, submit }: Props) {
   if (project === undefined) return null
 
   const understood = household.understand(text, project.id, zone)
-  const today: Due = { date: day, time: null, zone }
+  const usual: Due | null = dueWithoutDate === null ? null : { date: dueWithoutDate, time: null, zone }
   const proposal: Proposal | undefined =
     understood === undefined || isPlain
-      ? { title: text.trim(), due: today, labels: [] }
-      : { ...understood, due: understood.due ?? today }
+      ? { title: text.trim(), due: usual, labels: [] }
+      : { ...understood, due: understood.due ?? usual }
 
   function add(event: SubmitEvent) {
     event.preventDefault()
     if (project === undefined || proposal === undefined || text.trim() === '') return
-    submit(...actionsFor(proposal, project.id, crypto.randomUUID()))
+    const task = crypto.randomUUID()
+    submit(...actionsFor(proposal, project.id, task), ...(alsoFor?.(task) ?? []))
     setText('')
     setIsPlain(false)
   }
@@ -77,9 +82,9 @@ export function QuickAdd({ household, projects, day, zone, submit }: Props) {
     <form className="adding" onSubmit={add}>
       <input
         className="add"
-        aria-label="Add a task"
+        aria-label={label}
         aria-describedby={about}
-        placeholder="Add a task, like “call Mum friday at 18”"
+        placeholder={label === 'Add a task' ? 'Add a task, like “call Mum friday at 18”' : 'Add a task'}
         maxLength={500}
         autoComplete="off"
         enterKeyHint="done"
@@ -91,13 +96,13 @@ export function QuickAdd({ household, projects, day, zone, submit }: Props) {
       <p id={about} role="status" className="understood">
         {text.trim() !== '' && (
           <>
-            <strong>{proposal.title}</strong>: {preview(proposal, day, zone)}
+            <strong>{proposal.title}</strong>: {preview(proposal, today, zone)}
           </>
         )}
       </p>
       {text.trim() !== '' && (
         <div className="choice">
-          <select
+          {projects.length > 1 && <select
             aria-label="Project"
             value={project.id}
             onChange={({ target }) => {
@@ -110,7 +115,7 @@ export function QuickAdd({ household, projects, day, zone, submit }: Props) {
                 {name}
               </option>
             ))}
-          </select>
+          </select>}
           {understood !== undefined && understood.understood.length > 0 && (
             <label>
               <input

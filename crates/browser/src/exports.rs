@@ -1,7 +1,7 @@
 use serde::{Serialize, de::DeserializeOwned};
 use wasm_bindgen::prelude::*;
 
-use crate::Planner;
+use crate::{Planner, rank_between};
 
 #[wasm_bindgen]
 extern "C" {
@@ -64,6 +64,14 @@ export interface Typed {
   readonly project: string | null
 }
 "#;
+
+#[wasm_bindgen(js_name = rankBetween)]
+pub fn exported_rank_between(
+    left: Option<String>,
+    right: Option<String>,
+) -> Result<Option<String>, JsValue> {
+    rank_between(left.as_deref(), right.as_deref()).map_err(|error| JsError::from(error).into())
+}
 
 #[wasm_bindgen(js_name = Planner)]
 pub struct ExportedPlanner(Planner);

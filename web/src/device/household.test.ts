@@ -42,7 +42,7 @@ function newPhone(): string {
 
 async function open(phone: string, accessToken = () => Promise.resolve('token')): Promise<Household> {
   const device = await Device.open(() => undefined, phone)
-  const household = new Household(connect({ accessToken }, HERE), device)
+  const household = new Household(connect({ accessToken }, HERE), device, 'Europe/Copenhagen')
   opened.push(household)
   await household.showSaved()
   return household
@@ -448,5 +448,46 @@ describe('undo', () => {
     await theirs.exchange()
     await mine.exchange()
     expect(mine.current().refused.map(({ action }) => action.type)).toEqual(['set_title'])
+  })
+})
+
+describe('calendars', () => {
+  const list = {
+    calendars: [{ id: 'c', name: 'Family', owner: me.id, shared: true }],
+    events: [
+      { calendar: 'c', title: 'Dinner', is_private: false, starts: { date: '2027-01-05' }, ends: { date: '2027-01-05' } },
+    ],
+    incomplete: [],
+  }
+
+  it('are still there without a connection, after the app was closed', async () => {
+    const phone = newPhone()
+    server.events = list
+    const before = await open(phone)
+    await before.exchange()
+    await vi.waitFor(() => {
+      expect(before.current().events?.list).toEqual(list)
+    })
+    await vi.waitFor(async () => {
+      const device = await Device.open(() => undefined, phone)
+      expect((await device.read()).events?.list).toEqual(list)
+    })
+    close(before)
+
+    way = cut
+    const after = await open(phone)
+    expect(after.current().events?.list).toEqual(list)
+  })
+
+  it('that cannot be read keep the last events and say so, while tasks still arrive', async () => {
+    const household = await withATask(newPhone())
+    await vi.waitFor(() => {
+      expect(household.current().events).toBeDefined()
+    })
+    way = (request) =>
+      new URL(request.url).pathname === '/v1/events' ? Promise.resolve(new Response(null, { status: 500 })) : straight(request)
+    await household.readCalendars(0)
+    expect(household.current()).toMatchObject({ isCalendarInTrouble: true, link: 'up_to_date' })
+    expect(household.current().events).toBeDefined()
   })
 })

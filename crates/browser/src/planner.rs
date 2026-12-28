@@ -1,6 +1,6 @@
 use domain::{
-    Action, ActionId, Applied, Outcome, Project, ProjectId, QuickAddReply, Refusal, State,
-    Submission, Task, Title, UserId, Zone, quick_add,
+    Action, ActionId, Applied, InvalidRank, Outcome, Project, ProjectId, QuickAddReply, Rank,
+    Refusal, State, Submission, Task, Title, UserId, Zone, quick_add,
 };
 use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -54,6 +54,15 @@ pub struct Typed {
     at: Timestamp,
     zone: Zone,
     project: Option<ProjectId>,
+}
+
+pub fn rank_between(
+    left: Option<&str>,
+    right: Option<&str>,
+) -> Result<Option<String>, InvalidRank> {
+    let left = left.map(Rank::new).transpose()?;
+    let right = right.map(Rank::new).transpose()?;
+    Ok(Rank::between(left.as_ref(), right.as_ref()).map(String::from))
 }
 
 impl Queued {

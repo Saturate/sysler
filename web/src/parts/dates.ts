@@ -1,4 +1,4 @@
-import type { Due, Moment } from '../api/schema'
+import type { Due, Event, Moment } from '../api/schema'
 
 const LOCALE = 'en-GB'
 
@@ -22,6 +22,20 @@ const DAY_MS = 86_400_000
 
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
+}
+
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
+}
+
+export function dayIn(zone: string): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short' }).format(new Date())
+}
+
+export function isOnDay({ starts, ends }: Event, day: string): boolean {
+  const isMoment = starts.date === ends.date && starts.time === ends.time
+  const endsAtMidnight = !isMoment && ends.time != null && clock(ends.time) === '00:00'
+  return starts.date <= day && (endsAtMidnight ? ends.date > day : ends.date >= day)
 }
 
 export function lateBy(due: string, today: string): string | undefined {

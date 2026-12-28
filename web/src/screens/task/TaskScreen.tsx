@@ -55,7 +55,6 @@ export function TaskScreen({ id, state, zone, submit, notices }: Props) {
 
   const isDone = task.status.state === 'done'
   const isReadOnly = !mayEdit(state, project.id)
-  const isDisabled = isReadOnly || isDone
   return (
     <Page name="single" title={task.title} notices={notices}>
       {back}
@@ -76,7 +75,7 @@ export function TaskScreen({ id, state, zone, submit, notices }: Props) {
           <EditableText
             label="Title"
             value={task.title}
-            isDisabled={isDisabled}
+            isDisabled={isReadOnly}
             onSave={(title) => {
               submit({ type: 'set_title', task: id, title })
             }}
@@ -84,14 +83,13 @@ export function TaskScreen({ id, state, zone, submit, notices }: Props) {
         </h1>
       </div>
       {isReadOnly && <p>You can look at this project, but not change it.</p>}
-      {isDone && !isReadOnly && <p>This task is done. Untick it to change it.</p>}
-      <Checklist task={task} isDisabled={isDisabled} submit={submit} />
-      <NotesField task={task} isDisabled={isDisabled} submit={submit} />
+      <Checklist task={task} isDisabled={isReadOnly} submit={submit} />
+      <NotesField task={task} isDisabled={isReadOnly} submit={submit} />
       <div className="fields">
-        <DueFields task={task} zone={zone} isDisabled={isDisabled} submit={submit} />
-        <RepeatFields task={task} isDisabled={isDisabled} submit={submit} />
-        <ReminderFields task={task} project={project} isDisabled={isDisabled} submit={submit} />
-        <fieldset disabled={isDisabled}>
+        <DueFields task={task} zone={zone} isDisabled={isReadOnly} submit={submit} />
+        <RepeatFields task={task} isDisabled={isReadOnly || isDone} submit={submit} />
+        <ReminderFields task={task} project={project} isDisabled={isReadOnly} submit={submit} />
+        <fieldset disabled={isReadOnly}>
           <legend>Priority</legend>
           <div className="choice">
             {PRIORITIES.map((priority) => (
@@ -109,9 +107,9 @@ export function TaskScreen({ id, state, zone, submit, notices }: Props) {
             ))}
           </div>
         </fieldset>
-        <People task={task} project={project} state={state} isDisabled={isDisabled} submit={submit} />
-        <Labels task={task} project={project} isDisabled={isDisabled} submit={submit} />
-        <fieldset disabled={isDisabled}>
+        <People task={task} project={project} state={state} isDisabled={isReadOnly} submit={submit} />
+        <Labels task={task} project={project} isDisabled={isReadOnly} submit={submit} />
+        <fieldset disabled={isReadOnly}>
           <legend>Project</legend>
           <select
             aria-label="Project"

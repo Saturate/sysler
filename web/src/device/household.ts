@@ -1,8 +1,9 @@
-import { type Api, RequestRefused } from '../api/client'
+import { type Api, dataOf, RequestRefused } from '../api/client'
 import type { Action, Person, Refusal } from '../api/schema'
 import { type DueNow, Planner, type QuickAddReply, type Visible } from '../rules/rules'
 import { SignInNeeded } from '../session/session'
-import type { Device, RefusedChange } from './device'
+import type { Device, RefusedChange, SavedEvents } from './device'
+import { addDays, dayIn } from '../parts/dates'
 import { exchange } from './exchange'
 
 export type Link = 'checking' | 'up_to_date' | 'out_of_reach' | 'sign_in_needed' | 'not_allowed' | 'device_trouble'
@@ -16,10 +17,14 @@ export interface HouseholdState extends Visible {
   readonly people: ReadonlyMap<string, string>
   readonly unsent: number
   readonly refused: readonly RefusedChange[]
+  readonly events: SavedEvents | undefined
+  readonly isCalendarInTrouble: boolean
   readonly link: Link
 }
 
 const LOOK_EVERY_MS = 15_000
+const EVENTS_KEPT_MS = 5 * 60_000
+const DAYS_OF_EVENTS = 7
 const EXCHANGE_LOCK = 'sysler-exchange'
 const CHANGED = 'sysler-household-changed'
 const NOTHING: HouseholdState = {
@@ -30,6 +35,8 @@ const NOTHING: HouseholdState = {
   trash: [],
   unsent: 0,
   refused: [],
+  events: undefined,
+  isCalendarInTrouble: false,
   link: 'checking',
 }
 
@@ -48,6 +55,7 @@ function linkAfter(error: unknown): Link {
 export class Household {
   readonly #api: Api
   readonly #device: Device
+  readonly #zone: string
   readonly #listeners = new Set<() => void>()
   readonly #otherTabs = new BroadcastChannel(CHANGED)
   #state = NOTHING
@@ -56,10 +64,12 @@ export class Household {
   #exchanging: Promise<void> | undefined
   #askedAgain = false
   #stopped = false
+  #isReadingCalendars = false
 
-  constructor(api: Api, device: Device) {
+  constructor(api: Api, device: Device, zone: string) {
     this.#api = api
     this.#device = device
+    this.#zone = zone
     this.#otherTabs.onmessage = () => {
       void this.#reload().catch(() => undefined)
     }
@@ -162,10 +172,32 @@ export class Household {
       await navigator.locks.request(EXCHANGE_LOCK, () => exchange(this.#api, this.#device, () => this.#reload()))
       await this.#reload()
       this.#otherTabs.postMessage(null)
+      void this.readCalendars(EVENTS_KEPT_MS)
       return 'up_to_date'
     } catch (error) {
       if (this.#stopped) return 'checking'
       return linkAfter(error)
+    }
+  }
+
+  async readCalendars(goodForMs: number): Promise<void> {
+    const { me, events } = this.#state
+    const from = dayIn(this.#zone)
+    const isFresh =
+      events?.from === from && events.zone === this.#zone && Date.now() - events.savedAt < goodForMs
+    if (me === undefined || isFresh || this.#isReadingCalendars) return
+    this.#isReadingCalendars = true
+    try {
+      const query = { from, to: addDays(from, DAYS_OF_EVENTS - 1), zone: this.#zone }
+      const list = await dataOf(this.#api.GET('/v1/events', { params: { query } }))
+      const read = { from, zone: this.#zone, savedAt: Date.now(), list }
+      if (this.#stopped || this.#state.me?.id !== me.id) return
+      this.#show({ events: read, isCalendarInTrouble: false })
+      await this.#device.keepEvents(read, me.id)
+    } catch {
+      if (!this.#stopped) this.#show({ isCalendarInTrouble: true })
+    } finally {
+      this.#isReadingCalendars = false
     }
   }
 
@@ -182,7 +214,7 @@ export class Household {
   }
 
   async #rebuild(): Promise<void> {
-    const { me, people, projects, tasks, unsent, recent, refused } = await this.#device.read()
+    const { me, people, projects, tasks, unsent, recent, refused, events } = await this.#device.read()
     if (me === undefined) return
     const planner = new Planner({ me: me.id, projects, tasks, recent })
     const mine = unsent.filter(({ by }) => by === me.id)
@@ -195,6 +227,7 @@ export class Household {
       people: new Map(people.map(({ id, label }) => [id, label])),
       unsent: mine.length,
       refused,
+      events,
     })
   }
 

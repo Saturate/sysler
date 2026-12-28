@@ -59,3 +59,49 @@ export async function taskDueToday(request: APIRequestContext, authorization: st
   })
   return task
 }
+
+export interface BoardOfThree {
+  readonly project: string
+  readonly name: string
+  readonly task: (title: string) => string
+}
+
+export async function boardWith(
+  request: APIRequestContext,
+  authorization: string,
+  titles: readonly string[],
+): Promise<BoardOfThree> {
+  const [project, todo, doing, done] = [
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+  ]
+  const name = `Board ${project.slice(0, 8)}`
+  await submit(request, authorization, { type: 'create_project', project, name })
+  await submit(request, authorization, { type: 'add_column', project, column: todo, name: 'To do', rank: 'a' })
+  await submit(request, authorization, { type: 'add_column', project, column: doing, name: 'Doing', rank: 'b' })
+  await submit(request, authorization, { type: 'add_column', project, column: done, name: 'Done', rank: 'c' })
+  await submit(request, authorization, { type: 'set_done_column', project, column: { seen: null, to: done } })
+  const tasks = new Map<string, string>()
+  for (const [index, title] of titles.entries()) {
+    const task = crypto.randomUUID()
+    tasks.set(title, task)
+    await submit(request, authorization, { type: 'create_task', project, task, title })
+    await submit(request, authorization, {
+      type: 'move_card',
+      task,
+      placement: { seen: { column: todo, rank: '' }, to: { column: todo, rank: String.fromCharCode(97 + index * 3) } },
+      moved_at: new Date().toISOString(),
+    })
+  }
+  return {
+    project,
+    name,
+    task: (title) => {
+      const task = tasks.get(title)
+      if (task === undefined) throw new Error(`there is no ${title}`)
+      return task
+    },
+  }
+}

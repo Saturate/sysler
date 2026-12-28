@@ -1,9 +1,11 @@
+import type { ReactNode, Ref } from 'react'
 import type { Action, Task } from '../api/schema'
 import type { HouseholdState } from '../device/household'
 import { dotColour } from '../look/colours'
 import { addressOf } from '../screens/route'
 import { describeRepeat, listed } from './describe'
 import { dueLabel, lateBy } from './dates'
+import type { Selection } from './selection'
 import { withVariables } from './style'
 import { Tick } from './Tick'
 
@@ -15,6 +17,12 @@ interface Props {
   readonly day: string
   readonly zone: string
   readonly submit: Submit
+  readonly selection: Selection
+  readonly isProjectShown?: boolean
+  readonly isCard?: boolean
+  readonly rowRef?: Ref<HTMLLIElement>
+  readonly rowClass?: string
+  readonly children?: ReactNode
 }
 
 export function mayEdit(state: HouseholdState, project: string): boolean {
@@ -27,32 +35,53 @@ function peopleOf(task: Task, state: HouseholdState): string | undefined {
   return `for ${listed(task.assignees.map((id) => (id === state.me?.id ? 'you' : (state.people.get(id) ?? 'someone'))))}`
 }
 
-export function TaskRow({ task, state, day, zone, submit }: Props) {
+export function TaskRow(props: Props) {
+  const { task, state, day, zone, submit, selection, isProjectShown = true, isCard = false, rowRef, rowClass = '', children } = props
   const project = state.projects.find(({ id }) => id === task.project)
   const isDone = task.status.state === 'done'
   const late = task.due == null || isDone ? undefined : lateBy(task.due.date, day)
   const people = peopleOf(task, state)
   const isDisabled = !mayEdit(state, task.project)
+  const when = (
+    <span className={late === undefined ? 'when' : 'when late'}>
+      {late ?? (task.due == null ? '' : dueLabel(task.due, day, zone))}
+    </span>
+  )
+
   return (
-    <li className={isDone ? 'task done' : 'task'}>
-      <Tick
-        label={task.title}
-        isDone={isDone}
-        isDisabled={isDisabled}
-        onChange={(done) => {
-          submit(
-            done
-              ? { type: 'complete_task', task: task.id, completed_at: new Date().toISOString() }
-              : { type: 'reopen_task', task: task.id },
-          )
-        }}
-      />
+    <li ref={rowRef} className={`task ${isDone ? 'done' : ''} ${rowClass}`}>
+      {selection.isOn ? (
+        <input
+          type="checkbox"
+          className="select"
+          aria-label={`Select ${task.title}`}
+          checked={selection.ids.has(task.id)}
+          disabled={isDisabled}
+          onChange={() => {
+            selection.toggle(task.id)
+          }}
+        />
+      ) : (
+        <Tick
+          label={task.title}
+          isDone={isDone}
+          isDisabled={isDisabled}
+          onChange={(done) => {
+            submit(
+              done
+                ? { type: 'complete_task', task: task.id, completed_at: new Date().toISOString() }
+                : { type: 'reopen_task', task: task.id },
+            )
+          }}
+        />
+      )}
       <div className="body">
         <span className="name">
-          <a href={addressOf({ screen: 'task', task: task.id })}>{task.title}</a>
+          <a draggable={false} href={addressOf({ screen: 'task', task: task.id })}>{task.title}</a>
         </span>
         <div className="meta">
-          {project !== undefined && (
+          {isCard && when}
+          {project !== undefined && isProjectShown && (
             <span className="proj">
               <i className="dot" style={withVariables({ '--d': dotColour(project.id) })} />
               {project.name}
@@ -60,6 +89,9 @@ export function TaskRow({ task, state, day, zone, submit }: Props) {
           )}
           {task.repeat != null && <span>{describeRepeat(task.repeat.rule)}</span>}
           {people !== undefined && <span>{people}</span>}
+          {task.labels.map((label) => (
+            <span key={label}>{project?.board.labels[label]}</span>
+          ))}
           {task.priority === 'high' && <span className="high">Important</span>}
         </div>
         {task.checklist.length > 0 && (
@@ -80,9 +112,8 @@ export function TaskRow({ task, state, day, zone, submit }: Props) {
           </ul>
         )}
       </div>
-      <span className={late === undefined ? 'when' : 'when late'}>
-        {late ?? (task.due == null ? '' : dueLabel(task.due, day, zone))}
-      </span>
+      {!isCard && when}
+      {children}
     </li>
   )
 }

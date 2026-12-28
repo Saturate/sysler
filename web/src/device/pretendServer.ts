@@ -1,4 +1,4 @@
-import type { NewAction, Person, Project, Task } from '../api/schema'
+import type { EventList, NewAction, Person, Project, Task } from '../api/schema'
 import { Planner } from '../rules/rules'
 
 interface Changed {
@@ -12,6 +12,7 @@ function isNewAction(value: unknown): value is NewAction {
 
 export class PretendServer {
   readonly me: Person
+  events: EventList = { calendars: [], events: [], incomplete: [] }
   readonly accepted = new Set<string>()
   readonly refused = new Set<string>()
   readonly #first: number
@@ -42,6 +43,8 @@ export class PretendServer {
         return Response.json(
           this.visible().projects.map((seen) => ({ ...seen, sequence: this.#sequenceOf(seen.id) })),
         )
+      case '/v1/events':
+        return Response.json(this.events)
       case '/v1/actions':
         return this.#submit(await request.json())
       default:

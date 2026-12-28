@@ -19,7 +19,6 @@ const task = crypto.randomUUID()
 
 let server: PretendServer
 let isConnected: boolean
-let todayAnswer: object
 let household: Household | undefined
 let phones = 0
 
@@ -34,10 +33,9 @@ beforeEach(async () => {
   localStorage.clear()
   server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Allan' })
   isConnected = true
-  todayAnswer = {}
   vi.stubGlobal('fetch', async (request: Request) => {
     if (!isConnected) throw new TypeError('offline')
-    return new URL(request.url).pathname === '/v1/today' ? Response.json(todayAnswer) : server.answer(request)
+    return server.answer(request)
   })
   const setUp: Action[] = [
     { type: 'create_project', project, name: 'Hjemmet' },
@@ -79,9 +77,9 @@ async function show(changes: Partial<Session> = {}) {
   const goTo = vi.fn<(address: URL) => void>()
   const api = connect(session, HERE)
   phones += 1
-  household = new Household(api, await Device.open(() => undefined, `app-${phones}`))
+  household = new Household(api, await Device.open(() => undefined, `app-${phones}`), ZONE)
   render(
-    <App api={api} session={session} household={household} zone={ZONE} clearDevice={clearDevice} goTo={goTo} />,
+    <App session={session} household={household} zone={ZONE} clearDevice={clearDevice} goTo={goTo} />,
   )
   return { clearDevice, goTo }
 }
@@ -96,7 +94,7 @@ it('shows what is due, as text and never as HTML', async () => {
   await show()
   expect(await screen.findByText('Bins <b>now</b>')).toBeTruthy()
   expect(screen.getByText('08:00')).toBeTruthy()
-  expect(screen.getByText('Hjemmet')).toBeTruthy()
+  expect(screen.getByRole('listitem').textContent).toContain('Hjemmet')
 })
 
 it('completes a task without a connection and says it is not sent yet', async () => {
@@ -140,7 +138,7 @@ it('hides what a private event is about and says when a calendar is incomplete',
   const calendar = { id: 'c', name: 'Work', owner: 'u', shared: true }
   const at = (time: string) => ({ date: today, time })
   const event = { calendar: 'c', starts: at('09:30:00'), ends: at('10:00:00'), is_private: true }
-  todayAnswer = { calendar_events: { calendars: [calendar], events: [event], incomplete: ['c'] } }
+  server.events = { calendars: [calendar], events: [event], incomplete: ['c'] }
   await show()
   expect(await screen.findByText('Busy')).toBeTruthy()
   expect(screen.getByText('09:30')).toBeTruthy()
@@ -335,4 +333,17 @@ it('a deleted task can be put back from its own address', async () => {
   dispatchEvent(new HashChangeEvent('hashchange'))
   fireEvent.click(await screen.findByRole('button', { name: 'Put it back' }))
   expect(await screen.findByRole('textbox', { name: 'Title' })).toBeTruthy()
+})
+
+it('a finished task can still be corrected, except for how it repeats', async () => {
+  await sendToServer({ type: 'complete_task', task, completed_at: new Date().toISOString() })
+  await show()
+  await openTask()
+  expect(screen.getByRole('group', { name: 'Repeat' }).matches(':disabled')).toBe(true)
+  const title = type('Title', 'Bins and glass')
+  fireEvent.blur(title)
+  await vi.waitFor(() => {
+    expect(onServer()?.title).toBe('Bins and glass')
+  })
+  expect(onServer()?.status.state).toBe('done')
 })

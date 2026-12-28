@@ -40,6 +40,8 @@ async function arrive(): Promise<Arrival> {
   }
 }
 
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
 async function openHousehold(justNow: boolean): Promise<Household> {
   const [device] = await Promise.all([
     Device.open(() => {
@@ -47,7 +49,7 @@ async function openHousehold(justNow: boolean): Promise<Household> {
     }),
     loadRules(),
   ])
-  const household = new Household(api, device)
+  const household = new Household(api, device, zone)
   if (!justNow) await household.showSaved()
   void navigator.storage.persist()
   return household
@@ -64,11 +66,10 @@ const household = signedIn ? await openHousehold(justNow) : undefined
 createRoot(root).render(
   <StrictMode>
     <App
-      api={api}
       session={session}
       household={household}
       problem={problem}
-      zone={Intl.DateTimeFormat().resolvedOptions().timeZone}
+      zone={zone}
       clearDevice={clearDevice}
       goTo={(address) => {
         location.assign(address)

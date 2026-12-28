@@ -1,26 +1,38 @@
 import { useSyncExternalStore } from 'react'
 
 export type Route =
-  | { readonly screen: 'today' }
-  | { readonly screen: 'settings' }
+  | { readonly screen: 'today' | 'week' | 'settings' }
+  | { readonly screen: 'board'; readonly project: string | undefined }
   | { readonly screen: 'task'; readonly task: string }
 
 export function addressOf(route: Route): string {
   switch (route.screen) {
     case 'today':
       return '#/'
+    case 'week':
     case 'settings':
-      return '#/settings'
+      return `#/${route.screen}`
+    case 'board':
+      return route.project === undefined ? '#/board' : `#/board/${route.project}`
     case 'task':
       return `#/task/${route.task}`
   }
 }
 
 export function routeAt(hash: string): Route {
-  const [, screen, id] = hash.split('/')
-  if (screen === 'settings') return { screen }
-  if (screen === 'task' && id !== undefined && id !== '') return { screen, task: id }
-  return { screen: 'today' }
+  const [, screen, id = ''] = hash.split('/')
+  switch (screen) {
+    case 'week':
+    case 'settings':
+      return { screen }
+    case 'board':
+      return { screen, project: id === '' ? undefined : id }
+    case 'task':
+      return id === '' ? { screen: 'today' } : { screen, task: id }
+    case undefined:
+    default:
+      return { screen: 'today' }
+  }
 }
 
 function subscribe(listener: () => void): () => void {

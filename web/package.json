@@ -17,6 +17,8 @@
     "e2e": "cargo build -p server && pnpm build && playwright test"
   },
   "dependencies": {
+    "@dnd-kit/dom": "0.5.4",
+    "@dnd-kit/react": "0.5.4",
     "idb": "8.0.4",
     "oauth4webapi": "3.8.9",
     "openapi-fetch": "0.17.0",

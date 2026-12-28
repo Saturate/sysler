@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 const LOCAL_ISSUER = 'http://localhost:8444/auth/v1/'
+const STYLES_OF_DND_KIT = [
+  'sha256-P3zrZWkaCzrI/B9T0+WLFRTTY8rvTIfnbvP5TBI9Vgo=',
+  'sha256-SfDhpoUh8n8QBrLBdpPf5XpqLkR4s4xgJpta7uPOpvY=',
+  'sha256-YYLJe/bgx7gKdFc8dp3EM3/S8hpKeZs7JyhfBoZYPuk=',
+]
 const WORKER = 'worker.js'
 const LOCAL_SERVER = 'http://127.0.0.1:8445'
 
@@ -10,7 +15,7 @@ function contentSecurityPolicy(issuer: string): Plugin {
   const policy = [
     "default-src 'none'",
     "script-src 'self' 'wasm-unsafe-eval'",
-    "style-src 'self'",
+    `style-src 'self' ${STYLES_OF_DND_KIT.map((hash) => `'${hash}'`).join(' ')}`,
     "img-src 'self'",
     "font-src 'self'",
     `connect-src 'self' ${new URL(issuer).origin}`,

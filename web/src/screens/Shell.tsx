@@ -1,26 +1,39 @@
 import { type ReactNode, useEffect, useRef } from 'react'
+import type { Project } from '../api/schema'
+import { dotColour } from '../look/colours'
 import { useLook } from '../look/look'
+import { withVariables } from '../parts/style'
 import { addressOf, type Route } from './route'
 
-const PLACES: readonly { readonly name: string; readonly route: Route }[] = [
-  { name: 'Today', route: { screen: 'today' } },
-  { name: 'Settings', route: { screen: 'settings' } },
-]
+interface Place {
+  readonly name: string
+  readonly route: Route
+}
 
-function Links({ route }: { readonly route: Route }) {
-  return PLACES.map(({ name, route: to }) => (
-    <a key={name} href={addressOf(to)} aria-current={route.screen === to.screen ? 'page' : undefined}>
-      {name}
+const FIRST: readonly Place[] = [
+  { name: 'Today', route: { screen: 'today' } },
+  { name: 'Week', route: { screen: 'week' } },
+]
+const BOARDS: Route = { screen: 'board', project: undefined }
+const LAST: Place = { name: 'Settings', route: { screen: 'settings' } }
+
+function Link({ place, at, children }: { readonly place: Place; readonly at: Route; readonly children?: ReactNode }) {
+  const isHere = addressOf(place.route) === addressOf(at)
+  return (
+    <a href={addressOf(place.route)} aria-current={isHere ? 'page' : undefined}>
+      {children}
+      {place.name}
     </a>
-  ))
+  )
 }
 
 interface Props {
   readonly route: Route | undefined
+  readonly projects: readonly Project[]
   readonly children: ReactNode
 }
 
-export function Shell({ route, children }: Props) {
+export function Shell({ route, projects, children }: Props) {
   const { theme, shown } = useLook()
   const main = useRef<HTMLElement>(null)
   const address = route === undefined ? undefined : addressOf(route)
@@ -38,7 +51,19 @@ export function Shell({ route, children }: Props) {
       {route !== undefined && (
         <nav className="side" aria-label="Main">
           <span className="brand">Sysler</span>
-          <Links route={route} />
+          {FIRST.map((place) => (
+            <Link key={place.name} place={place} at={route} />
+          ))}
+          <div className="gap" />
+          {projects
+            .filter(({ archived }) => !archived)
+            .map(({ id, name }) => (
+              <Link key={id} place={{ name, route: { screen: 'board', project: id } }} at={route}>
+                <i className="dot" style={withVariables({ '--d': dotColour(id) })} />
+              </Link>
+            ))}
+          <div className="gap" />
+          <Link place={LAST} at={route} />
         </nav>
       )}
       <main ref={main} tabIndex={-1}>
@@ -46,7 +71,13 @@ export function Shell({ route, children }: Props) {
       </main>
       {route !== undefined && (
         <nav className="tabs" aria-label="Main">
-          <Links route={route} />
+          {FIRST.map((place) => (
+            <Link key={place.name} place={place} at={route} />
+          ))}
+          <a href={addressOf(BOARDS)} aria-current={route.screen === 'board' ? 'page' : undefined}>
+            Boards
+          </a>
+          <Link place={LAST} at={route} />
         </nav>
       )}
     </div>

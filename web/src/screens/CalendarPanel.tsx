@@ -1,6 +1,6 @@
 import type { EventList } from '../api/schema'
 import { calendarColours } from '../look/colours'
-import { eventLabel } from '../parts/dates'
+import { eventLabel, isOnDay } from '../parts/dates'
 import { withVariables } from '../parts/style'
 import { isAllDay, placeOnRail } from './rail'
 
@@ -16,8 +16,8 @@ function heightOf(hours: number): string {
   return hours < 1.5 ? 'tight' : ''
 }
 
-export function CalendarPanel({ list, day, hourNow, mode }: Props) {
-  if (list.calendars.length === 0) return null
+export function CalendarPanel({ list: everything, day, hourNow, mode }: Props) {
+  const list = { ...everything, events: everything.events.filter((event) => isOnDay(event, day)) }
   const names = new Map(list.calendars.map(({ id, name }) => [id, name]))
   const troubled = list.calendars.filter(({ id, problem }) => problem != null || list.incomplete.includes(id))
   const { start, placed } = placeOnRail(list.events, day)

@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import type { Api } from './api/client'
 import type { Household } from './device/household'
 import type { Session } from './session/session'
 import { Shell } from './screens/Shell'
 import { SignedIn } from './screens/SignedIn'
 
 interface Props {
-  readonly api: Api
   readonly session: Session
   readonly household: Household | undefined
   readonly problem?: string | undefined
@@ -15,7 +13,7 @@ interface Props {
   readonly goTo: (address: URL) => void
 }
 
-export function App({ api, session, household: opened, problem: problemOnArrival, zone, clearDevice, goTo }: Props) {
+export function App({ session, household: opened, problem: problemOnArrival, zone, clearDevice, goTo }: Props) {
   const [household, setHousehold] = useState(opened)
   const [problem, setProblem] = useState(problemOnArrival)
   const [isSigningOut, setIsSigningOut] = useState(false)
@@ -59,7 +57,7 @@ export function App({ api, session, household: opened, problem: problemOnArrival
 
   if (household === undefined) {
     return (
-      <Shell route={undefined}>
+      <Shell route={undefined} projects={[]}>
         <div className="welcome">
           {trouble}
           {isSigningOut ? (
@@ -79,7 +77,6 @@ export function App({ api, session, household: opened, problem: problemOnArrival
 
   return (
     <SignedIn
-      api={api}
       household={household}
       zone={zone}
       notices={

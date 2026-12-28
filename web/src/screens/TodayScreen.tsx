@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import type { Api } from '../api/client'
 import type { EventList, Task } from '../api/schema'
 import type { Household, HouseholdState } from '../device/household'
 import { calendarColours } from '../look/colours'
 import { useLook } from '../look/look'
-import { clock, weekdayAndDate } from '../parts/dates'
+import { BulkBar } from '../parts/BulkBar'
+import { clock, isOnDay, weekdayAndDate } from '../parts/dates'
+import { useSelection } from '../parts/selection'
 import { withVariables } from '../parts/style'
 import { QuickAdd } from '../parts/QuickAdd'
 import { mayEdit, type Submit, TaskRow } from '../parts/TaskRow'
@@ -13,10 +14,8 @@ import { CalendarPanel } from './CalendarPanel'
 import { Page } from './Page'
 import { hourOf, isAllDay } from './rail'
 import { todayLists } from './todayLists'
-import { useEvents } from './useEvents'
 
 interface Props {
-  readonly api: Api
   readonly household: Household
   readonly state: HouseholdState
   readonly zone: string
@@ -24,17 +23,18 @@ interface Props {
   readonly notices: ReactNode
 }
 
-export function TodayScreen({ api, household, state, zone, submit, notices }: Props) {
+export function TodayScreen({ household, state, zone, submit, notices }: Props) {
   const { day, time } = useClock(zone)
-  const events = useEvents(api, day, zone, state.link === 'up_to_date')
+  const selection = useSelection()
   const { shown } = useLook()
   const { overdue, today } = todayLists(household.dueOn(day, zone), day)
   const { weekday, date } = weekdayAndDate(day)
-  const calendar = events.kind === 'ready' ? events.list : undefined
+  const saved = state.events?.list
+  const calendar = saved && { ...saved, events: saved.events.filter((event) => isOnDay(event, day)) }
   const list = (tasks: readonly Task[]) => (
     <ul>
       {tasks.map((task) => (
-        <TaskRow key={task.id} task={task} state={state} day={day} zone={zone} submit={submit} />
+        <TaskRow key={task.id} task={task} state={state} day={day} zone={zone} submit={submit} selection={selection} />
       ))}
     </ul>
   )
@@ -63,10 +63,12 @@ export function TodayScreen({ api, household, state, zone, submit, notices }: Pr
           <QuickAdd
             household={household}
             projects={state.projects.filter(({ id, archived }) => !archived && mayEdit(state, id))}
-            day={day}
+            today={day}
+            dueWithoutDate={day}
             zone={zone}
             submit={submit}
           />
+          <BulkBar selection={selection} state={state} zone={zone} submit={submit} />
           {overdue.length > 0 && (
             <Section title="Overdue" tasks={overdue}>
               {list(overdue)}
@@ -77,7 +79,7 @@ export function TodayScreen({ api, household, state, zone, submit, notices }: Pr
           </Section>
         </>
       )}
-      {events.kind === 'failed' && <p>The calendar could not be loaded.</p>}
+      {state.isCalendarInTrouble && <p>The calendar could not be read just now.</p>}
     </Page>
   )
 }

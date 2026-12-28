@@ -1,16 +1,17 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import type { Api } from '../api/client'
 import type { Action } from '../api/schema'
 import { DeviceStatus } from '../device/DeviceStatus'
 import { explain } from '../device/explain'
 import type { Household } from '../device/household'
 import { useHousehold } from '../device/useHousehold'
 import { whatWasDone } from '../device/whatWasDone'
+import { BoardScreen } from './BoardScreen'
 import { useRoute } from './route'
 import { SettingsScreen } from './SettingsScreen'
 import { Shell } from './Shell'
 import { TaskScreen } from './task/TaskScreen'
 import { TodayScreen } from './TodayScreen'
+import { WeekScreen } from './WeekScreen'
 
 const UNDO_SHOWN_MS = 20_000
 
@@ -20,7 +21,6 @@ interface Done {
 }
 
 interface Props {
-  readonly api: Api
   readonly household: Household
   readonly zone: string
   readonly notices: ReactNode
@@ -28,7 +28,7 @@ interface Props {
   readonly onSignOut: () => void
 }
 
-export function SignedIn({ api, household, zone, notices: fromApp, onSignIn, onSignOut }: Props) {
+export function SignedIn({ household, zone, notices: fromApp, onSignIn, onSignOut }: Props) {
   const state = useHousehold(household)
   const route = useRoute()
   const [refusal, setRefusal] = useState<string>()
@@ -89,10 +89,24 @@ export function SignedIn({ api, household, zone, notices: fromApp, onSignIn, onS
   )
 
   return (
-    <Shell route={route}>
+    <Shell route={route} projects={state.projects}>
       {route.screen === 'settings' && <SettingsScreen state={state} notices={notices} onSignOut={onSignOut} />}
       {route.screen === 'today' && (
-        <TodayScreen api={api} household={household} state={state} zone={zone} submit={submit} notices={notices} />
+        <TodayScreen household={household} state={state} zone={zone} submit={submit} notices={notices} />
+      )}
+      {route.screen === 'week' && (
+        <WeekScreen household={household} state={state} zone={zone} submit={submit} notices={notices} />
+      )}
+      {route.screen === 'board' && (
+        <BoardScreen
+          id={route.project}
+          household={household}
+          state={state}
+          zone={zone}
+          submit={submit}
+          explain={setRefusal}
+          notices={notices}
+        />
       )}
       {route.screen === 'task' && (
         <TaskScreen key={route.task} id={route.task} state={state} zone={zone} submit={submit} notices={notices} />

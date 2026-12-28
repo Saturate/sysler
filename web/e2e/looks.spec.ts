@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
-import { bearerOf, signIn, submit, taskDueToday } from './people'
+import { bearerOf, boardWith, signIn, submit, taskDueToday } from './people'
 
 const LOOKS = ['freesia light', 'freesia dark', 'clementine light', 'clementine dark']
 const DESK = { width: 1240, height: 860 }
@@ -26,12 +26,18 @@ async function withAnEventOnTheCalendar(page: Page): Promise<void> {
     ends: at(`${String(hour + 8).padStart(2, '0')}:50`),
   }))
   const allDay = { ...events[0], starts: { date: dayFromNow(0) }, ends: { date: dayFromNow(1) } }
-  await page.route('**/v1/today*', (route) =>
-    route.fulfill({ json: { calendar_events: { calendars, incomplete: [], events: [allDay, ...events] } } }),
+  await page.route('**/v1/events*', (route) =>
+    route.fulfill({ json: { calendars, incomplete: [], events: [allDay, ...events] } }),
   )
 }
 
-async function household(page: Page, request: APIRequestContext): Promise<{ task: string; title: string }> {
+interface Home {
+  readonly task: string
+  readonly title: string
+  readonly places: readonly string[]
+}
+
+async function household(page: Page, request: APIRequestContext): Promise<Home> {
   await withAnEventOnTheCalendar(page)
   await signIn(page, 'partner')
   const authorization = await bearerOf(page)
@@ -47,9 +53,10 @@ async function household(page: Page, request: APIRequestContext): Promise<{ task
   for (const text of ['Starter', 'Dessert']) {
     await submit(request, authorization, { type: 'add_checklist_item', task, item: crypto.randomUUID(), text })
   }
+  const board = await boardWith(request, authorization, ['Paint', 'Sand'])
   await page.reload()
   await expect(page.getByRole('checkbox', { name: title })).toBeVisible()
-  return { task, title }
+  return { task, title, places: ['', 'week', `board/${board.project}`, 'settings', `task/${task}`] }
 }
 
 async function wear(page: Page, look: string): Promise<void> {
@@ -123,24 +130,25 @@ async function controls(page: Page, ownTask: string): Promise<string[]> {
   return page.evaluate((title) =>
     [...document.querySelectorAll('a, button, input, select, textarea')]
       .filter((element) => element.checkVisibility())
+      .filter((element) => element.getAttribute('href')?.startsWith('#/board/') !== true)
       .filter((element) => element.closest('li.task')?.textContent.includes(title) ?? true)
       .map((element) => `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent}`),
     ownTask,
   )
 }
 
-test('every theme is readable and offers the same things, on a desk and on a phone', async ({ page, request }) => {
-  test.setTimeout(60_000)
-  const { task, title } = await household(page, request)
-  for (const [size, viewport] of Object.entries({ DESK, PHONE })) {
+for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
+  test(`every theme is readable and offers the same things on a ${size}`, async ({ page, request }) => {
+    test.setTimeout(60_000)
+    const { title, places } = await household(page, request)
     await page.setViewportSize(viewport)
     const offered = new Map<string, string[]>()
     for (const look of LOOKS) {
       await wear(page, look)
-      for (const place of ['', 'settings', `task/${task}`]) {
+      for (const place of places) {
         await page.goto(`/#/${place}`)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-        const where = `${look} ${size} /${place.split('/')[0] ?? ''}`
+        const where = `${look} /${place.split('/')[0] ?? ''}`
         if (place === '') {
           await expect(page.getByText('Choir meeting').last()).toBeVisible()
           await page.getByLabel('Add a task').fill('call Mum friday !high #new')
@@ -154,8 +162,8 @@ test('every theme is readable and offers the same things, on a desk and on a pho
         expect.soft(overflow, `${where} is wider than the screen`).toBeLessThanOrEqual(0)
       }
     }
-  }
-})
+  })
+}
 
 test('the whole app works with a keyboard, and shows where you are', async ({ page, request, browserName }) => {
   const { task, title } = await household(page, request)
@@ -196,11 +204,11 @@ test('the whole app works with a keyboard, and shows where you are', async ({ pa
 })
 
 test('text twice as large still fits a phone', async ({ page, request }) => {
-  const { task } = await household(page, request)
+  const { places } = await household(page, request)
   await page.setViewportSize(PHONE)
   for (const look of ['freesia light', 'clementine light']) {
     await wear(page, look)
-    for (const place of ['', 'settings', `task/${task}`]) {
+    for (const place of places) {
       await page.goto(`/#/${place}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.app') ?? document.body).fontSize))
@@ -211,7 +219,7 @@ test('text twice as large still fits a phone', async ({ page, request }) => {
       expect(await size()).toBeCloseTo(2 * usual)
       const outside = await page.evaluate(() =>
         [...document.querySelectorAll('main *')]
-          .filter((element) => element.checkVisibility() && element.closest('svg, .hours, .plant, .bar2') === null)
+          .filter((element) => element.checkVisibility() && element.closest('svg, .hours, .plant, .bar2, .days, .board, .switch') === null)
           .filter((element) => element.getBoundingClientRect().right > innerWidth + 1)
           .map((element) => `${element.tagName}.${element.className}`),
       )

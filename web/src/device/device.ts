@@ -1,5 +1,5 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
-import type { Person, Project, ProjectSync, Refusal, Task } from '../api/schema'
+import type { EventList, Person, Project, ProjectSync, Refusal, Task } from '../api/schema'
 import type { Queued, Sent } from '../rules/rules'
 
 export interface UnsentChange extends Queued {
@@ -8,6 +8,13 @@ export interface UnsentChange extends Queued {
 
 export interface RefusedChange extends UnsentChange {
   readonly why: Refusal | 'invalid_request'
+}
+
+export interface SavedEvents {
+  readonly from: string
+  readonly zone: string
+  readonly savedAt: number
+  readonly list: EventList
 }
 
 export interface Saved {
@@ -19,6 +26,7 @@ export interface Saved {
   readonly unsent: readonly UnsentChange[]
   readonly recent: readonly Sent[]
   readonly refused: readonly RefusedChange[]
+  readonly events: SavedEvents | undefined
 }
 
 export interface Round {
@@ -38,9 +46,10 @@ interface DeviceDatabase extends DBSchema {
   unsent: { key: number; value: UnsentChange; indexes: { id: string } }
   recent: { key: number; value: Sent; indexes: { id: string } }
   refused: { key: string; value: RefusedChange }
+  events: { key: 'events'; value: SavedEvents }
 }
 
-const STORES = ['me', 'people', 'projects', 'tasks', 'unsent', 'recent', 'refused'] as const
+const STORES = ['me', 'people', 'projects', 'tasks', 'unsent', 'recent', 'refused', 'events'] as const
 const RECENT_KEPT = 50
 const NAME = 'sysler-household'
 
@@ -61,6 +70,7 @@ export class Device {
         upgrading.createObjectStore('unsent', { autoIncrement: true }).createIndex('id', 'id', { unique: true })
         upgrading.createObjectStore('recent', { autoIncrement: true }).createIndex('id', 'id', { unique: true })
         upgrading.createObjectStore('refused', { keyPath: 'id' })
+        upgrading.createObjectStore('events')
       },
       blocking: () => {
         database.close()
@@ -73,7 +83,7 @@ export class Device {
 
   async read(): Promise<Saved> {
     const reading = this.#database.transaction(STORES, 'readonly')
-    const [me, people, projects, tasks, unsent, recent, refused] = await Promise.all([
+    const [me, people, projects, tasks, unsent, recent, refused, events] = await Promise.all([
       reading.objectStore('me').get('me'),
       reading.objectStore('people').getAll(),
       reading.objectStore('projects').getAll(),
@@ -81,6 +91,7 @@ export class Device {
       reading.objectStore('unsent').getAll(),
       reading.objectStore('recent').getAll(),
       reading.objectStore('refused').getAll(),
+      reading.objectStore('events').get('events'),
       reading.done,
     ])
     return {
@@ -92,6 +103,7 @@ export class Device {
       unsent,
       recent,
       refused,
+      events,
     }
   }
 
@@ -160,6 +172,13 @@ export class Device {
 
     await people.clear()
     for (const person of round.people) await people.put(person)
+    await writing.done
+  }
+
+  async keepEvents(events: SavedEvents, person: string): Promise<void> {
+    const writing = this.#database.transaction(['me', 'events'], 'readwrite')
+    const me = await writing.objectStore('me').get('me')
+    if (me?.id === person) await writing.objectStore('events').put(events, 'events')
     await writing.done
   }
 
