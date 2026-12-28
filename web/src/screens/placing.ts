@@ -96,6 +96,11 @@ export function placeCards(
   return undefined
 }
 
+export function itemItFollows(ids: readonly string[], moved: string, target: string): string | null {
+  const others = ids.filter((id) => id !== moved)
+  return others[ids.indexOf(target) - 1] ?? null
+}
+
 export function moveColumn(project: Project, from: number, to: number): readonly Action[] {
   const ordered = inRankOrder(project.board.columns)
   const moved = ordered[from]

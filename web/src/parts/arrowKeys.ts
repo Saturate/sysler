@@ -22,8 +22,15 @@ export class OnePlaceAtATime extends KeyboardSensor {
   protected override handleMove(direction: Direction, event: KeyboardEvent): void {
     event.preventDefault()
     const isSideways = direction === 'left' || direction === 'right'
-    const isColumn = this.manager.dragOperation.source?.type === 'column'
-    const to = isColumn ? this.#onNextColumn(direction) : isSideways ? this.#inNextPlace(direction) : this.#onNextCard(direction)
+    const kind = this.manager.dragOperation.source?.type
+    const to =
+      kind === 'step'
+        ? this.#onNextStep(direction)
+        : kind === 'column'
+          ? this.#onNextColumn(direction)
+          : isSideways
+            ? this.#inNextPlace(direction)
+            : this.#onNextCard(direction)
     if (to === undefined) return
     this.manager.actions.move({ event, to })
     queueMicrotask(() => {
@@ -36,7 +43,7 @@ export class OnePlaceAtATime extends KeyboardSensor {
     this.manager.collisionObserver.forceUpdate()
   }
 
-  #elements(kind: 'place' | 'card' | 'column'): Element[] {
+  #elements(kind: 'place' | 'card' | 'column' | 'step'): Element[] {
     return [...this.manager.registry.droppables]
       .filter(({ id, disabled }) => !disabled && String(id).startsWith(`${kind}:`))
       .flatMap(({ element }) => element ?? [])
@@ -76,6 +83,20 @@ export class OnePlaceAtATime extends KeyboardSensor {
     next.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     const { left, width } = restingPlaceOf(next)
     return { x: left + width / 2, y: current.y }
+  }
+
+  #onNextStep(direction: Direction): Point | undefined {
+    if (direction === 'left' || direction === 'right') return undefined
+    const { current } = this.manager.dragOperation.position
+    const steps = this.#elements('step')
+    const next =
+      direction === 'down'
+        ? steps.find((step) => restingPlaceOf(step).top > current.y)
+        : steps.findLast((step) => restingPlaceOf(step).bottom < current.y)
+    if (next === undefined) return undefined
+    next.scrollIntoView({ block: 'nearest' })
+    const { top, height } = restingPlaceOf(next)
+    return { x: current.x, y: top + height / 2 }
   }
 
   #onNextCard(direction: 'up' | 'down'): Point | undefined {

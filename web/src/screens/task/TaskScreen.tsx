@@ -3,10 +3,12 @@ import type { Priority, Project, Task } from '../../api/schema'
 import type { HouseholdState } from '../../device/household'
 import { capitalised } from '../../parts/describe'
 import { AddLine } from '../../parts/AddLine'
+import { Dragging, Handle, useMovable } from '../../parts/dragging'
 import { EditableText } from '../../parts/EditableText'
-import { mayEdit, type Submit } from '../../parts/TaskRow'
+import { mayEdit, type Save, type Submit } from '../../parts/TaskRow'
 import { Tick } from '../../parts/Tick'
 import { Page } from '../Page'
+import { itemItFollows } from '../placing'
 import { addressOf, go } from '../route'
 import { NotesField } from './NotesField'
 import { ReminderFields } from './ReminderFields'
@@ -19,10 +21,11 @@ interface Props {
   readonly state: HouseholdState
   readonly zone: string
   readonly submit: Submit
+  readonly save: Save
   readonly notices: ReactNode
 }
 
-export function TaskScreen({ id, state, zone, submit, notices }: Props) {
+export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
   const task = state.tasks.find((one) => one.id === id)
   const project = state.projects.find((one) => one.id === task?.project)
   const back = (
@@ -83,7 +86,7 @@ export function TaskScreen({ id, state, zone, submit, notices }: Props) {
         </h1>
       </div>
       {isReadOnly && <p>You can look at this project, but not change it.</p>}
-      <Checklist task={task} isDisabled={isReadOnly} submit={submit} />
+      <Checklist task={task} isDisabled={isReadOnly} submit={submit} save={save} />
       <NotesField task={task} isDisabled={isReadOnly} submit={submit} />
       <div className="fields">
         <DueFields task={task} zone={zone} isDisabled={isReadOnly} submit={submit} />
@@ -150,45 +153,32 @@ interface PartProps {
   readonly submit: Submit
 }
 
-function Checklist({ task, isDisabled, submit }: PartProps) {
-  if (isDisabled && task.checklist.length === 0) return null
+const CHECKLIST = 'checklist'
+
+function Checklist({ task, isDisabled, submit, save }: PartProps & { readonly save: Save }) {
+  const ids = task.checklist.map(({ id }) => id)
+  if (isDisabled && ids.length === 0) return null
   return (
     <section aria-label="Checklist">
       <h2 className="apart">Checklist</h2>
-      <ul className="steps">
-        {task.checklist.map(({ id, text, done }) => (
-          <li key={id} className={done ? 'done' : ''} data-slides={id}>
-            <Tick
-              label={text}
-              isDone={done}
-              isDisabled={isDisabled}
-              onChange={(isDone) => {
-                submit({ type: 'set_checklist_item_done', task: task.id, item: id, done: isDone })
-              }}
-            />
-            <EditableText
-              label={`Change “${text}”`}
-              value={text}
-              isDisabled={isDisabled}
-              onSave={(edit) => {
-                submit({ type: 'rename_checklist_item', task: task.id, item: id, text: edit })
-              }}
-            />
-            {!isDisabled && (
-              <button
-                type="button"
-                className="remove"
-                aria-label={`Remove “${text}”`}
-                onClick={() => {
-                  submit({ type: 'remove_checklist_item', task: task.id, item: id })
-                }}
-              >
-                Remove
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <Dragging
+        order={[{ place: CHECKLIST, items: ids }]}
+        onDrop={async (item, { before = item }) => {
+          await save({ type: 'move_checklist_item', task: task.id, item, after: itemItFollows(ids, item, before) })
+        }}
+      >
+        <ul className="steps">
+          {task.checklist.map((step, index) =>
+            isDisabled || ids.length === 1 ? (
+              <li key={step.id} className={step.done ? 'done' : ''} data-slides={step.id}>
+                <Step task={task} step={step} isDisabled={isDisabled} submit={submit} />
+              </li>
+            ) : (
+              <MovableStep key={step.id} task={task} step={step} index={index} submit={submit} />
+            ),
+          )}
+        </ul>
+      </Dragging>
       {!isDisabled && (
         <AddLine
           label="Add to the checklist"
@@ -198,6 +188,56 @@ function Checklist({ task, isDisabled, submit }: PartProps) {
         />
       )}
     </section>
+  )
+}
+
+interface StepProps extends PartProps {
+  readonly step: Task['checklist'][number]
+}
+
+function MovableStep({ index, ...props }: Omit<StepProps, 'isDisabled'> & { readonly index: number }) {
+  const { id, text, done } = props.step
+  const { ref, handleRef, className, style } = useMovable({ kind: 'step', id, name: text, place: CHECKLIST, index })
+  return (
+    <li ref={ref} className={`${className} ${done ? 'done' : ''}`} style={style} data-slides={id} data-lands>
+      <Handle handleRef={handleRef} label={`Drag ${text}`} className="grabber" />
+      <Step {...props} isDisabled={false} />
+    </li>
+  )
+}
+
+function Step({ task, step: { id, text, done }, isDisabled, submit }: StepProps) {
+  return (
+    <>
+      <Tick
+        label={text}
+        isDone={done}
+        isDisabled={isDisabled}
+        onChange={(isDone) => {
+          submit({ type: 'set_checklist_item_done', task: task.id, item: id, done: isDone })
+        }}
+      />
+      <EditableText
+        label={`Change “${text}”`}
+        value={text}
+        isDisabled={isDisabled}
+        onSave={(edit) => {
+          submit({ type: 'rename_checklist_item', task: task.id, item: id, text: edit })
+        }}
+      />
+      {!isDisabled && (
+        <button
+          type="button"
+          className="remove"
+          aria-label={`Remove “${text}”`}
+          onClick={() => {
+            submit({ type: 'remove_checklist_item', task: task.id, item: id })
+          }}
+        >
+          Remove
+        </button>
+      )}
+    </>
   )
 }
 

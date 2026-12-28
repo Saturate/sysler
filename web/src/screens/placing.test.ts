@@ -2,7 +2,7 @@ import { beforeAll, expect, it } from 'vitest'
 import type { Project, Task } from '../api/schema'
 import { exampleTask } from '../parts/exampleTask'
 import { loadRulesFromDisk } from '../rules/story'
-import { inRankOrder, lanesOf, moveColumn, placeCards, spotIn } from './placing'
+import { inRankOrder, itemItFollows, lanesOf, moveColumn, placeCards, spotIn } from './placing'
 
 const NOW = '2027-01-05T10:00:00Z'
 
@@ -108,4 +108,13 @@ it.each([
     action.type === 'move_column' ? [[action.column, { name: '', rank: action.rank.to }] as const] : [],
   )
   expect(inRankOrder({ ...columns, ...Object.fromEntries(moved) }).map(([id]) => id).join('')).toBe(order)
+})
+
+it.each([
+  ['a', 'c', 'c'],
+  ['c', 'a', null],
+  ['c', 'b', 'a'],
+  ['a', 'b', 'b'],
+])('drops the checklist item %s on %s, right after %s', (moved, target, after) => {
+  expect(itemItFollows(['a', 'b', 'c'], moved, target)).toBe(after)
 })

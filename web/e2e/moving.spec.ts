@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 import { bearerOf, boardWith, signIn, submit } from './people'
 
 const ZONE = 'Europe/Copenhagen'
@@ -288,6 +288,78 @@ test('a column moves with the mouse and with the keyboard', async ({ page, reque
   await untilNothingMoves(page)
   await page.reload()
   await expectOrder('Doing', 'Done', 'To do')
+})
+
+const stepsOf = (page: Page) =>
+  page.locator('.steps li:not([data-dnd-placeholder]) textarea').evaluateAll((all) =>
+    all.map((one) => (one instanceof HTMLTextAreaElement ? one.value : '')),
+  )
+
+const stepWith = (page: Page, text: string) =>
+  page
+    .locator('.steps li:not([data-dnd-placeholder])')
+    .filter({ has: page.getByRole('button', { name: `Drag ${text}` }) })
+
+async function openChecklist(page: Page, request: APIRequestContext, steps: readonly string[]): Promise<void> {
+  const authorization = await bearerOf(page)
+  const board = await boardWith(request, authorization, ['Clean the filter'])
+  const task = board.task('Clean the filter')
+  for (const text of steps) {
+    await submit(request, authorization, { type: 'add_checklist_item', task, item: crypto.randomUUID(), text })
+  }
+  await page.goto(`/#/task/${task}`)
+  await page.reload()
+  await expect.poll(() => stepsOf(page)).toEqual(steps)
+}
+
+test('a checklist item moves with the mouse and the keyboard, and undo puts it back', async ({ page, request }) => {
+  await signIn(page, 'allan')
+  await openChecklist(page, request, ['Unplug', 'Rinse', 'Dry'])
+  const grabber = (text: string) => page.getByRole('button', { name: `Drag ${text}` })
+
+  await pickUp(page, grabber('Dry'), grabber('Unplug'))
+  await expect(stepWith(page, 'Unplug')).toHaveClass(/before/)
+  await page.mouse.up()
+  await expect.poll(() => stepsOf(page)).toEqual(['Dry', 'Unplug', 'Rinse'])
+  await untilNothingMoves(page)
+
+  await grabber('Dry').focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByText('Picked up Dry.')).toBeAttached()
+  await page.keyboard.press('ArrowDown')
+  await expect(stepWith(page, 'Unplug')).toHaveClass(/after/)
+  await page.keyboard.press('Space')
+  await expect.poll(() => stepsOf(page)).toEqual(['Unplug', 'Dry', 'Rinse'])
+  await untilNothingMoves(page)
+  await page.reload()
+  await expect.poll(() => stepsOf(page)).toEqual(['Unplug', 'Dry', 'Rinse'])
+
+  await pickUp(page, grabber('Unplug'), grabber('Rinse'))
+  await expect(stepWith(page, 'Rinse')).toHaveClass(/after/)
+  await page.mouse.up()
+  await expect.poll(() => stepsOf(page)).toEqual(['Dry', 'Rinse', 'Unplug'])
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => stepsOf(page)).toEqual(['Unplug', 'Dry', 'Rinse'])
+})
+
+test('a checklist item follows a finger at once', async ({ browser, browserName, request }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test move a finger')
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 800 } })
+  const page = await context.newPage()
+  await signIn(page, 'allan')
+  await openChecklist(page, request, ['Unplug', 'Rinse', 'Dry'])
+  const finger = await context.newCDPSession(page)
+  const start = await middleOf(page.getByRole('button', { name: 'Drag Dry' }))
+  const end = await middleOf(page.getByRole('button', { name: 'Drag Unplug' }))
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+  for (let step = 1; step <= 12; step += 1) {
+    const y = start.y + ((end.y - start.y) * step) / 12
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x, y }] })
+  }
+  await expect(stepWith(page, 'Unplug')).toHaveClass(/before/)
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect.poll(() => stepsOf(page)).toEqual(['Dry', 'Unplug', 'Rinse'])
+  await context.close()
 })
 
 test('a task opens from its card and goes back into it', async ({ page, request }) => {

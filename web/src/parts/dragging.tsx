@@ -12,15 +12,15 @@ const TOUCH_MS = 250
 const TOUCH_TOLERANCE_PX = 8
 const CONTROLS = 'button:not([data-handle]), input, select, textarea'
 
-type Kind = 'card' | 'column'
+type Kind = 'card' | 'column' | 'step'
 
 const sensors = [
   PointerSensor.configure({
     activatorElements: (source) =>
       source.type === 'column' ? [source.handle?.closest('h2') ?? undefined] : [source.element, source.handle],
     preventActivation: ({ target }) => target instanceof Element && target.closest(CONTROLS) !== null,
-    activationConstraints: ({ pointerType }) =>
-      pointerType === 'touch'
+    activationConstraints: ({ pointerType }, { type }) =>
+      pointerType === 'touch' && type !== 'step'
         ? [new PointerActivationConstraints.Delay({ value: TOUCH_MS, tolerance: TOUCH_TOLERANCE_PX })]
         : [new PointerActivationConstraints.Distance({ value: MOUSE_PX })],
   }),
@@ -223,11 +223,12 @@ export function useMovable({ kind, id, name, place, index }: Options) {
 interface HandleProps {
   readonly handleRef: Ref<HTMLButtonElement>
   readonly label: string
+  readonly className?: string
 }
 
-export function Handle({ handleRef, label }: HandleProps) {
+export function Handle({ handleRef, label, className = 'handle' }: HandleProps) {
   return (
-    <button type="button" ref={handleRef} className="handle" data-handle aria-label={label}>
+    <button type="button" ref={handleRef} className={className} data-handle aria-label={label}>
       <svg viewBox="0 0 10 16" aria-hidden="true">
         {[3, 8, 13].flatMap((y) => [2.5, 7.5].map((x) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.3" />))}
       </svg>

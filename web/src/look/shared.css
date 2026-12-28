@@ -91,6 +91,7 @@ a{color:inherit;text-decoration:none}
 .day .add::placeholder{opacity:1}
 .movable{position:relative;cursor:grab}
 .task.movable{translate:0 calc(var(--shift,0)*(var(--h,0px) + var(--between,0px)))}
+.steps .movable{translate:0 calc(var(--shift,0)*var(--h,0px))}
 .column.movable{cursor:auto;translate:calc(var(--shift,0)*(var(--w,0px) + var(--gap,0px))) 0}
 .shifting{transition:translate .2s cubic-bezier(.2,.8,.3,1)}
 .grip{position:relative;cursor:grab;touch-action:pan-x pan-y}
@@ -99,6 +100,8 @@ a{color:inherit;text-decoration:none}
 .movable:hover .grip:not(:hover) .handle:not(:focus-visible){opacity:0}
 [data-dnd-dragging]:not([data-dnd-placeholder]){cursor:grabbing;transition:box-shadow .15s}
 .task[data-dnd-dragging]:not([data-dnd-dropping]){box-shadow:0 0 0 1px var(--accent),0 14px 30px -8px #0007}
+.steps [data-dnd-dragging]{background:none;color:var(--ink);overflow:visible}
+.steps [data-dnd-dragging]:not([data-dnd-dropping])::before{content:"";position:absolute;z-index:-1;inset:0 -10px;border-radius:8px;background:var(--held);box-shadow:0 0 0 1px var(--accent),0 14px 30px -8px #0007}
 .column[data-dnd-dragging]{background:none;overflow:visible;color:var(--ink)}
 .column[data-dnd-dragging]:not([data-dnd-dropping])::before{content:"";position:absolute;z-index:-1;inset:-10px;border-radius:10px;background:var(--held);box-shadow:0 0 0 1px var(--accent),0 18px 40px #0007}
 :root{view-transition-name:none}
@@ -111,7 +114,8 @@ main{view-transition-name:screen}
 .handle{position:absolute;right:38px;top:6px;border-radius:6px;background:var(--card);opacity:0;display:grid;place-items:center;width:28px;height:32px;color:var(--soft);cursor:grab;touch-action:none}
 .movable:hover .handle,.handle:focus-visible{opacity:1}
 @media (hover:none){.movable:hover .handle:not(:focus-visible){opacity:0}}
-.handle svg{width:10px;height:16px;fill:currentColor}
+.grabber{flex:none;display:grid;place-items:center;width:28px;height:32px;margin:0 -8px 0 -9px;border-radius:6px;color:var(--soft);cursor:grab;touch-action:none}
+:is(.handle,.grabber) svg{width:10px;height:16px;fill:currentColor}
 .mover{position:relative;flex:none;display:grid;place-items:center;width:30px;height:32px;border-radius:6px;color:var(--soft)}
 .mover svg{width:16px;height:10px;fill:currentColor}
 .app .mover select{position:absolute;inset:0;width:100%;min-height:0;opacity:0;cursor:pointer}

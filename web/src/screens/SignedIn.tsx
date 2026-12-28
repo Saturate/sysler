@@ -135,7 +135,15 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
         <ProjectScreen key={route.project} id={route.project} state={state} submit={submit} notices={notices} />
       )}
       {route.screen === 'task' && (
-        <TaskScreen key={route.task} id={route.task} state={state} zone={zone} submit={submit} notices={notices} />
+        <TaskScreen
+          key={route.task}
+          id={route.task}
+          state={state}
+          zone={zone}
+          submit={submit}
+          save={save}
+          notices={notices}
+        />
       )}
       <div role="status" className={done === undefined ? undefined : 'undo'}>
         {done !== undefined && (
