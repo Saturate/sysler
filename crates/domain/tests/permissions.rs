@@ -191,6 +191,11 @@ fn rules() -> Vec<Rule> {
             item: item(OWNER),
             done: true,
         }),
+        rule(Role::Editor, |_| Action::MoveChecklistItem {
+            task: task_id(1),
+            item: item(OWNER),
+            after: None,
+        }),
         rule(Role::Editor, |_| Action::RemoveChecklistItem {
             task: task_id(1),
             item: item(OWNER),
@@ -270,7 +275,7 @@ fn rules() -> Vec<Rule> {
     ]
 }
 
-const ACTIONS_THAT_NEED_A_ROLE: usize = 35;
+const ACTIONS_THAT_NEED_A_ROLE: usize = 36;
 
 fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
     Some(match action {
@@ -310,6 +315,7 @@ fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
         Action::SetReminder { .. } => 32,
         Action::SetUnassignedReminders { .. } => 33,
         Action::SetWholeDayReminderTime { .. } => 34,
+        Action::MoveChecklistItem { .. } => 35,
     })
 }
 

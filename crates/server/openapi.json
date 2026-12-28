@@ -1379,6 +1379,39 @@
             "required": [
               "task",
               "item",
+              "after",
+              "type"
+            ],
+            "properties": {
+              "after": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ChecklistItemId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "item": {
+                "$ref": "#/components/schemas/ChecklistItemId"
+              },
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "move_checklist_item"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
+              "item",
               "type"
             ],
             "properties": {
@@ -1957,6 +1990,21 @@
       "ChecklistItemId": {
         "type": "string",
         "format": "uuid"
+      },
+      "ChecklistMove": {
+        "type": "object",
+        "required": [
+          "item",
+          "position"
+        ],
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ChecklistItemId"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Swap_usize"
+          }
+        }
       },
       "Column": {
         "type": "object",
@@ -4445,6 +4493,23 @@
           }
         }
       },
+      "Swap_usize": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "Task": {
         "type": "object",
         "required": [
@@ -4802,6 +4867,27 @@
                     "type": "string",
                     "enum": [
                       "checklist"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChecklistMove"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "checklist_order"
                     ]
                   }
                 }

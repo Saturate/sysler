@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 
 use crate::{
-    Action, ActionId, AppliesTo, Change, ChecklistChange, ChecklistItem, ChecklistItemId, Column,
-    ColumnId, Conflict, Due, Edit, Field, LabelId, Notes, Outcome, Placement, Project,
-    ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat, RepeatRule, Role, SeriesId,
-    State, Status, Submission, Swap, Task, TaskChangeKind, TaskEdit, Title, UserId,
+    Action, ActionId, AppliesTo, Change, ChecklistChange, ChecklistItem, ChecklistItemId,
+    ChecklistMove, Column, ColumnId, Conflict, Due, Edit, Field, LabelId, Notes, Outcome,
+    Placement, Project, ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat, RepeatRule,
+    Role, SeriesId, State, Status, Submission, Swap, Task, TaskChangeKind, TaskEdit, Title, UserId,
 };
 
 impl State {
@@ -315,6 +315,25 @@ impl State {
                     Some(current),
                     Some(ticked),
                 ))
+            }
+            Action::MoveChecklistItem { task, item, after } => {
+                let task = self.active(*task, submission.at)?;
+                let (from, _) = checklist_item(task, *item)?;
+                let to = match after {
+                    None => 0,
+                    Some(after) => match checklist_item(task, *after)?.0 {
+                        neighbour if neighbour < from => neighbour + 1,
+                        neighbour => neighbour,
+                    },
+                };
+                if from == to {
+                    return Ok(Outcome::default());
+                }
+                let moved = ChecklistMove {
+                    item: *item,
+                    position: Swap { from, to },
+                };
+                Ok(Outcome::changed(task, TaskEdit::ChecklistOrder(moved)))
             }
             Action::RemoveChecklistItem { task, item } => {
                 let task = self.active(*task, submission.at)?;

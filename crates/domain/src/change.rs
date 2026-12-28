@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    ChecklistChange, Due, LabelId, Notes, Placement, Priority, ProjectChange, ProjectId,
-    References, Reminder, Repeat, Status, Task, TaskId, Title, UserId,
+    ChecklistChange, ChecklistMove, Due, LabelId, Notes, Placement, Priority, ProjectChange,
+    ProjectId, References, Reminder, Repeat, Status, Task, TaskId, Title, UserId,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
@@ -48,6 +48,7 @@ pub enum TaskEdit {
     ReminderSetBy(Swap<Option<UserId>>),
     Status(Swap<Status>),
     Checklist(ChecklistChange),
+    ChecklistOrder(ChecklistMove),
     Notes(Swap<Notes>),
     Project(Swap<ProjectId>),
     Placement(Swap<Placement>),
@@ -142,6 +143,7 @@ impl TaskEdit {
             Self::ReminderSetBy(swap) => Self::ReminderSetBy(swap.inverse()),
             Self::Status(swap) => Self::Status(swap.inverse()),
             Self::Checklist(change) => Self::Checklist(change.inverse()),
+            Self::ChecklistOrder(moved) => Self::ChecklistOrder(moved.inverse()),
             Self::Notes(swap) => Self::Notes(swap.inverse()),
             Self::Project(swap) => Self::Project(swap.inverse()),
             Self::Placement(swap) => Self::Placement(swap.inverse()),
@@ -167,6 +169,7 @@ impl TaskEdit {
             Self::ReminderSetBy(swap) => swap.from == task.reminder_set_by,
             Self::Status(swap) => swap.from == task.status,
             Self::Checklist(change) => change.starts_from(&task.checklist),
+            Self::ChecklistOrder(moved) => moved.starts_from(&task.checklist),
             Self::Notes(swap) => swap.from == task.notes,
             Self::Project(swap) => swap.from == task.project,
             Self::Placement(swap) => swap.from == task.placement,
@@ -186,6 +189,7 @@ impl TaskEdit {
             Self::ReminderSetBy(swap) => task.reminder_set_by = swap.to,
             Self::Status(swap) => task.status = swap.to,
             Self::Checklist(change) => change.apply_to(&mut task.checklist),
+            Self::ChecklistOrder(moved) => moved.apply_to(&mut task.checklist),
             Self::Notes(swap) => task.notes = swap.to.clone(),
             Self::Project(swap) => task.project = swap.to,
             Self::Placement(swap) => task.placement = swap.to.clone(),

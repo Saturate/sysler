@@ -259,7 +259,7 @@ async fn the_openapi_document_describes_the_actions(pool: PgPool) {
     let document = Api::new(pool).await.get(ALLAN, "/openapi.json").await.body;
     let schemas = &document["components"]["schemas"];
     let actions = schemas["Action"]["oneOf"].as_array().unwrap();
-    assert_eq!(actions.len(), 36);
+    assert_eq!(actions.len(), 37);
     assert!(document["paths"]["/v1/actions"]["post"].is_object());
     assert_eq!(schemas["Title"]["maxLength"], 500);
     let missing: Vec<String> = references(&document)

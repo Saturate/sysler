@@ -145,6 +145,13 @@ fn task_actions() -> impl Strategy<Value = Build> {
                 done,
             })
         }),
+        (1_u128..3, prop::option::of(1_u128..3)).prop_map(|(n, after)| -> Build {
+            build(move |task| Action::MoveChecklistItem {
+                task,
+                item: item(n),
+                after: after.map(item),
+            })
+        }),
         (1_u128..3).prop_map(|n| -> Build {
             build(move |task| Action::RemoveChecklistItem {
                 task,

@@ -36,3 +36,29 @@ impl ChecklistChange {
         }
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ChecklistMove {
+    pub item: ChecklistItemId,
+    pub position: Swap<usize>,
+}
+
+impl ChecklistMove {
+    pub(crate) fn inverse(&self) -> Self {
+        Self {
+            item: self.item,
+            position: self.position.inverse(),
+        }
+    }
+
+    pub(crate) fn starts_from(&self, items: &[ChecklistItem]) -> bool {
+        items.iter().position(|item| item.id == self.item) == Some(self.position.from)
+    }
+
+    pub(crate) fn apply_to(&self, items: &mut Vec<ChecklistItem>) {
+        if let Some(from) = items.iter().position(|item| item.id == self.item) {
+            let item = items.remove(from);
+            items.insert(self.position.to.min(items.len()), item);
+        }
+    }
+}

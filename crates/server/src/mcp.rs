@@ -500,6 +500,21 @@ struct StepRename {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct StepMove {
+    #[schemars(with = "String", description = "Task ID")]
+    task: TaskId,
+    #[schemars(with = "String", description = "Checklist item ID")]
+    item: domain::ChecklistItemId,
+    #[serde(default)]
+    #[schemars(
+        with = "Option<String>",
+        description = "ID of the checklist item it goes right after. Leave out to put it first"
+    )]
+    after: Option<domain::ChecklistItemId>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct OneStep {
     #[schemars(with = "String", description = "Task ID")]
     task: TaskId,
@@ -1228,6 +1243,24 @@ impl Tools {
         Parameters(rename): Parameters<StepRename>,
     ) -> CallToolResult {
         reply(self.change_step(&parts, rename).await)
+    }
+
+    #[tool(
+        description = "Put a step first on a task's checklist, or right after another step",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn move_checklist_item(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(StepMove { task, item, after }): Parameters<StepMove>,
+    ) -> CallToolResult {
+        let action = Action::MoveChecklistItem { task, item, after };
+        reply(self.change(&parts, Some(task), vec![action]).await)
     }
 
     #[tool(

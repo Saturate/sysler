@@ -39,6 +39,7 @@ impl State {
             | Action::AddChecklistItem { task, .. }
             | Action::RenameChecklistItem { task, .. }
             | Action::SetChecklistItemDone { task, .. }
+            | Action::MoveChecklistItem { task, .. }
             | Action::RemoveChecklistItem { task, .. }
             | Action::EditNotes { task, .. }
             | Action::ResolveNotes { task, .. }

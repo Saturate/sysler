@@ -85,6 +85,7 @@ async fn filled_home(pool: PgPool) -> Api {
         share(HOME, EDITOR, "editor"),
         share(HOME, VIEWER, "viewer"),
         json!({"type": "add_checklist_item", "task": uuid(PLANTS), "item": uuid(0x500), "text": "Fill can"}),
+        json!({"type": "add_checklist_item", "task": uuid(PLANTS), "item": uuid(0x501), "text": "Find can"}),
     ]) {
         api.must(ALLAN, id, action).await;
     }
@@ -337,6 +338,10 @@ fn every_change() -> Vec<(&'static str, Value)> {
             "set_checklist_item_done",
             json!({"task": task, "item": uuid(0x500), "done": true}),
         ),
+        (
+            "move_checklist_item",
+            json!({"task": task, "item": uuid(0x501)}),
+        ),
         ("move_task", json!({"task": task, "column": uuid(DOING)})),
         (
             "remove_checklist_item",
@@ -486,6 +491,7 @@ async fn claude_has_a_tool_for_every_kind_of_action(pool: PgPool) {
             "set_checklist_item_done",
             json!({"task": id, "item": item, "done": true}),
         ),
+        ("move_checklist_item", json!({"task": id, "item": item})),
         ("remove_checklist_item", json!({"task": id, "item": item})),
         ("merge_notes", json!({"task": id, "text": "Every week"})),
         ("move_task", json!({"task": id, "column": column})),
@@ -540,6 +546,33 @@ async fn claude_has_a_tool_for_every_kind_of_action(pool: PgPool) {
         .map(|action| action["type"].as_str().unwrap().to_owned())
         .collect();
     assert_eq!(used, every_kind);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn claude_puts_a_step_first_or_right_after_another(pool: PgPool) {
+    let api = Api::new(pool).await;
+    let project = must_call(&api, ALLAN, "create_project", json!({"name": "Home"})).await;
+    let new = json!({"project": project["project"]["id"], "title": "Filter", "checklist": ["Unplug", "Rinse", "Dry"]});
+    let task = must_call(&api, ALLAN, "create_task", new).await["task"].clone();
+    let step = |n: usize| &task["checklist"][n]["id"];
+    for (arguments, expected) in [
+        (
+            json!({"task": task["id"], "item": step(2)}),
+            ["Dry", "Unplug", "Rinse"],
+        ),
+        (
+            json!({"task": task["id"], "item": step(2), "after": step(0)}),
+            ["Unplug", "Dry", "Rinse"],
+        ),
+    ] {
+        let moved = must_call(&api, ALLAN, "move_checklist_item", arguments).await;
+        let steps = moved["task"]["checklist"].as_array().unwrap();
+        let texts: Vec<_> = steps
+            .iter()
+            .map(|step| step["text"].as_str().unwrap())
+            .collect();
+        assert_eq!(texts, expected);
+    }
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]

@@ -23,7 +23,7 @@ pub use action::{Action, AppliesTo, Edit, References, Submission};
 pub use board::{Board, Column, InvalidRank, Placement, Rank};
 pub use calendar::Calendar;
 pub use change::{Change, Conflict, Field, Outcome, Swap, TaskChange, TaskChangeKind, TaskEdit};
-pub use checklist::{ChecklistChange, ChecklistItem};
+pub use checklist::{ChecklistChange, ChecklistItem, ChecklistMove};
 pub use id::{
     ActionId, CalendarId, ChecklistItemId, ColumnId, DeviceId, LabelId, ProjectId, SeriesId,
     TaskId, UserId,

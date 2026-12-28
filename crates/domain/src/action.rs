@@ -163,6 +163,13 @@ pub enum Action {
         item: ChecklistItemId,
         done: bool,
     },
+    MoveChecklistItem {
+        task: TaskId,
+        item: ChecklistItemId,
+        #[serde(deserialize_with = "must_be_present")]
+        #[schema(required = true)]
+        after: Option<ChecklistItemId>,
+    },
     RemoveChecklistItem {
         task: TaskId,
         item: ChecklistItemId,
@@ -258,6 +265,7 @@ impl Action {
             | Self::AddChecklistItem { task, .. }
             | Self::RenameChecklistItem { task, .. }
             | Self::SetChecklistItemDone { task, .. }
+            | Self::MoveChecklistItem { task, .. }
             | Self::RemoveChecklistItem { task, .. }
             | Self::EditNotes { task, .. }
             | Self::ResolveNotes { task, .. }

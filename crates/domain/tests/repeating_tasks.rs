@@ -274,6 +274,104 @@ fn undoing_a_removed_checklist_item_puts_it_back_in_place() {
     assert_eq!(snapshot(&state), before);
 }
 
+fn move_item(n: u128, after: Option<u128>) -> Action {
+    Action::MoveChecklistItem {
+        task: task_id(1),
+        item: item(n),
+        after: after.map(item),
+    }
+}
+
+fn unplug_rinse_dry() -> State {
+    let mut state = repeating(all_day("2026-12-31"), monthly_on_31());
+    for (n, text) in [(1, "Unplug"), (2, "Rinse"), (3, "Dry")] {
+        submit(&mut state, 3 + n, add_item(n, text)).unwrap();
+    }
+    state
+}
+
+fn steps(task: &Task) -> Vec<&str> {
+    task.checklist
+        .iter()
+        .map(|item| item.text.as_str())
+        .collect()
+}
+
+#[test]
+fn a_checklist_item_goes_first_or_right_after_another() {
+    for (moved, after, expected) in [
+        (3, None, ["Dry", "Unplug", "Rinse"]),
+        (3, Some(1), ["Unplug", "Dry", "Rinse"]),
+        (1, Some(2), ["Rinse", "Unplug", "Dry"]),
+        (1, Some(3), ["Rinse", "Dry", "Unplug"]),
+    ] {
+        let mut state = unplug_rinse_dry();
+        submit(&mut state, 10, move_item(moved, after)).unwrap();
+        assert_eq!(steps(only_open(&state)), expected);
+    }
+}
+
+#[test]
+fn moving_a_checklist_item_to_where_it_is_changes_nothing() {
+    for (moved, after) in [(1, None), (2, Some(1)), (2, Some(2))] {
+        let mut state = unplug_rinse_dry();
+        let outcome = submit(&mut state, 10, move_item(moved, after)).unwrap();
+        assert_eq!(outcome, Outcome::default(), "{moved} after {after:?}");
+    }
+}
+
+#[test]
+fn a_moved_checklist_item_stays_ticked() {
+    let mut state = unplug_rinse_dry();
+    submit(&mut state, 10, tick(3)).unwrap();
+    submit(&mut state, 11, move_item(3, None)).unwrap();
+    assert_eq!(steps(only_open(&state)), ["Dry", "Unplug", "Rinse"]);
+    assert!(only_open(&state).checklist[0].done);
+}
+
+#[test]
+fn a_checklist_item_cannot_go_after_one_that_was_removed() {
+    let mut state = unplug_rinse_dry();
+    let remove = Action::RemoveChecklistItem {
+        task: task_id(1),
+        item: item(2),
+    };
+    submit(&mut state, 10, remove).unwrap();
+    for lost in [move_item(1, Some(2)), move_item(2, Some(1))] {
+        assert_eq!(submit(&mut state, 11, lost), Err(Refusal::NotFound));
+    }
+    assert_eq!(steps(only_open(&state)), ["Unplug", "Dry"]);
+}
+
+#[test]
+fn undoing_a_moved_checklist_item_puts_it_back_and_keeps_what_was_added() {
+    let mut state = unplug_rinse_dry();
+    submit(&mut state, 10, move_item(3, None)).unwrap();
+    submit(&mut state, 11, add_item(4, "Plug in")).unwrap();
+    submit(&mut state, 12, undo(10)).unwrap();
+    assert_eq!(
+        steps(only_open(&state)),
+        ["Unplug", "Rinse", "Dry", "Plug in"]
+    );
+}
+
+#[test]
+fn a_moved_checklist_item_that_moved_again_is_not_put_back() {
+    let mut state = unplug_rinse_dry();
+    submit(&mut state, 10, move_item(3, None)).unwrap();
+    submit(&mut state, 11, move_item(3, Some(1))).unwrap();
+    assert_eq!(submit(&mut state, 12, undo(10)), Err(Refusal::ChangedSince));
+}
+
+#[test]
+fn the_next_occurrence_keeps_the_order_of_the_checklist() {
+    let mut state = unplug_rinse_dry();
+    submit(&mut state, 10, move_item(3, None)).unwrap();
+    submit(&mut state, 11, complete(task_id(1), NOON)).unwrap();
+    assert_ne!(only_open(&state).id, task_id(1));
+    assert_eq!(steps(only_open(&state)), ["Dry", "Unplug", "Rinse"]);
+}
+
 #[test]
 fn a_checklist_item_can_be_renamed() {
     let mut state = repeating(all_day("2026-12-31"), monthly_on_31());

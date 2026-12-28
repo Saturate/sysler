@@ -146,6 +146,8 @@ fn leaving_out_the_new_value_does_not_clear_the_old_one() {
     assert!(is_refused(json!({
         "type": "set_repeat", "task": TASK, "repeat": {"seen": null},
     })));
+    let move_item = json!({"type": "move_checklist_item", "task": TASK, "item": TASK});
+    assert!(is_refused(move_item));
 }
 
 #[test]
