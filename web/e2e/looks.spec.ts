@@ -1,0 +1,238 @@
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
+import { bearerOf, signIn, submit, taskDueToday } from './people'
+
+const LOOKS = ['freesia light', 'freesia dark', 'clementine light', 'clementine dark']
+const DESK = { width: 1240, height: 860 }
+const PHONE = { width: 390, height: 844 }
+const LEAST_FOR_TEXT = 4.5
+const LEAST_FOR_SHAPES = 3
+const ZONE = 'Europe/Copenhagen'
+
+test.use({ serviceWorkers: 'block' })
+
+function dayFromNow(days: number): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE }).format(Date.now() + days * 86_400_000)
+}
+
+async function withAnEventOnTheCalendar(page: Page): Promise<void> {
+  const at = (time: string) => ({ date: dayFromNow(0), time })
+  const names = ['Work', 'Yours', 'Family', 'Club', 'School', 'Choir', 'Garden', 'Travel']
+  const calendars = names.map((name) => ({ id: crypto.randomUUID(), name, owner: 'u', shared: true }))
+  const events = calendars.map(({ id, name }, hour) => ({
+    calendar: id,
+    title: `${name} meeting`,
+    is_private: false,
+    starts: at(`${String(hour + 8).padStart(2, '0')}:00`),
+    ends: at(`${String(hour + 8).padStart(2, '0')}:50`),
+  }))
+  const allDay = { ...events[0], starts: { date: dayFromNow(0) }, ends: { date: dayFromNow(1) } }
+  await page.route('**/v1/today*', (route) =>
+    route.fulfill({ json: { calendar_events: { calendars, incomplete: [], events: [allDay, ...events] } } }),
+  )
+}
+
+async function household(page: Page, request: APIRequestContext): Promise<{ task: string; title: string }> {
+  await withAnEventOnTheCalendar(page)
+  await signIn(page, 'partner')
+  const authorization = await bearerOf(page)
+  const seen = null
+  const late = await taskDueToday(request, authorization, 'Call the plumber')
+  const due = { date: dayFromNow(-2), time: null, zone: ZONE }
+  await submit(request, authorization, { type: 'set_due', task: late, applies_to: 'this_occurrence', due: { seen, to: due } })
+  await submit(request, authorization, { type: 'set_priority', task: late, priority: { seen: 'normal', to: 'high' } })
+  const done = await taskDueToday(request, authorization, 'Take out the bins')
+  await submit(request, authorization, { type: 'complete_task', task: done, completed_at: new Date().toISOString() })
+  const title = `Plan the menu ${crypto.randomUUID().slice(0, 8)}`
+  const task = await taskDueToday(request, authorization, title)
+  for (const text of ['Starter', 'Dessert']) {
+    await submit(request, authorization, { type: 'add_checklist_item', task, item: crypto.randomUUID(), text })
+  }
+  await page.reload()
+  await expect(page.getByRole('checkbox', { name: title })).toBeVisible()
+  return { task, title }
+}
+
+async function wear(page: Page, look: string): Promise<void> {
+  await page.evaluate((chosen) => {
+    localStorage.setItem('sysler-look', chosen)
+  }, look)
+  await page.reload()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+async function hardToRead(page: Page, leastForText: number, leastForShapes: number): Promise<string[]> {
+  return page.evaluate(
+    ([textLimit, shapeLimit]) => {
+      const canvas = document.createElement('canvas')
+      const paint = canvas.getContext('2d', { willReadFrequently: true })
+      if (paint === null) throw new Error('nothing to paint on')
+      const painted = (colours: readonly string[]): readonly number[] => {
+        paint.clearRect(0, 0, 1, 1)
+        for (const colour of colours) {
+          paint.fillStyle = colour
+          paint.fillRect(0, 0, 1, 1)
+        }
+        return [...paint.getImageData(0, 0, 1, 1).data]
+      }
+      const light = (colour: readonly number[]) => {
+        const [red = 0, green = 0, blue = 0] = colour.map((part) => {
+          const share = part / 255
+          return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      }
+      const behind = (element: Element): string[] => {
+        const layers: string[] = []
+        for (let at: Element | null = element; at !== null; at = at.parentElement) {
+          layers.unshift(getComputedStyle(at).backgroundColor)
+        }
+        return ['white', ...layers]
+      }
+      const ratio = (front: string, back: readonly string[]) => {
+        const [one, other] = [light(painted([...back, front])), light(painted(back))]
+        return (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05)
+      }
+      const problems = new Set<string>()
+      const check = (name: string, front: string, element: Element, limit: number) => {
+        const found = ratio(front, behind(element))
+        if (found < limit) problems.add(`${name}: ${found.toFixed(2)}`)
+      }
+      for (const element of document.querySelectorAll('.app *')) {
+        if (!element.checkVisibility({ visibilityProperty: true }) || element.matches(':disabled')) continue
+        const { color } = getComputedStyle(element)
+        const text = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.nodeValue)
+        const written = text.join('').trim()
+        if (written !== '') check(`“${written.slice(0, 30)}” in ${element.className || element.tagName}`, color, element, textLimit)
+        if (element.matches('input, textarea, select')) check(`field ${element.className}`, color, element, textLimit)
+        if (element.matches('[placeholder]')) {
+          check(`placeholder ${element.className}`, getComputedStyle(element, '::placeholder').color, element, textLimit)
+        }
+        if (element.matches('.tick[aria-checked=false]')) {
+          const { borderTopWidth, borderTopColor } = getComputedStyle(element)
+          const edge = borderTopWidth === '0px' ? color : borderTopColor
+          check('tick', edge, element.parentElement ?? element, shapeLimit)
+        }
+      }
+      return [...problems]
+    },
+    [leastForText, leastForShapes] as const,
+  )
+}
+
+async function controls(page: Page, ownTask: string): Promise<string[]> {
+  return page.evaluate((title) =>
+    [...document.querySelectorAll('a, button, input, select, textarea')]
+      .filter((element) => element.checkVisibility())
+      .filter((element) => element.closest('li.task')?.textContent.includes(title) ?? true)
+      .map((element) => `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent}`),
+    ownTask,
+  )
+}
+
+test('every theme is readable and offers the same things, on a desk and on a phone', async ({ page, request }) => {
+  test.setTimeout(60_000)
+  const { task, title } = await household(page, request)
+  for (const [size, viewport] of Object.entries({ DESK, PHONE })) {
+    await page.setViewportSize(viewport)
+    const offered = new Map<string, string[]>()
+    for (const look of LOOKS) {
+      await wear(page, look)
+      for (const place of ['', 'settings', `task/${task}`]) {
+        await page.goto(`/#/${place}`)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        const where = `${look} ${size} /${place.split('/')[0] ?? ''}`
+        if (place === '') {
+          await expect(page.getByText('Choir meeting').last()).toBeVisible()
+          await page.getByLabel('Add a task').fill('call Mum friday !high #new')
+        }
+        expect.soft(await hardToRead(page, LEAST_FOR_TEXT, LEAST_FOR_SHAPES), where).toEqual([])
+        const offers = await controls(page, title)
+        expect(offers.length, where).toBeGreaterThan(5)
+        expect.soft(offers, where).toEqual(offered.get(place) ?? offers)
+        offered.set(place, offers)
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+        expect.soft(overflow, `${where} is wider than the screen`).toBeLessThanOrEqual(0)
+      }
+    }
+  }
+})
+
+test('the whole app works with a keyboard, and shows where you are', async ({ page, request, browserName }) => {
+  const { task, title } = await household(page, request)
+  const next = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  for (const look of ['freesia light', 'clementine light']) {
+    await wear(page, look)
+    await page.goto(`/#/task/${task}`)
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible()
+    const offered = new Set(await controls(page, title))
+    const reached = new Set<string>()
+    for (let presses = 0; presses < 60; presses += 1) {
+      await page.keyboard.press(next)
+      const at = await page.evaluate(() => {
+        const element = document.activeElement
+        if (element === null || element === document.body) return undefined
+        const { outlineStyle, outlineWidth } = getComputedStyle(element)
+        return {
+          name: `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent}`,
+          isShown: outlineStyle !== 'none' && outlineWidth !== '0px',
+        }
+      })
+      if (at === undefined) continue
+      reached.add(at.name)
+      expect.soft(at.isShown, `${look}: ${at.name} shows that it has the focus`).toBe(true)
+    }
+    const radios = await page.evaluate(() => document.querySelectorAll('input[type=radio]:not(:checked)').length)
+    expect(radios).toBe(2)
+    expect.soft([...offered].filter((name) => !reached.has(name)), look).toEqual([])
+  }
+  await page.goto('/#/')
+  const box = page.getByRole('checkbox', { name: title })
+  await box.focus()
+  await page.keyboard.press('Space')
+  await expect(box).toBeChecked()
+  await expect(box).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(box).not.toBeChecked()
+})
+
+test('text twice as large still fits a phone', async ({ page, request }) => {
+  const { task } = await household(page, request)
+  await page.setViewportSize(PHONE)
+  for (const look of ['freesia light', 'clementine light']) {
+    await wear(page, look)
+    for (const place of ['', 'settings', `task/${task}`]) {
+      await page.goto(`/#/${place}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.app') ?? document.body).fontSize))
+      const usual = await size()
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      expect(await size()).toBeCloseTo(2 * usual)
+      const outside = await page.evaluate(() =>
+        [...document.querySelectorAll('main *')]
+          .filter((element) => element.checkVisibility() && element.closest('svg, .hours, .plant, .bar2') === null)
+          .filter((element) => element.getBoundingClientRect().right > innerWidth + 1)
+          .map((element) => `${element.tagName}.${element.className}`),
+      )
+      expect.soft(outside, `${look} /${place.split('/')[0] ?? ''}`).toEqual([])
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = ''
+      })
+    }
+  }
+})
+
+test('nothing moves for someone who asked for less motion', async ({ page, request }) => {
+  const { title } = await household(page, request)
+  const box = page.getByRole('checkbox', { name: title })
+  const moving = () => page.evaluate(() => document.getAnimations().length)
+  await box.click()
+  await expect.poll(moving).toBeGreaterThan(0)
+  await box.click()
+  await expect(box).not.toBeChecked()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await box.click()
+  await expect(box).toBeChecked()
+  expect(await moving()).toBe(0)
+})

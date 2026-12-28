@@ -137,7 +137,10 @@ function NextEvent({ list, day, time, mode }: NextEventProps) {
       type="button"
       className="next"
       style={withVariables({ '--c': fill, '--ce': edge })}
-      onClick={() => document.getElementById('calendar')?.scrollIntoView({ behavior: 'smooth' })}
+      onClick={() => {
+        const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
+        document.getElementById('calendar')?.scrollIntoView({ behavior: isCalm ? 'auto' : 'smooth' })
+      }}
     >
       {clock(next.starts.time)} {next.is_private ? 'Busy' : (next.title ?? 'No title')}
     </button>

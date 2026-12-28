@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { useLook } from '../look/look'
 import { addressOf, type Route } from './route'
 
@@ -22,6 +22,17 @@ interface Props {
 
 export function Shell({ route, children }: Props) {
   const { theme, shown } = useLook()
+  const main = useRef<HTMLElement>(null)
+  const address = route === undefined ? undefined : addressOf(route)
+  const lastAddress = useRef(address)
+  useEffect(() => {
+    if (lastAddress.current === address) return
+    lastAddress.current = address
+    main.current?.focus({ preventScroll: true })
+    document.querySelectorAll('.app, .list, .view').forEach((scroller) => {
+      scroller.scrollTo(0, 0)
+    })
+  }, [address])
   return (
     <div className={route === undefined ? 'app signed-out' : 'app'} data-theme={theme} data-mode={shown}>
       {route !== undefined && (
@@ -30,7 +41,9 @@ export function Shell({ route, children }: Props) {
           <Links route={route} />
         </nav>
       )}
-      <main>{children}</main>
+      <main ref={main} tabIndex={-1}>
+        {children}
+      </main>
       {route !== undefined && (
         <nav className="tabs" aria-label="Main">
           <Links route={route} />
