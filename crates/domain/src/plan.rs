@@ -182,12 +182,11 @@ impl State {
                 if self.tasks.contains_key(task) {
                     return Err(Refusal::IdTaken);
                 }
-                Ok(Outcome::default().creating(Task::new(
-                    *task,
-                    *project,
-                    title.clone(),
-                    Notes::blank(submission.id),
-                )))
+                let board = &self.existing_project(*project)?.board;
+                Ok(Outcome::default().creating(Task {
+                    placement: board.first_open_place(),
+                    ..Task::new(*task, *project, title.clone(), Notes::blank(submission.id))
+                }))
             }
             Action::SetTitle { task, title } => {
                 let task = self.active(*task, submission.at)?;

@@ -426,3 +426,26 @@ fn a_column_can_be_put_in_the_same_gap_many_times() {
         right = Rank::between(Some(&left), Some(&right)).unwrap();
     }
 }
+
+#[test]
+fn a_new_task_starts_in_the_first_column_that_does_not_mean_done() {
+    let mut state = with_done_column();
+    let create = |project: u128, task: u128| Action::CreateTask {
+        project: project_id(project),
+        task: task_id(task),
+        title: title("Buy soil"),
+    };
+    submit(&mut state, 20, create(1, 2)).unwrap();
+    let without_columns = Action::CreateProject {
+        project: project_id(3),
+        name: title("Attic"),
+    };
+    submit(&mut state, 21, without_columns).unwrap();
+    submit(&mut state, 22, create(3, 3)).unwrap();
+    let place = |task| {
+        let view = state.viewed_by(allan());
+        view.task(task_id(task)).unwrap().placement.clone()
+    };
+    assert_eq!(place(2), in_column(1, ""));
+    assert_eq!(place(3), Placement::default());
+}
