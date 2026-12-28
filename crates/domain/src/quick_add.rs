@@ -8,7 +8,8 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::{
-    Cadence, DayOfMonth, DayOfYear, Due, Every, Priority, RepeatRule, Title, Unit, Weekdays, Zone,
+    Board, Cadence, DayOfMonth, DayOfYear, Due, Every, LabelId, Priority, RepeatRule, Title, Unit,
+    Weekdays, Zone,
 };
 use phrases::{Phrase, Word, phrase_at};
 
@@ -20,6 +21,41 @@ pub struct Proposal {
     pub priority: Option<Priority>,
     pub labels: Vec<Title>,
     pub understood: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct QuickAddReply {
+    title: Title,
+    due: Option<Due>,
+    repeat: Option<RepeatRule>,
+    priority: Option<Priority>,
+    labels: Vec<ProposedLabel>,
+    understood: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ProposedLabel {
+    name: Title,
+    id: Option<LabelId>,
+}
+
+impl Proposal {
+    pub fn for_board(self, board: Option<&Board>) -> QuickAddReply {
+        let labels = self.labels.into_iter();
+        QuickAddReply {
+            title: self.title,
+            due: self.due,
+            repeat: self.repeat,
+            priority: self.priority,
+            labels: labels
+                .map(|name| ProposedLabel {
+                    id: board.and_then(|board| board.label_named(&name)),
+                    name,
+                })
+                .collect(),
+            understood: self.understood,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]

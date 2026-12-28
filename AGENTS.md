@@ -3,6 +3,7 @@
 ## Layout
 
 - `crates/domain/`: actions, permissions, repeat rules. No I/O, no clock, no randomness: the caller passes in time and IDs.
+- `crates/browser/`: `domain` compiled for the web app, and nothing else. No rules of its own.
 - `crates/server/`: REST, MCP, reminders, calendars and database.
 - `migrations/`: database changes. Never edit one that has been released.
 - `.sqlx/`: saved query checks, so the server builds without a database.
@@ -43,6 +44,8 @@ pnpm --dir web e2e
 The second one signs in through the local Rauthy, in Chromium and WebKit, with its own database.
 
 After changing the API, run `cargo run -p server openapi > crates/server/openapi.json`.
+
+After a rule in `domain` was meant to change, run `RETELL=1 cargo test -p browser` and read what changed in `crates/browser/tests/story_ending.json`.
 
 After changing a query or a migration, run `cargo sqlx prepare --workspace` and commit `.sqlx/`.
 

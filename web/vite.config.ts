@@ -7,7 +7,7 @@ const LOCAL_SERVER = 'http://127.0.0.1:8445'
 function contentSecurityPolicy(issuer: string): Plugin {
   const policy = [
     "default-src 'none'",
-    "script-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self'",
     "img-src 'self'",
     "font-src 'self'",

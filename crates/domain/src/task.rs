@@ -81,7 +81,7 @@ impl Task {
         self.repeat.is_none() || (self.due.is_some() && self.status == Status::Open)
     }
 
-    pub(crate) fn is_gone_from_trash(&self, now: Timestamp) -> bool {
+    pub fn is_gone_from_trash(&self, now: Timestamp) -> bool {
         self.trashed_at
             .is_some_and(|trashed| now.duration_since(trashed) > TRASH_KEEPS)
     }

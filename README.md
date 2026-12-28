@@ -23,9 +23,13 @@ It listens on `127.0.0.1:8445`, set by `LISTEN_ADDRESS`. The API is described at
 Optional, and still being built: it signs you in and shows Today. With the server running:
 
 ```
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli@0.2.131
 pnpm --dir web install
 pnpm --dir web dev
 ```
+
+The app runs the server's own rules in the browser, built from `crates/browser`.
 
 Open http://localhost:5173. `SYSLER_ISSUER` and `SYSLER_CLIENT_ID` choose the sign-in server when building.
 

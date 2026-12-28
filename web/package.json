@@ -6,12 +6,14 @@
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "types": "openapi-typescript ../crates/server/openapi.json --root-types --root-types-no-schema-prefix -o src/api/schema.ts",
-    "dev": "pnpm types && vite",
-    "build": "pnpm types && tsc --noEmit && vite build",
+    "rules": "./build-rules.sh",
+    "made": "pnpm types && pnpm rules",
+    "dev": "pnpm made && vite",
+    "build": "pnpm made && tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "check": "pnpm types && tsc --noEmit && pnpm lint && pnpm test",
+    "check": "pnpm made && tsc --noEmit && pnpm lint && pnpm test",
     "e2e": "cargo build -p server && pnpm build && playwright test"
   },
   "dependencies": {

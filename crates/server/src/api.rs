@@ -10,8 +10,8 @@ use axum::{
     routing::{get, patch, post},
 };
 use domain::{
-    Action, ActionId, CalendarId, Due, LabelId, Outcome, Priority, Project, ProjectId, Refusal,
-    RepeatRule, Submission, Task, TaskChange, TaskId, Title, UserId, Zone, quick_add,
+    Action, ActionId, CalendarId, Outcome, Project, ProjectId, QuickAddReply, Refusal, Submission,
+    Task, TaskChange, TaskId, Title, UserId, Zone, quick_add,
 };
 use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -120,22 +120,6 @@ struct QuickAdd {
     text: Title,
     zone: Zone,
     project: Option<ProjectId>,
-}
-
-#[derive(Serialize, ToSchema)]
-struct QuickAddReply {
-    title: Title,
-    due: Option<Due>,
-    repeat: Option<RepeatRule>,
-    priority: Option<Priority>,
-    labels: Vec<ProposedLabel>,
-    understood: Vec<String>,
-}
-
-#[derive(Serialize, ToSchema)]
-struct ProposedLabel {
-    name: Title,
-    id: Option<LabelId>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -559,21 +543,8 @@ async fn read_quick_add(
         None => None,
     };
     let now = zone.rules().to_datetime(Timestamp::now());
-    let proposal = quick_add(&text, now, &zone);
-    let labels = proposal.labels.into_iter();
-    Ok(Json(QuickAddReply {
-        title: proposal.title,
-        due: proposal.due,
-        repeat: proposal.repeat,
-        priority: proposal.priority,
-        labels: labels
-            .map(|name| ProposedLabel {
-                id: project.and_then(|project| project.board.label_named(&name)),
-                name,
-            })
-            .collect(),
-        understood: proposal.understood,
-    }))
+    let board = project.map(|project| &project.board);
+    Ok(Json(quick_add(&text, now, &zone).for_board(board)))
 }
 
 #[utoipa::path(

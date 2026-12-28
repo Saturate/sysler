@@ -8,3 +8,4 @@ dist/
 test-results/
 playwright-report/
 /web/src/api/schema.ts
+/web/src/rules/built/

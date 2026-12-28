@@ -29,7 +29,7 @@ pub use id::{
 };
 pub use notes::{Notes, NotesVersion};
 pub use project::{Project, ProjectChange, ProjectChangeKind, Role};
-pub use quick_add::{Proposal, quick_add};
+pub use quick_add::{Proposal, ProposedLabel, QuickAddReply, quick_add};
 pub use reminder::{
     InvalidReminder, MinutesBefore, NagInterval, Notice, NoticeKind, RemindWhenUnassigned,
     Reminded, Reminder, ReminderSettings,
