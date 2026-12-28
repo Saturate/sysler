@@ -42,6 +42,7 @@ function appFilesForTheWorker(): Plugin {
       handler(_, bundle) {
         const worker = bundle[WORKER]
         if (worker?.type !== 'chunk') throw new Error(`the build made no ${WORKER}`)
+        if (worker.imports.length > 0) throw new Error(`${WORKER} cannot load ${worker.imports.join(', ')}`)
         const files = Object.values(bundle).filter(({ fileName }) => fileName !== WORKER)
         if (!files.some(({ fileName }) => fileName === 'index.html')) throw new Error('the build made no page')
         const hash = createHash('sha256')

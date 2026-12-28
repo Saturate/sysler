@@ -7,7 +7,9 @@ import type { Action } from './api/schema'
 import { App } from './App'
 import { Device } from './device/device'
 import { Household } from './device/household'
+import { PretendPushBrowser, PretendReminderServer } from './device/pretendPush'
 import { PretendServer } from './device/pretendServer'
+import { ReminderChannels } from './device/reminderChannels'
 import { loadRulesFromDisk } from './rules/story'
 import { type Session, SignInNeeded } from './session/session'
 
@@ -18,6 +20,8 @@ const project = crypto.randomUUID()
 const task = crypto.randomUUID()
 
 let server: PretendServer
+let reminderServer: PretendReminderServer
+let browser: PretendPushBrowser
 let isConnected: boolean
 let household: Household | undefined
 let phones = 0
@@ -32,10 +36,12 @@ beforeEach(async () => {
   location.hash = ''
   localStorage.clear()
   server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Allan' })
+  reminderServer = new PretendReminderServer()
+  browser = new PretendPushBrowser()
   isConnected = true
   vi.stubGlobal('fetch', async (request: Request) => {
     if (!isConnected) throw new TypeError('offline')
-    return server.answer(request)
+    return (await reminderServer.answer(request)) ?? server.answer(request)
   })
   const setUp: Action[] = [
     { type: 'create_project', project, name: 'Hjemmet' },
@@ -79,7 +85,14 @@ async function show(changes: Partial<Session> = {}) {
   phones += 1
   household = new Household(api, await Device.open(() => undefined, `app-${phones}`), ZONE)
   render(
-    <App session={session} household={household} zone={ZONE} clearDevice={clearDevice} goTo={goTo} />,
+    <App
+      session={session}
+      household={household}
+      reminders={new ReminderChannels(api, browser)}
+      zone={ZONE}
+      clearDevice={clearDevice}
+      goTo={goTo}
+    />,
   )
   return { clearDevice, goTo }
 }
@@ -346,4 +359,57 @@ it('a finished task can still be corrected, except for how it repeats', async ()
     expect(onServer()?.title).toBe('Bins and glass')
   })
   expect(onServer()?.status.state).toBe('done')
+})
+
+it('says when no reminders reach the person, and turns them on for this device', async () => {
+  reminderServer.ntfyIsOn = false
+  await show()
+  await openSettings()
+  expect(await screen.findByText(/No reminders reach you now/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'On this device' }))
+  await vi.waitFor(() => {
+    expect(screen.queryByText(/No reminders reach you now/)).toBeNull()
+  })
+  expect(reminderServer.devices.size).toBe(1)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'In the ntfy app' }))
+  expect(await screen.findByText('sysler-topic')).toBeTruthy()
+})
+
+it('explains an iPhone that the app belongs on the home screen first', async () => {
+  browser.support = 'needs_home_screen'
+  await show()
+  await openSettings()
+  expect(await screen.findByText(/Add to Home Screen/)).toBeTruthy()
+  expect(screen.getByRole('checkbox', { name: 'On this device' })).toHaveProperty('disabled', true)
+})
+
+it('signing out takes this device off the list for reminders before the session ends', async () => {
+  await show({
+    signOut: async (clear) => {
+      expect(reminderServer.devices.size).toBe(0)
+      await clear()
+      return { serverTold: true }
+    },
+  })
+  await openSettings()
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'On this device' }))
+  await vi.waitFor(() => {
+    expect(reminderServer.devices.size).toBe(1)
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
+  expect(browser.current).toBeUndefined()
+})
+
+it('says when this device was dropped, and turns it on again', async () => {
+  localStorage.setItem('sysler-reminder-device', 'device-gone')
+  await show()
+  await openSettings()
+  expect(await screen.findByText(/no longer gets reminders/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Turn them on again' }))
+  await vi.waitFor(() => {
+    expect(screen.queryByText(/no longer gets reminders/)).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'On this device' })).toHaveProperty('checked', true)
+  })
+  expect(reminderServer.devices.size).toBe(1)
 })

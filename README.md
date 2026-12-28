@@ -4,7 +4,7 @@ A planner for a household: your own tasks, and the ones you share. "Sysler" is D
 
 The server is headless, with a REST API and MCP. Every client is optional and uses the same public API. Projects are private until you share them.
 
-Status: early. Sign-in, sharing, boards, search, sync, reminders and calendars work over REST and from Claude Code.
+Status: early. Sign-in, sharing, boards, search, sync, reminders and calendars work over REST, from Claude Code and in the web app.
 
 ## Run
 
@@ -21,7 +21,7 @@ It listens on `127.0.0.1:8445`, set by `LISTEN_ADDRESS`. The API is described at
 
 ## Web app
 
-Optional, and still being built: it signs you in, shows Today and completes tasks, also without a connection. With the server running:
+Optional. Today, Week, a board per project, search and settings, also without a connection: changes are sent once you are back online. With the server running:
 
 ```
 rustup target add wasm32-unknown-unknown
@@ -32,9 +32,11 @@ pnpm --dir web dev
 
 The app runs the server's own rules in the browser, built from `crates/browser`.
 
-Open http://localhost:5173. `SYSLER_ISSUER` and `SYSLER_CLIENT_ID` choose the sign-in server when building.
+Open http://localhost:5173. Opening it offline, installing it and getting reminders need the built app: `pnpm --dir web build && pnpm --dir web preview`. `SYSLER_ISSUER` and `SYSLER_CLIENT_ID` choose the sign-in server when building.
 
 The app expects the API on its own address. Whatever serves it should also send `frame-ancestors 'none'`, which a page cannot set for itself, and let `/worker.js` be checked for changes every time (`Cache-Control: no-cache`), or people keep an old version of the app.
+
+Chrome and Edge offer to install it from the address bar or their menu. On an iPhone, tap Share and then Add to Home Screen in Safari: reminders only work from there.
 
 ## Sign in
 

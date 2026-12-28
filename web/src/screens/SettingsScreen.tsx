@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import type { Household, HouseholdState } from '../device/household'
+import type { ReminderChannels } from '../device/reminderChannels'
 import { choose, type Mode, MODES, type Theme, THEMES, useLook } from '../look/look'
 import { CalendarSettings } from './CalendarSettings'
 import { Page } from './Page'
+import { ReminderSettings } from './ReminderSettings'
 import { addressOf } from './route'
 
 const THEME_NAMES: Record<Theme, string> = { freesia: 'Freesia', clementine: 'Clementine' }
@@ -10,12 +12,13 @@ const MODE_NAMES: Record<Mode, string> = { device: 'Same as this device', light:
 
 interface Props {
   readonly household: Household
+  readonly reminders: ReminderChannels
   readonly state: HouseholdState
   readonly notices: ReactNode
   readonly onSignOut: () => void
 }
 
-export function SettingsScreen({ household, state, notices, onSignOut }: Props) {
+export function SettingsScreen({ household, reminders, state, notices, onSignOut }: Props) {
   const { theme, mode } = useLook()
   const archived = state.projects.filter((project) => project.archived)
   return (
@@ -39,6 +42,7 @@ export function SettingsScreen({ household, state, notices, onSignOut }: Props) 
           choose({ mode: chosen })
         }}
       />
+      <ReminderSettings reminders={reminders} />
       <CalendarSettings links={household.calendars} state={state} />
       <h2 className="apart">Tasks and projects</h2>
       <ul className="links">

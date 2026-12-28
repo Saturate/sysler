@@ -4,7 +4,10 @@ import { connect } from './api/client'
 import { App } from './App'
 import { Device } from './device/device'
 import { Household } from './device/household'
+import { pushBrowser } from './device/pushBrowser'
+import { ReminderChannels } from './device/reminderChannels'
 import { loadRules } from './rules/rules'
+import { go } from './screens/route'
 import { clearDevice } from './session/clearDevice'
 import { openSession } from './session/session'
 import { deviceTokens } from './session/tokenStore'
@@ -55,7 +58,14 @@ async function openHousehold(justNow: boolean): Promise<Household> {
   return household
 }
 
-if (import.meta.env.PROD) void navigator.serviceWorker.register('/worker.js', { updateViaCache: 'none' })
+const worker = import.meta.env.PROD
+  ? navigator.serviceWorker.register('/worker.js', { updateViaCache: 'none' })
+  : undefined
+navigator.serviceWorker.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
+  if (typeof data !== 'object' || data === null || !('task' in data) || typeof data.task !== 'string') return
+  go({ screen: 'task', task: data.task })
+})
+const reminders = new ReminderChannels(api, pushBrowser(worker))
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('index.html has no root element')
@@ -68,6 +78,7 @@ createRoot(root).render(
     <App
       session={session}
       household={household}
+      reminders={reminders}
       problem={problem}
       zone={zone}
       clearDevice={clearDevice}

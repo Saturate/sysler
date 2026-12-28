@@ -3,6 +3,7 @@ import type { Action } from '../api/schema'
 import { DeviceStatus } from '../device/DeviceStatus'
 import { explain } from '../device/explain'
 import type { Household } from '../device/household'
+import type { ReminderChannels } from '../device/reminderChannels'
 import { useHousehold } from '../device/useHousehold'
 import { whatWasDone } from '../device/whatWasDone'
 import { BoardScreen } from './BoardScreen'
@@ -26,13 +27,14 @@ interface Done {
 
 interface Props {
   readonly household: Household
+  readonly reminders: ReminderChannels
   readonly zone: string
   readonly notices: ReactNode
   readonly onSignIn: () => void
   readonly onSignOut: () => void
 }
 
-export function SignedIn({ household, zone, notices: fromApp, onSignIn, onSignOut }: Props) {
+export function SignedIn({ household, reminders, zone, notices: fromApp, onSignIn, onSignOut }: Props) {
   const state = useHousehold(household)
   const route = useRoute()
   const [refusal, setRefusal] = useState<string>()
@@ -94,7 +96,15 @@ export function SignedIn({ household, zone, notices: fromApp, onSignIn, onSignOu
 
   return (
     <Shell route={route} projects={state.projects}>
-      {route.screen === 'settings' && <SettingsScreen household={household} state={state} notices={notices} onSignOut={onSignOut} />}
+      {route.screen === 'settings' && (
+        <SettingsScreen
+          household={household}
+          reminders={reminders}
+          state={state}
+          notices={notices}
+          onSignOut={onSignOut}
+        />
+      )}
       {route.screen === 'today' && (
         <TodayScreen household={household} state={state} zone={zone} submit={submit} notices={notices} />
       )}
