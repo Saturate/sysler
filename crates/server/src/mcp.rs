@@ -11,8 +11,8 @@ use axum::{
 use domain::{
     Action, ActionId, AppliesTo, Board, Cadence, Conflict, DayOfMonth, DayOfYear, Due, Edit, Every,
     LabelId, MinutesBefore, NagInterval, NotesText, Placement, Priority, Project, ProjectId, Rank,
-    Refusal, Reminder, RepeatRule, State, Status, Submission, Task, TaskId, Title, Unit, UserId,
-    WeekdayName, Weekdays, Zone,
+    Refusal, RemindWhenUnassigned, Reminder, ReminderSettings, RepeatRule, State, Status,
+    Submission, Task, TaskId, Title, Unit, UserId, WeekdayName, Weekdays, Zone,
 };
 use jiff::{
     Timestamp,
@@ -240,7 +240,7 @@ struct ReminderInput {
     #[schemars(
         with = "u16",
         range(min = 0, max = 40320),
-        description = "Minutes before the task is due. A task without a time counts as due at 09:00"
+        description = "Minutes before the task is due. A task without a time counts as due at the time its project has for that, normally 09:00"
     )]
     minutes_before: MinutesBefore,
     #[schemars(
@@ -391,6 +391,17 @@ struct ProjectUpdate {
     #[schemars(with = "Option<String>")]
     name: Option<Title>,
     archived: Option<bool>,
+    #[serde(default)]
+    #[schemars(
+        schema_with = "who_to_remind",
+        description = "Who gets the reminders of a task nobody is assigned to: everyone who can edit, whoever set the reminder, or nobody"
+    )]
+    remind_when_unassigned: Option<RemindWhenUnassigned>,
+    #[schemars(
+        with = "Option<String>",
+        description = "HH:MM. When a task without a time counts as due for its reminder"
+    )]
+    remind_whole_day_tasks_at: Option<Time>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -530,6 +541,10 @@ enum Place {
     Last,
 }
 
+fn who_to_remind(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({"type": "string", "enum": ["everyone", "whoever_set_it", "nobody"]})
+}
+
 fn roles(_: &mut SchemaGenerator) -> Schema {
     json_schema!({"type": "string", "enum": ["viewer", "editor", "owner"]})
 }
@@ -566,6 +581,7 @@ struct ProjectView {
     columns: Vec<ColumnView>,
     labels: Vec<Named<LabelId>>,
     members: Vec<Named<UserId>>,
+    reminders: ReminderSettings,
 }
 
 #[derive(Serialize)]
@@ -626,6 +642,7 @@ impl ProjectView {
             id: project.id,
             name: project.name.clone(),
             archived: project.archived,
+            reminders: project.reminders,
             your_role: project.role_of(viewer),
             columns: columns
                 .into_iter()
@@ -948,7 +965,7 @@ impl Tools {
         reply(self.change(&parts, None, undo).await)
     }
     #[tool(
-        description = "Rename a project, archive it or take it out of the archive",
+        description = "Rename a project, archive it or take it out of the archive, or choose how its reminders work. Only owners can",
         annotations(
             read_only_hint = false,
             destructive_hint = true,
@@ -1342,6 +1359,16 @@ impl Tools {
         }
         if let Some(archived) = update.archived {
             actions.push(Action::ArchiveProject { project, archived });
+        }
+        if let Some(to) = update.remind_when_unassigned {
+            let seen = current.reminders.when_unassigned;
+            let remind = Edit { seen, to };
+            actions.push(Action::SetUnassignedReminders { project, remind });
+        }
+        if let Some(to) = update.remind_whole_day_tasks_at {
+            let seen = current.reminders.whole_day_tasks_at;
+            let time = Edit { seen, to };
+            actions.push(Action::SetWholeDayReminderTime { project, time });
         }
         self.change_project(parts, project, actions).await
     }

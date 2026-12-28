@@ -7,8 +7,9 @@ use std::collections::BTreeSet;
 use common::*;
 use domain::{
     Action, AppliesTo, Cadence, ChecklistItemId, Every, MinutesBefore, NagInterval, Placement,
-    Priority, Refusal, Reminder, RepeatRule, Role, State, UserId,
+    Priority, Refusal, RemindWhenUnassigned, Reminder, RepeatRule, Role, State, UserId,
 };
+use jiff::civil::time;
 use uuid::Uuid;
 
 fn user(n: u128) -> UserId {
@@ -118,6 +119,14 @@ fn rules() -> Vec<Rule> {
         rule(Role::Owner, |_| Action::ArchiveProject {
             project: project_id(1),
             archived: true,
+        }),
+        rule(Role::Owner, |_| Action::SetUnassignedReminders {
+            project: project_id(1),
+            remind: edit(RemindWhenUnassigned::Everyone, RemindWhenUnassigned::Nobody),
+        }),
+        rule(Role::Owner, |_| Action::SetWholeDayReminderTime {
+            project: project_id(1),
+            time: edit(time(9, 0, 0, 0), time(17, 0, 0, 0)),
         }),
         rule(Role::Owner, |_| set_member(STRANGER, Role::Viewer)),
         rule(Role::Owner, |_| Action::RemoveMember {
@@ -261,7 +270,7 @@ fn rules() -> Vec<Rule> {
     ]
 }
 
-const ACTIONS_THAT_NEED_A_ROLE: usize = 33;
+const ACTIONS_THAT_NEED_A_ROLE: usize = 35;
 
 fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
     Some(match action {
@@ -299,6 +308,8 @@ fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
         Action::SetAssignee { .. } => 30,
         Action::SetDoneColumn { .. } => 31,
         Action::SetReminder { .. } => 32,
+        Action::SetUnassignedReminders { .. } => 33,
+        Action::SetWholeDayReminderTime { .. } => 34,
     })
 }
 

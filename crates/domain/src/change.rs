@@ -45,6 +45,7 @@ pub enum TaskEdit {
     Repeat(Swap<Option<Repeat>>),
     Priority(Swap<Priority>),
     Reminder(Swap<Option<Reminder>>),
+    ReminderSetBy(Swap<Option<UserId>>),
     Status(Swap<Status>),
     Checklist(ChecklistChange),
     Notes(Swap<Notes>),
@@ -91,6 +92,8 @@ pub enum Field {
     ColumnOrder,
     DoneColumn,
     LabelName,
+    UnassignedReminders,
+    WholeDayReminderTime,
 }
 
 impl<T: Clone> Swap<T> {
@@ -136,6 +139,7 @@ impl TaskEdit {
             Self::Repeat(swap) => Self::Repeat(swap.inverse()),
             Self::Priority(swap) => Self::Priority(swap.inverse()),
             Self::Reminder(swap) => Self::Reminder(swap.inverse()),
+            Self::ReminderSetBy(swap) => Self::ReminderSetBy(swap.inverse()),
             Self::Status(swap) => Self::Status(swap.inverse()),
             Self::Checklist(change) => Self::Checklist(change.inverse()),
             Self::Notes(swap) => Self::Notes(swap.inverse()),
@@ -160,6 +164,7 @@ impl TaskEdit {
             Self::Repeat(swap) => swap.from == task.repeat,
             Self::Priority(swap) => swap.from == task.priority,
             Self::Reminder(swap) => swap.from == task.reminder,
+            Self::ReminderSetBy(swap) => swap.from == task.reminder_set_by,
             Self::Status(swap) => swap.from == task.status,
             Self::Checklist(change) => change.starts_from(&task.checklist),
             Self::Notes(swap) => swap.from == task.notes,
@@ -178,6 +183,7 @@ impl TaskEdit {
             Self::Repeat(swap) => task.repeat = swap.to.clone(),
             Self::Priority(swap) => task.priority = swap.to,
             Self::Reminder(swap) => task.reminder = swap.to,
+            Self::ReminderSetBy(swap) => task.reminder_set_by = swap.to,
             Self::Status(swap) => task.status = swap.to,
             Self::Checklist(change) => change.apply_to(&mut task.checklist),
             Self::Notes(swap) => task.notes = swap.to.clone(),

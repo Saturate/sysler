@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT projects.id, name, archived, board AS \"board: Json<Board>\", user_id, role\n        FROM projects JOIN members ON members.project_id = projects.id\n        WHERE projects.id = ANY($1)\n        ",
+  "query": "\n        SELECT projects.id, name, archived, board AS \"board: Json<Board>\",\n            reminders AS \"reminders: Json<ReminderSettings>\", user_id, role\n        FROM projects JOIN members ON members.project_id = projects.id\n        WHERE projects.id = ANY($1)\n        ",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,17 @@
       },
       {
         "ordinal": 4,
+        "name": "reminders: Json<ReminderSettings>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "reminders"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "user_id",
         "type_info": "Uuid",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "role",
         "type_info": "Text",
         "origin": {
@@ -81,8 +92,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "a989c82197593c409ea81930e594346fda55392c7aefbce6380534ec9913346c"
+  "hash": "d00addbe4387a050fd29889e0fd83095fadc3d4f3c2a5646d2fe8114773a5327"
 }

@@ -3,7 +3,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{Board, Column, ColumnId, LabelId, ProjectId, Swap, Task, Title, UserId};
+use crate::{
+    Board, Column, ColumnId, LabelId, ProjectId, RemindWhenUnassigned, ReminderSettings, Swap,
+    Task, Title, UserId,
+};
+use jiff::civil::Time;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Project {
@@ -15,6 +19,9 @@ pub struct Project {
     #[serde(default)]
     #[schema(required = true)]
     pub board: Board,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub reminders: ReminderSettings,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
@@ -46,6 +53,9 @@ pub enum ProjectChangeKind {
         swap: Swap<Option<Column>>,
     },
     DoneColumn(Swap<Option<ColumnId>>),
+    UnassignedReminders(Swap<RemindWhenUnassigned>),
+    #[schema(value_type = Swap<String>)]
+    WholeDayReminderTime(Swap<Time>),
     Label {
         label: LabelId,
         name: Swap<Option<Title>>,
@@ -60,6 +70,7 @@ impl Project {
             archived: false,
             members: BTreeMap::from([(owner, Role::Owner)]),
             board: Board::default(),
+            reminders: ReminderSettings::default(),
         }
     }
 
@@ -69,6 +80,7 @@ impl Project {
         archived: bool,
         members: impl IntoIterator<Item = (UserId, Role)>,
         board: Board,
+        reminders: ReminderSettings,
     ) -> Self {
         Self {
             id,
@@ -76,6 +88,7 @@ impl Project {
             archived,
             members: members.into_iter().collect(),
             board,
+            reminders,
         }
     }
 
@@ -98,10 +111,19 @@ impl Project {
         if !still_here.is_empty() {
             return still_here;
         }
-        self.members()
-            .filter(|(_, role)| *role >= Role::Editor)
-            .map(|(user, _)| user)
-            .collect()
+        let set_by = task
+            .reminder_set_by
+            .filter(|user| self.role_of(*user).is_some());
+        match (self.reminders.when_unassigned, set_by) {
+            (RemindWhenUnassigned::Nobody, _) => Vec::new(),
+            (RemindWhenUnassigned::WhoeverSetIt, Some(user)) => vec![user],
+            (RemindWhenUnassigned::WhoeverSetIt, None) | (RemindWhenUnassigned::Everyone, _) => {
+                self.members()
+                    .filter(|(_, role)| *role >= Role::Editor)
+                    .map(|(user, _)| user)
+                    .collect()
+            }
+        }
     }
 
     pub(crate) fn is_only_owner(&self, user: UserId) -> bool {
@@ -129,6 +151,12 @@ impl Project {
                 };
             }
             ProjectChangeKind::DoneColumn(swap) => self.board.done_column = swap.to,
+            ProjectChangeKind::UnassignedReminders(swap) => {
+                self.reminders.when_unassigned = swap.to;
+            }
+            ProjectChangeKind::WholeDayReminderTime(swap) => {
+                self.reminders.whole_day_tasks_at = swap.to;
+            }
             ProjectChangeKind::Label { label, name } => {
                 match &name.to {
                     Some(to) => self.board.labels.insert(*label, to.clone()),

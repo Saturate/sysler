@@ -9,6 +9,8 @@ impl State {
             Action::CreateProject { .. } => Ok(()),
             Action::RenameProject { project, .. }
             | Action::ArchiveProject { project, .. }
+            | Action::SetUnassignedReminders { project, .. }
+            | Action::SetWholeDayReminderTime { project, .. }
             | Action::SetMember { project, .. } => self.require(actor, *project, Role::Owner),
             Action::RemoveMember { project, user } => {
                 let needed = if *user == actor {

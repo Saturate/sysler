@@ -25,7 +25,8 @@ pub use id::{ActionId, ChecklistItemId, ColumnId, LabelId, ProjectId, SeriesId, 
 pub use notes::{Notes, NotesVersion};
 pub use project::{Project, ProjectChange, ProjectChangeKind, Role};
 pub use reminder::{
-    InvalidReminder, MinutesBefore, NagInterval, Notice, NoticeKind, Reminded, Reminder,
+    InvalidReminder, MinutesBefore, NagInterval, Notice, NoticeKind, RemindWhenUnassigned,
+    Reminded, Reminder, ReminderSettings,
 };
 pub use repeat::{
     Cadence, DayOfMonth, DayOfYear, Every, InvalidRepeat, OutsideCalendar, RepeatRule, Unit,

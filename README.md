@@ -72,8 +72,9 @@ The server sends reminders through [ntfy](https://ntfy.sh), whether or not a cli
 
 Everyone has a private topic. `GET /v1/me/reminders`, or asking Claude, shows yours. Add the server and topic in the ntfy app. Anyone who knows a topic can read its reminders, so keep it to yourself.
 
-- `set_reminder` takes `minutes_before`, and `nag_every_minutes` to repeat until the task is done. A task without a time counts as due at 09:00.
-- Assignees are reminded. A task without any reminds everyone in the project except viewers.
+- `set_reminder` takes `minutes_before`, and `nag_every_minutes` to repeat until the task is done. A task without a time counts as due at 09:00, or the time its project has chosen (`set_whole_day_reminder_time`).
+- Assignees are reminded. For a task without any, the project decides (`set_unassigned_reminders`): `everyone` except viewers (the default), `whoever_set_it`, or `nobody`. If whoever set it has left the project, everyone is reminded.
+- Only a project's owners can change these two settings.
 - Completing, deleting or moving the task cancels the reminder.
 - If the server or ntfy was down, one reminder is sent afterwards, marked late.
 

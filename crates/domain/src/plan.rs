@@ -122,6 +122,29 @@ impl State {
                 Ok(done_column_changed(project, column.to)
                     .overwriting(Field::DoneColumn, overwrites))
             }
+            Action::SetUnassignedReminders { project, remind } => {
+                let from = self.existing_project(*project)?.reminders.when_unassigned;
+                Ok(setting_changed(
+                    *project,
+                    from,
+                    remind,
+                    Field::UnassignedReminders,
+                    ProjectChangeKind::UnassignedReminders,
+                ))
+            }
+            Action::SetWholeDayReminderTime { project, time } => {
+                let from = self
+                    .existing_project(*project)?
+                    .reminders
+                    .whole_day_tasks_at;
+                Ok(setting_changed(
+                    *project,
+                    from,
+                    time,
+                    Field::WholeDayReminderTime,
+                    ProjectChangeKind::WholeDayReminderTime,
+                ))
+            }
             Action::AddLabel {
                 project,
                 label,
@@ -209,13 +232,21 @@ impl State {
                 if reminder.to.is_some() && task.due.is_none() {
                     return Err(Refusal::ReminderNeedsDueDate);
                 }
-                Ok(edited(
+                let outcome = edited(
                     task,
                     &task.reminder,
                     reminder,
                     Field::Reminder,
                     TaskEdit::Reminder,
-                ))
+                );
+                let set_by = Swap {
+                    from: task.reminder_set_by,
+                    to: reminder.to.map(|_| submission.actor),
+                };
+                if outcome.changes.is_empty() || set_by.from == set_by.to {
+                    return Ok(outcome);
+                }
+                Ok(outcome.editing(task, TaskEdit::ReminderSetBy(set_by)))
             }
             Action::CompleteTask { task, completed_at } => {
                 let completed_at = (*completed_at).min(submission.at);
@@ -503,6 +534,20 @@ fn project_changed(project: ProjectId, kind: ProjectChangeKind) -> Outcome {
         changes: vec![Change::Project(ProjectChange { project, kind })],
         conflicts: Vec::new(),
     }
+}
+
+fn setting_changed<T: Copy + PartialEq>(
+    project: ProjectId,
+    from: T,
+    edit: &Edit<T>,
+    field: Field,
+    kind: fn(Swap<T>) -> ProjectChangeKind,
+) -> Outcome {
+    if from == edit.to {
+        return Outcome::default();
+    }
+    let swap = Swap { from, to: edit.to };
+    project_changed(project, kind(swap)).overwriting(field, from != edit.seen)
 }
 
 fn column_of(project: &Project, column: ColumnId) -> Result<&Column, Refusal> {

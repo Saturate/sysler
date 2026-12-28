@@ -4,9 +4,11 @@ mod common;
 
 use common::*;
 use domain::{
-    Action, AppliesTo, Due, Every, MinutesBefore, NagInterval, Notice, NoticeKind, Refusal,
-    Reminded, Reminder, RepeatRule, Role, State, Task, Unit, UserId,
+    Action, AppliesTo, Conflict, Due, Every, Field, MinutesBefore, NagInterval, Notice, NoticeKind,
+    Project, Refusal, RemindWhenUnassigned, Reminded, Reminder, ReminderSettings, RepeatRule, Role,
+    State, Task, Unit, UserId,
 };
+use jiff::civil::time;
 use uuid::Uuid;
 
 fn reminder(minutes_before: u16, nag_every: Option<u16>) -> Reminder {
@@ -49,7 +51,8 @@ fn task(state: &State) -> Task {
 }
 
 fn kind_at(task: &Task, last: Option<Reminded>, now: &str) -> Option<NoticeKind> {
-    task.notice(last, at(now)).map(|notice| notice.kind)
+    task.notice(&ReminderSettings::default(), last, at(now))
+        .map(|notice| notice.kind)
 }
 
 fn sent(about: &str, when: &str) -> Option<Reminded> {
@@ -71,7 +74,11 @@ fn a_reminder_comes_the_chosen_time_before_the_task_is_due() {
         kind: NoticeKind::OnTime,
     };
     assert_eq!(
-        task.notice(None, at("2027-01-05T06:30:00Z")),
+        task.notice(
+            &ReminderSettings::default(),
+            None,
+            at("2027-01-05T06:30:00Z")
+        ),
         Some(expected)
     );
 }
@@ -216,6 +223,163 @@ fn assignees_are_reminded_or_everyone_who_can_do_the_task() {
     };
     submit(&mut state, 13, archive).unwrap();
     assert_eq!(people(&state), []);
+}
+
+fn who(seen: RemindWhenUnassigned, to: RemindWhenUnassigned) -> Action {
+    Action::SetUnassignedReminders {
+        project: project_id(1),
+        remind: edit(seen, to),
+    }
+}
+
+fn project(state: &State) -> Project {
+    let view = state.viewed_by(allan());
+    view.project(project_id(1)).unwrap().clone()
+}
+
+#[test]
+fn each_project_chooses_who_is_reminded_when_nobody_is_assigned() {
+    use RemindWhenUnassigned::{Everyone, Nobody, WhoeverSetIt};
+    let mut state = reminded_task(all_day("2027-01-05"), reminder(0, None));
+    let by_partner = submission(10, partner(), set_reminder(Some(reminder(5, None))));
+    state.apply(by_partner).unwrap();
+    let people = |state: &State| project(state).people_to_remind(&task(state));
+    assert_eq!(people(&state), [allan(), partner()]);
+    submit(&mut state, 11, who(Everyone, WhoeverSetIt)).unwrap();
+    assert_eq!(people(&state), [partner()]);
+    submit(&mut state, 12, who(WhoeverSetIt, Nobody)).unwrap();
+    assert_eq!(people(&state), []);
+
+    let assign = Action::SetAssignee {
+        task: task_id(1),
+        user: allan(),
+        assigned: true,
+    };
+    submit(&mut state, 13, assign).unwrap();
+    assert_eq!(people(&state), [allan()]);
+}
+
+#[test]
+fn everyone_is_reminded_when_whoever_set_the_reminder_has_left() {
+    let mut state = reminded_task(all_day("2027-01-05"), reminder(0, None));
+    let by_partner = submission(10, partner(), set_reminder(Some(reminder(5, None))));
+    state.apply(by_partner).unwrap();
+    let whoever = who(
+        RemindWhenUnassigned::Everyone,
+        RemindWhenUnassigned::WhoeverSetIt,
+    );
+    submit(&mut state, 11, whoever).unwrap();
+    let remove = Action::RemoveMember {
+        project: project_id(1),
+        user: partner(),
+    };
+    submit(&mut state, 12, remove).unwrap();
+    assert_eq!(project(&state).people_to_remind(&task(&state)), [allan()]);
+}
+
+#[test]
+fn undoing_a_reminder_change_gives_it_back_to_whoever_set_it_before() {
+    let mut state = reminded_task(all_day("2027-01-05"), reminder(0, None));
+    let before = task(&state);
+    assert_eq!(before.reminder_set_by, Some(allan()));
+    let by_partner = submission(10, partner(), set_reminder(Some(reminder(5, None))));
+    state.apply(by_partner).unwrap();
+    assert_eq!(task(&state).reminder_set_by, Some(partner()));
+    let undo = Action::Undo {
+        action: action_id(10),
+    };
+    state.apply(submission(11, partner(), undo)).unwrap();
+    assert_eq!(task(&state), before);
+    submit(&mut state, 12, set_reminder(None)).unwrap();
+    assert_eq!(task(&state).reminder_set_by, None);
+}
+
+#[test]
+fn each_project_chooses_when_whole_day_tasks_remind() {
+    let whole_day = task(&reminded_task(all_day("2027-01-05"), reminder(30, None)));
+    let timed = task(&reminded_task(
+        due_at("2027-01-05", "08:00"),
+        reminder(30, None),
+    ));
+    let evening = ReminderSettings {
+        whole_day_tasks_at: time(17, 0, 0, 0),
+        ..ReminderSettings::default()
+    };
+    assert_eq!(
+        whole_day.notice(&evening, None, at("2027-01-05T15:29:59Z")),
+        None
+    );
+    assert!(
+        whole_day
+            .notice(&evening, None, at("2027-01-05T15:30:00Z"))
+            .is_some()
+    );
+    assert!(
+        timed
+            .notice(&evening, None, at("2027-01-05T06:30:00Z"))
+            .is_some()
+    );
+}
+
+#[test]
+fn changing_the_whole_day_time_does_not_remind_again_about_the_same_day() {
+    let whole_day = |date, before| task(&reminded_task(all_day(date), reminder(before, None)));
+    let last = sent("2027-01-04T08:00:00Z", "2027-01-04T08:00:00Z");
+    for hour in [7, 17] {
+        let settings = ReminderSettings {
+            whole_day_tasks_at: time(hour, 0, 0, 0),
+            ..ReminderSettings::default()
+        };
+        let evening = at("2027-01-05T20:00:00Z");
+        let same_day = whole_day("2027-01-04", 0);
+        assert_eq!(same_day.notice(&settings, last, evening), None, "{hour}");
+        let day_before = whole_day("2027-01-05", 24 * 60);
+        assert_eq!(day_before.notice(&settings, last, evening), None, "{hour}");
+        let moved = whole_day("2027-01-05", 0);
+        assert!(moved.notice(&settings, last, evening).is_some(), "{hour}");
+    }
+}
+
+#[test]
+fn reminder_settings_report_when_they_replace_a_newer_choice() {
+    use RemindWhenUnassigned::{Everyone, Nobody, WhoeverSetIt};
+    let mut state = home();
+    let overwrote = |field| [Conflict::Overwrote { field }];
+    let first = submit(&mut state, 10, who(Everyone, Nobody)).unwrap();
+    assert_eq!(first.conflicts, []);
+    let second = submit(&mut state, 11, who(Everyone, WhoeverSetIt)).unwrap();
+    assert_eq!(second.conflicts, overwrote(Field::UnassignedReminders));
+    let at_hour = |seen, to| Action::SetWholeDayReminderTime {
+        project: project_id(1),
+        time: edit(time(seen, 0, 0, 0), time(to, 0, 0, 0)),
+    };
+    let first = submit(&mut state, 12, at_hour(9, 17)).unwrap();
+    assert_eq!(first.conflicts, []);
+    let second = submit(&mut state, 13, at_hour(9, 8)).unwrap();
+    assert_eq!(second.conflicts, overwrote(Field::WholeDayReminderTime));
+    let expected = ReminderSettings {
+        when_unassigned: WhoeverSetIt,
+        whole_day_tasks_at: time(8, 0, 0, 0),
+    };
+    assert_eq!(project(&state).reminders, expected);
+}
+
+#[test]
+fn projects_and_tasks_saved_before_reminder_settings_can_still_be_read() {
+    let state = reminded_task(all_day("2027-01-05"), reminder(0, None));
+    let mut old = serde_json::to_value(project(&state)).unwrap();
+    old.as_object_mut().unwrap().remove("reminders").unwrap();
+    let read: Project = serde_json::from_value(old).unwrap();
+    assert_eq!(read, project(&state));
+    let mut old = serde_json::to_value(task(&state)).unwrap();
+    old.as_object_mut()
+        .unwrap()
+        .remove("reminder_set_by")
+        .unwrap();
+    let read: Task = serde_json::from_value(old).unwrap();
+    assert_eq!(read.reminder_set_by, None);
+    let after_migration: ReminderSettings = serde_json::from_str("{}").unwrap();
+    assert_eq!(after_migration, ReminderSettings::default());
 }
 
 #[test]

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE projects SET name = $2, archived = $3, board = $4 WHERE id = $1",
+  "query": "UPDATE projects SET name = $2, archived = $3, board = $4, reminders = $5 WHERE id = $1",
   "describe": {
     "columns": [],
     "parameters": {
@@ -8,10 +8,11 @@
         "Uuid",
         "Text",
         "Bool",
+        "Jsonb",
         "Jsonb"
       ]
     },
     "nullable": []
   },
-  "hash": "f92318d710b03b6fc283a3c36bc956ebc080fbfcbbd2e408b4a1247cf7a67976"
+  "hash": "894f6e904ccdfec2c1e9cdeff54931e762722de431454359664c52d6e84d70b9"
 }

@@ -4,8 +4,8 @@ use std::{
 };
 
 use domain::{
-    Action, ActionId, Applied, Board, Outcome, Project, ProjectId, Refusal, Reminded, Role, State,
-    Submission, Task, TaskId, Title, UserId, Write,
+    Action, ActionId, Applied, Board, Outcome, Project, ProjectId, Refusal, Reminded,
+    ReminderSettings, Role, State, Submission, Task, TaskId, Title, UserId, Write,
 };
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction, types::Json};
@@ -400,7 +400,8 @@ async fn load_projects(
     let ids = uuids(ids.iter().map(|id| id.as_uuid()));
     let rows = sqlx::query!(
         r#"
-        SELECT projects.id, name, archived, board AS "board: Json<Board>", user_id, role
+        SELECT projects.id, name, archived, board AS "board: Json<Board>",
+            reminders AS "reminders: Json<ReminderSettings>", user_id, role
         FROM projects JOIN members ON members.project_id = projects.id
         WHERE projects.id = ANY($1)
         "#,
@@ -411,15 +412,22 @@ async fn load_projects(
     let mut projects = BTreeMap::new();
     for row in rows {
         let name = Title::new(&row.name).map_err(|error| sqlx::Error::Decode(error.into()))?;
-        let (_, _, _, members) = projects
+        let (_, _, _, _, members) = projects
             .entry(row.id)
-            .or_insert_with(|| (name, row.archived, row.board.0, Vec::new()));
+            .or_insert_with(|| (name, row.archived, row.board.0, row.reminders.0, Vec::new()));
         members.push((UserId::from(row.user_id), role_from(&row.role)?));
     }
     Ok(projects
         .into_iter()
-        .map(|(id, (name, archived, board, members))| {
-            Project::from_parts(ProjectId::from(id), name, archived, members, board)
+        .map(|(id, (name, archived, board, reminders, members))| {
+            Project::from_parts(
+                ProjectId::from(id),
+                name,
+                archived,
+                members,
+                board,
+                reminders,
+            )
         })
         .collect())
 }
@@ -584,21 +592,23 @@ async fn save(
             let name = project.name.as_str();
             if stored.projects.contains(&project.id) {
                 sqlx::query!(
-                    "UPDATE projects SET name = $2, archived = $3, board = $4 WHERE id = $1",
+                    "UPDATE projects SET name = $2, archived = $3, board = $4, reminders = $5 WHERE id = $1",
                     id,
                     name,
                     project.archived,
-                    Json(&project.board) as _
+                    Json(&project.board) as _,
+                    Json(&project.reminders) as _
                 )
                 .execute(&mut *connection)
                 .await?;
             } else {
                 sqlx::query!(
-                    "INSERT INTO projects (id, name, archived, board) VALUES ($1, $2, $3, $4)",
+                    "INSERT INTO projects (id, name, archived, board, reminders) VALUES ($1, $2, $3, $4, $5)",
                     id,
                     name,
                     project.archived,
-                    Json(&project.board) as _
+                    Json(&project.board) as _,
+                    Json(&project.reminders) as _
                 )
                 .execute(&mut *connection)
                 .await?;

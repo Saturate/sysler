@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO projects (id, name, archived, board) VALUES ($1, $2, $3, $4)",
+  "query": "INSERT INTO projects (id, name, archived, board, reminders) VALUES ($1, $2, $3, $4, $5)",
   "describe": {
     "columns": [],
     "parameters": {
@@ -8,10 +8,11 @@
         "Uuid",
         "Text",
         "Bool",
+        "Jsonb",
         "Jsonb"
       ]
     },
     "nullable": []
   },
-  "hash": "ec6301759976fca7af75486bc6bfa61ea4e1e5dc34b309816ef1f2815886b096"
+  "hash": "9908d226999e8b3f31338c889cb2fe154c2475a200275c8cd46812a5c9ebe105"
 }

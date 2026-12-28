@@ -131,7 +131,7 @@ impl Reminding {
                     title: task.title.clone(),
                     due: due.clone(),
                     project: project.name.clone(),
-                    notice: task.notice(last, now)?,
+                    notice: task.notice(&project.reminders, last, now)?,
                     user,
                     topic: self.topics.get(&user)?.clone(),
                 })

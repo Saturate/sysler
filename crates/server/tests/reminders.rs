@@ -250,6 +250,36 @@ async fn reminders_reach_only_people_in_the_project_each_on_their_own_topic(pool
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_project_decides_when_and_whom_its_unassigned_tasks_remind(pool: PgPool) {
+    let api = shared_home(pool.clone()).await;
+    let due = json!({"date": "2027-01-05", "time": null, "zone": "Europe/Copenhagen"});
+    let set_due = json!({"type": "set_due", "task": uuid(PLANTS), "due": {"seen": null, "to": due}, "applies_to": "this_occurrence"});
+    api.must(ALLAN, 50, set_due).await;
+    api.must(PARTNER, 51, remind(PLANTS, None)).await;
+    let who = json!({"type": "set_unassigned_reminders", "project": uuid(HOME), "remind": {"seen": "everyone", "to": "whoever_set_it"}});
+    api.must(ALLAN, 52, who).await;
+    let time = json!({"type": "set_whole_day_reminder_time", "project": uuid(HOME), "time": {"seen": "09:00", "to": "17:00"}});
+    api.must(ALLAN, 53, time).await;
+    let ntfy = FakeNtfy::start().await;
+    let mut reminders = Reminders::new(pool, ntfy.client());
+    reminders
+        .send_due(at("2027-01-05T15:29:59Z"))
+        .await
+        .unwrap();
+    assert_eq!(ntfy.titles(), [""; 0]);
+    reminders
+        .send_due(at("2027-01-05T15:30:00Z"))
+        .await
+        .unwrap();
+    let topics: Vec<_> = ntfy
+        .take()
+        .into_iter()
+        .map(|message| message["topic"].clone())
+        .collect();
+    assert_eq!(topics, [json!(topic(&api, PARTNER).await)]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
 async fn a_topic_is_unguessable_stays_the_same_and_is_shown_only_to_its_owner(pool: PgPool) {
     let api = shared_home(pool).await;
     let mine = topic(&api, ALLAN).await;

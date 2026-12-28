@@ -12,6 +12,8 @@ fn lowest_role(action: &Value) -> Role {
     match serde_json::from_value::<Action>(action.clone()).unwrap() {
         Action::RenameProject { .. }
         | Action::ArchiveProject { .. }
+        | Action::SetUnassignedReminders { .. }
+        | Action::SetWholeDayReminderTime { .. }
         | Action::SetMember { .. }
         | Action::RemoveMember { .. } => Role::Owner,
         _ => Role::Editor,

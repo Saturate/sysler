@@ -488,7 +488,7 @@ async fn claude_has_a_tool_for_every_kind_of_action(pool: PgPool) {
         ("remove_label", json!({"project": home, "label": label})),
         (
             "update_project",
-            json!({"project": home, "name": "House", "archived": true}),
+            json!({"project": home, "name": "House", "archived": true, "remind_when_unassigned": "nobody", "remind_whole_day_tasks_at": "17:00"}),
         ),
     ] {
         let reply = call(&api, ALLAN, tool, arguments).await;
@@ -510,6 +510,18 @@ async fn claude_has_a_tool_for_every_kind_of_action(pool: PgPool) {
         .map(|action| action["type"].as_str().unwrap().to_owned())
         .collect();
     assert_eq!(used, every_kind);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn claude_can_choose_how_a_projects_reminders_work(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let update = json!({"project": uuid(HOME), "remind_when_unassigned": "whoever_set_it", "remind_whole_day_tasks_at": "17:00"});
+    let refused = call(&api, EDITOR, "update_project", update.clone()).await;
+    assert!(complaint(&refused).contains("your role"));
+    must_call(&api, ALLAN, "update_project", update).await;
+    let listed = must_call(&api, EDITOR, "list_projects", json!({})).await;
+    let expected = json!({"when_unassigned": "whoever_set_it", "whole_day_tasks_at": "17:00:00"});
+    assert_eq!(listed["projects"][0]["reminders"], expected);
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]

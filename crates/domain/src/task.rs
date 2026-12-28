@@ -25,6 +25,9 @@ pub struct Task {
     #[serde(default)]
     #[schema(required = true)]
     pub reminder: Option<Reminder>,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub reminder_set_by: Option<UserId>,
     pub checklist: Vec<ChecklistItem>,
     #[serde(default)]
     #[schema(required = true)]
@@ -94,6 +97,7 @@ impl Task {
             due: None,
             repeat: None,
             reminder: None,
+            reminder_set_by: None,
             checklist: Vec::new(),
             placement: Placement::default(),
             labels: BTreeSet::new(),

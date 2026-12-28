@@ -6,7 +6,6 @@ use utoipa::ToSchema;
 
 use crate::{Due, OutsideCalendar, Status, Task};
 
-const WHOLE_DAY_TASKS_START_AT: Time = Time::constant(9, 0, 0, 0);
 const LATE_AFTER: SignedDuration = SignedDuration::from_mins(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -16,6 +15,24 @@ pub struct Reminder {
     #[serde(default)]
     #[schema(required = true)]
     pub nag_every_minutes: Option<NagInterval>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(default)]
+pub struct ReminderSettings {
+    #[schema(required = true)]
+    pub when_unassigned: RemindWhenUnassigned,
+    #[schema(value_type = String, example = "09:00:00", required = true)]
+    pub whole_day_tasks_at: Time,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RemindWhenUnassigned {
+    #[default]
+    Everyone,
+    WhoeverSetIt,
+    Nobody,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -69,31 +86,57 @@ impl NagInterval {
     }
 }
 
+impl Default for ReminderSettings {
+    fn default() -> Self {
+        Self {
+            when_unassigned: RemindWhenUnassigned::default(),
+            whole_day_tasks_at: Time::constant(9, 0, 0, 0),
+        }
+    }
+}
+
 impl Reminder {
-    fn moment(&self, due: &Due) -> Result<Timestamp, OutsideCalendar> {
+    fn time_before(&self) -> SignedDuration {
+        SignedDuration::from_mins(i64::from(self.minutes_before.0))
+    }
+
+    fn was_about(&self, due: &Due, about: Timestamp, last: Reminded) -> bool {
+        if due.time.is_some() {
+            return last.about == about;
+        }
+        last.about
+            .checked_add(self.time_before())
+            .is_ok_and(|start| due.zone.rules().to_datetime(start).date() == due.date)
+    }
+
+    fn moment(&self, due: &Due, whole_day_tasks_at: Time) -> Result<Timestamp, OutsideCalendar> {
         let start = Due {
-            time: Some(due.time.unwrap_or(WHOLE_DAY_TASKS_START_AT)),
+            time: Some(due.time.unwrap_or(whole_day_tasks_at)),
             ..due.clone()
         };
-        let before = SignedDuration::from_mins(i64::from(self.minutes_before.0));
-        Ok(start.instant()?.checked_sub(before)?)
+        Ok(start.instant()?.checked_sub(self.time_before())?)
     }
 }
 
 impl Task {
-    pub fn notice(&self, last: Option<Reminded>, now: Timestamp) -> Option<Notice> {
+    pub fn notice(
+        &self,
+        settings: &ReminderSettings,
+        last: Option<Reminded>,
+        now: Timestamp,
+    ) -> Option<Notice> {
         let (Some(reminder), Some(due)) = (&self.reminder, &self.due) else {
             return None;
         };
         if self.status != Status::Open || self.trashed_at.is_some() {
             return None;
         }
-        let about = reminder.moment(due).ok()?;
+        let about = reminder.moment(due, settings.whole_day_tasks_at).ok()?;
         let overdue = now.duration_since(about);
         if overdue.is_negative() {
             return None;
         }
-        let kind = match last.filter(|last| last.about == about) {
+        let kind = match last.filter(|last| reminder.was_about(due, about, *last)) {
             None if overdue > LATE_AFTER => NoticeKind::Late,
             None => NoticeKind::OnTime,
             Some(last) => {

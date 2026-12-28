@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 
-use jiff::Timestamp;
+use jiff::{Timestamp, civil::Time};
 use serde::{Deserialize, Deserializer, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
     ActionId, ChecklistItemId, ColumnId, Due, LabelId, NotesText, Placement, Priority, ProjectId,
-    Rank, Reminder, RepeatRule, Role, TaskId, Title, UserId,
+    Rank, RemindWhenUnassigned, Reminder, RepeatRule, Role, TaskId, Title, UserId,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -90,6 +90,15 @@ pub enum Action {
     SetDoneColumn {
         project: ProjectId,
         column: Edit<Option<ColumnId>>,
+    },
+    SetUnassignedReminders {
+        project: ProjectId,
+        remind: Edit<RemindWhenUnassigned>,
+    },
+    SetWholeDayReminderTime {
+        project: ProjectId,
+        #[schema(value_type = Edit<String>)]
+        time: Edit<Time>,
     },
     AddLabel {
         project: ProjectId,
@@ -224,6 +233,8 @@ impl Action {
             | Self::MoveColumn { project, .. }
             | Self::RemoveColumn { project, .. }
             | Self::SetDoneColumn { project, .. }
+            | Self::SetUnassignedReminders { project, .. }
+            | Self::SetWholeDayReminderTime { project, .. }
             | Self::AddLabel { project, .. }
             | Self::RenameLabel { project, .. }
             | Self::RemoveLabel { project, .. } => {
