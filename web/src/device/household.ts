@@ -5,7 +5,7 @@ import { SignInNeeded } from '../session/session'
 import type { Device, RefusedChange, SavedEvents } from './device'
 import { addDays, dayIn } from '../parts/dates'
 import { CalendarLinks } from './calendarLinks'
-import { exchange } from './exchange'
+import { exchange, type PersonalTheme } from './exchange'
 
 export type Link = 'checking' | 'up_to_date' | 'out_of_reach' | 'sign_in_needed' | 'not_allowed' | 'device_trouble'
 
@@ -58,6 +58,7 @@ export class Household {
   readonly #device: Device
   readonly calendars: CalendarLinks
   readonly #zone: string
+  readonly #themes: PersonalTheme
   readonly #listeners = new Set<() => void>()
   readonly #otherTabs = new BroadcastChannel(CHANGED)
   #state = NOTHING
@@ -68,10 +69,11 @@ export class Household {
   #stopped = false
   #isReadingCalendars = false
 
-  constructor(api: Api, device: Device, zone: string) {
+  constructor(api: Api, device: Device, zone: string, themes: PersonalTheme) {
     this.#api = api
     this.#device = device
     this.#zone = zone
+    this.#themes = themes
     this.calendars = new CalendarLinks(api, () => this.readCalendars(0))
     this.#otherTabs.onmessage = () => {
       void this.#reload().catch(() => undefined)
@@ -176,7 +178,7 @@ export class Household {
 
   async #exchangeOnce(): Promise<Link> {
     try {
-      await navigator.locks.request(EXCHANGE_LOCK, () => exchange(this.#api, this.#device, () => this.#reload()))
+      await navigator.locks.request(EXCHANGE_LOCK, () => exchange(this.#api, this.#device, this.#themes, () => this.#reload()))
       await this.#reload()
       this.#otherTabs.postMessage(null)
       void this.readCalendars(EVENTS_KEPT_MS)

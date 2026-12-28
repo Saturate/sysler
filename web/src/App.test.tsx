@@ -10,6 +10,7 @@ import { Household } from './device/household'
 import { PretendPushBrowser, PretendReminderServer } from './device/pretendPush'
 import { PretendServer } from './device/pretendServer'
 import { ReminderChannels } from './device/reminderChannels'
+import { forgetLook, personalTheme } from './look/look'
 import { loadRulesFromDisk } from './rules/story'
 import { type Session, SignInNeeded } from './session/session'
 
@@ -23,6 +24,7 @@ let server: PretendServer
 let reminderServer: PretendReminderServer
 let browser: PretendPushBrowser
 let isConnected: boolean
+let maySaveTheme: boolean
 let household: Household | undefined
 let phones = 0
 
@@ -35,12 +37,17 @@ beforeAll(() => {
 beforeEach(async () => {
   location.hash = ''
   localStorage.clear()
+  forgetLook()
   server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Allan' })
   reminderServer = new PretendReminderServer()
   browser = new PretendPushBrowser()
   isConnected = true
+  maySaveTheme = true
   vi.stubGlobal('fetch', async (request: Request) => {
     if (!isConnected) throw new TypeError('offline')
+    if (!maySaveTheme && request.method === 'PATCH') {
+      return Response.json({ error: 'missing_scope', message: 'no' }, { status: 403 })
+    }
     return (await reminderServer.answer(request)) ?? server.answer(request)
   })
   const setUp: Action[] = [
@@ -83,7 +90,7 @@ async function show(changes: Partial<Session> = {}) {
   const goTo = vi.fn<(address: URL) => void>()
   const api = connect(session, HERE)
   phones += 1
-  household = new Household(api, await Device.open(() => undefined, `app-${phones}`), ZONE)
+  household = new Household(api, await Device.open(() => undefined, `app-${phones}`), ZONE, personalTheme)
   render(
     <App
       session={session}
@@ -187,16 +194,75 @@ it('says when the sign-in server could not be told about signing out', async () 
   expect((await screen.findByRole('alert')).textContent).toContain('could not be told')
 })
 
-it('keeps the chosen theme on this device, and follows the device until light or dark is chosen', async () => {
+const shownTheme = () => document.querySelector('.app')?.getAttribute('data-theme')
+
+it('light or dark follows the device until chosen, and stays on this device', async () => {
   await show()
-  const app = document.querySelector('.app')
-  expect(app?.getAttribute('data-theme')).toBe('freesia')
+  await openSettings()
+  fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+  expect(document.querySelector('.app')?.getAttribute('data-mode')).toBe('dark')
+  expect(localStorage.getItem('sysler-look')).toBe('default dark')
+})
+
+it('shows the default of the installation until the person picks a theme, which the server keeps', async () => {
+  await show()
+  expect(shownTheme()).toBe('freesia')
   await openSettings()
   fireEvent.click(screen.getByRole('radio', { name: 'Clementine' }))
-  fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
-  expect(app?.getAttribute('data-theme')).toBe('clementine')
-  expect(app?.getAttribute('data-mode')).toBe('dark')
-  expect(localStorage.getItem('sysler-look')).toBe('clementine dark')
+  expect(shownTheme()).toBe('clementine')
+  await vi.waitFor(() => {
+    expect(server.theme).toBe('clementine')
+  })
+})
+
+it('uses the theme the person picked on another device', async () => {
+  server.theme = 'clementine'
+  await show()
+  await vi.waitFor(() => {
+    expect(shownTheme()).toBe('clementine')
+  })
+})
+
+it('a theme picked without a connection stays, and is sent later', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  await openSettings()
+  isConnected = false
+  fireEvent.click(screen.getByRole('radio', { name: 'Clementine' }))
+  await household?.exchange()
+  expect(shownTheme()).toBe('clementine')
+  expect(server.theme).toBeNull()
+  isConnected = true
+  await household?.exchange()
+  expect(server.theme).toBe('clementine')
+  expect(shownTheme()).toBe('clementine')
+})
+
+it('a theme the person may not save does not keep their tasks from arriving', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  await openSettings()
+  maySaveTheme = false
+  fireEvent.click(screen.getByRole('radio', { name: 'Clementine' }))
+  await household?.exchange()
+  expect(household?.current().link).toBe('up_to_date')
+  await vi.waitFor(() => {
+    expect(shownTheme()).toBe('freesia')
+  })
+})
+
+it('a theme that was not sent never becomes that of the next person', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  isConnected = false
+  await openSettings()
+  fireEvent.click(screen.getByRole('radio', { name: 'Clementine' }))
+  await household?.exchange()
+  server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Partner' })
+  isConnected = true
+  await household?.exchange()
+  expect(server.theme).toBeNull()
+  expect(shownTheme()).toBe('freesia')
 })
 
 function type(label: string, value: string): HTMLElement {

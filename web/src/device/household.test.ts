@@ -5,12 +5,20 @@ import type { Action, Person } from '../api/schema'
 import { loadRulesFromDisk, savedStory } from '../rules/story'
 import { SignInNeeded } from '../session/session'
 import { Device } from './device'
+import type { PersonalTheme } from './exchange'
 import { Household } from './household'
 import { PretendServer } from './pretendServer'
 
 const HERE = 'https://sysler.example.test'
 const me: Person = { id: savedStory().me, kind: 'person', label: 'Allan' }
 const partner: Person = { id: '00000000-0000-4000-8001-000000000002', kind: 'person', label: 'Partner' }
+
+const noThemes: PersonalTheme = {
+  unsent: () => undefined,
+  settle: () => undefined,
+  follow: () => undefined,
+  forget: () => undefined,
+}
 
 type Way = (request: Request) => Promise<Response>
 
@@ -42,7 +50,7 @@ function newPhone(): string {
 
 async function open(phone: string, accessToken = () => Promise.resolve('token')): Promise<Household> {
   const device = await Device.open(() => undefined, phone)
-  const household = new Household(connect({ accessToken }, HERE), device, 'Europe/Copenhagen')
+  const household = new Household(connect({ accessToken }, HERE), device, 'Europe/Copenhagen', noThemes)
   opened.push(household)
   await household.showSaved()
   return household

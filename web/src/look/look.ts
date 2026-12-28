@@ -1,25 +1,25 @@
 import { useSyncExternalStore } from 'react'
+import type { Theme } from '../api/schema'
+import type { PersonalTheme } from '../device/exchange'
+import { THEMES, themeNamed } from './themes'
 
-export const THEMES = ['freesia', 'clementine'] as const
 export const MODES = ['device', 'light', 'dark'] as const
-export type Theme = (typeof THEMES)[number]
 export type Mode = (typeof MODES)[number]
 
-export interface Look {
-  readonly theme: Theme
+interface Look {
+  readonly picked: Theme | undefined
   readonly mode: Mode
 }
 
 const KEY = 'sysler-look'
-const DEFAULT: Look = { theme: 'freesia', mode: 'device' }
+const UNSENT = 'sysler-theme-unsent'
+const NONE_PICKED = 'default'
+const DEFAULT_THEME = themeNamed(__THEME__) ?? THEMES[0]
 const listeners = new Set<() => void>()
 
 function savedLook(): Look {
   const [theme, mode] = (localStorage.getItem(KEY) ?? '').split(' ')
-  return {
-    theme: THEMES.find((known) => known === theme) ?? DEFAULT.theme,
-    mode: MODES.find((known) => known === mode) ?? DEFAULT.mode,
-  }
+  return { picked: themeNamed(theme), mode: MODES.find((known) => known === mode) ?? 'device' }
 }
 
 let look: Look | undefined
@@ -29,10 +29,45 @@ function current(): Look {
   return look
 }
 
-export function choose(changes: Partial<Look>): void {
-  look = { ...current(), ...changes }
-  localStorage.setItem(KEY, `${look.theme} ${look.mode}`)
+function tellListeners(): void {
   for (const listener of listeners) listener()
+}
+
+function change(next: Look): void {
+  const { picked, mode } = current()
+  if (next.picked === picked && next.mode === mode) return
+  look = next
+  localStorage.setItem(KEY, `${next.picked ?? NONE_PICKED} ${next.mode}`)
+  tellListeners()
+}
+
+export function chooseMode(mode: Mode): void {
+  change({ ...current(), mode })
+}
+
+export function pickTheme(theme: Theme): void {
+  localStorage.setItem(UNSENT, theme)
+  change({ ...current(), picked: theme })
+}
+
+export function forgetLook(): void {
+  localStorage.removeItem(KEY)
+  localStorage.removeItem(UNSENT)
+  look = undefined
+  tellListeners()
+}
+
+export const personalTheme: PersonalTheme = {
+  unsent: () => themeNamed(localStorage.getItem(UNSENT)),
+  settle(sent) {
+    if (localStorage.getItem(UNSENT) === sent) localStorage.removeItem(UNSENT)
+  },
+  follow(theme) {
+    if (localStorage.getItem(UNSENT) === null) change({ ...current(), picked: theme ?? undefined })
+  },
+  forget() {
+    localStorage.removeItem(UNSENT)
+  },
 }
 
 function subscribe(listener: () => void): () => void {
@@ -50,9 +85,9 @@ function subscribeToDevice(listener: () => void): () => void {
   }
 }
 
-export function useLook(): Look & { readonly shown: 'light' | 'dark' } {
-  const chosen = useSyncExternalStore(subscribe, current)
+export function useLook(): { readonly theme: Theme; readonly mode: Mode; readonly shown: 'light' | 'dark' } {
+  const { picked, mode } = useSyncExternalStore(subscribe, current)
   const isDeviceDark = useSyncExternalStore(subscribeToDevice, () => darkDevice().matches)
   const deviceMode = isDeviceDark ? 'dark' : 'light'
-  return { ...chosen, shown: chosen.mode === 'device' ? deviceMode : chosen.mode }
+  return { theme: picked ?? DEFAULT_THEME, mode, shown: mode === 'device' ? deviceMode : mode }
 }

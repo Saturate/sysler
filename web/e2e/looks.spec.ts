@@ -10,6 +10,10 @@ const ZONE = 'Europe/Copenhagen'
 
 test.use({ serviceWorkers: 'block' })
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 function dayFromNow(days: number): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: ZONE }).format(Date.now() + days * 86_400_000)
 }
@@ -60,10 +64,19 @@ async function household(page: Page, request: APIRequestContext): Promise<Home> 
 }
 
 async function wear(page: Page, look: string): Promise<void> {
+  const theme = look.split(' ')[0] ?? ''
+  await page.route('**/v1/me', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace(/"theme":(null|"\w+")/, `"theme":"${theme}"`)
+    await route.fulfill({ response, body })
+  })
   await page.evaluate((chosen) => {
     localStorage.setItem('sysler-look', chosen)
   }, look)
+  const asked = page.waitForResponse('**/v1/me')
   await page.reload()
+  await asked
+  await expect(page.locator('.app')).toHaveAttribute('data-theme', theme)
   await page.evaluate(() => document.fonts.ready)
 }
 

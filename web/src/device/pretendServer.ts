@@ -1,4 +1,5 @@
-import type { EventList, NewAction, Person, Project, Task } from '../api/schema'
+import type { EventList, NewAction, Person, Project, Task, Theme } from '../api/schema'
+import { themeNamed } from '../look/themes'
 import { Planner } from '../rules/rules'
 
 interface Changed {
@@ -12,6 +13,7 @@ function isNewAction(value: unknown): value is NewAction {
 
 export class PretendServer {
   readonly me: Person
+  theme: Theme | null = null
   events: EventList = { calendars: [], events: [], incomplete: [] }
   readonly accepted = new Set<string>()
   readonly refused = new Set<string>()
@@ -36,7 +38,8 @@ export class PretendServer {
     if (project !== undefined) return this.#sync(project, searchParams.get('after'))
     switch (pathname) {
       case '/v1/me':
-        return Response.json(this.me)
+        if (request.method === 'PATCH') this.#pickTheme(await request.json())
+        return Response.json({ ...this.me, theme: this.theme })
       case '/v1/people':
         return Response.json([this.me])
       case '/v1/projects':
@@ -50,6 +53,11 @@ export class PretendServer {
       default:
         throw new Error(`nothing answers ${pathname}`)
     }
+  }
+
+  #pickTheme(body: unknown): void {
+    if (typeof body !== 'object' || body === null || !('theme' in body)) throw new Error('no theme was sent')
+    this.theme = themeNamed(String(body.theme)) ?? null
   }
 
   #submit(body: unknown): Response {

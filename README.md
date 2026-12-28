@@ -34,6 +34,8 @@ The app runs the server's own rules in the browser, built from `crates/browser`.
 
 Open http://localhost:5173. Opening it offline, installing it and getting reminders need the built app: `pnpm --dir web build && pnpm --dir web preview`. `SYSLER_ISSUER` and `SYSLER_CLIENT_ID` choose the sign-in server when building.
 
+Everyone picks their own theme in Settings, and it follows them to their other devices. `SYSLER_THEME` (`freesia` or `clementine`) sets the one for everybody else when building, and is `freesia` if left out.
+
 The app expects the API on its own address. Whatever serves it should also send `frame-ancestors 'none'`, which a page cannot set for itself, and let `/worker.js` be checked for changes every time (`Cache-Control: no-cache`), or people keep an old version of the app.
 
 Chrome and Edge offer to install it from the address bar or their menu. On an iPhone, tap Share and then Add to Home Screen in Safari: reminders only work from there.

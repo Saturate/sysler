@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { THEMES, themeNamed } from './src/look/themes.ts'
 
 const LOCAL_ISSUER = 'http://localhost:8444/auth/v1/'
 const STYLES_OF_DND_KIT = [
@@ -56,6 +57,8 @@ function appFilesForTheWorker(): Plugin {
 }
 
 const issuer = process.env['SYSLER_ISSUER'] ?? LOCAL_ISSUER
+const theme = process.env['SYSLER_THEME'] ?? THEMES[0]
+if (themeNamed(theme) === undefined) throw new Error(`SYSLER_THEME must be one of: ${THEMES.join(', ')}`)
 const toServer = { '/v1': process.env['SYSLER_SERVER'] ?? LOCAL_SERVER }
 
 export default defineConfig({
@@ -63,6 +66,7 @@ export default defineConfig({
   define: {
     __ISSUER__: JSON.stringify(issuer),
     __CLIENT_ID__: JSON.stringify(process.env['SYSLER_CLIENT_ID'] ?? 'sysler-web'),
+    __THEME__: JSON.stringify(theme),
   },
   build: {
     target: 'es2024',

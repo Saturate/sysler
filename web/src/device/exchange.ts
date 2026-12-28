@@ -1,7 +1,14 @@
 import { type Api, dataOf, RequestRefused } from '../api/client'
-import type { ErrorCode, Outcome, ProjectSync } from '../api/schema'
+import type { ErrorCode, Outcome, ProjectSync, Theme } from '../api/schema'
 import type { Sent } from '../rules/rules'
 import type { Device, RefusedChange, UnsentChange } from './device'
+
+export interface PersonalTheme {
+  unsent(): Theme | undefined
+  settle(sent: Theme): void
+  follow(theme: Theme | null): void
+  forget(): void
+}
 
 type Final = RefusedChange['why']
 
@@ -55,10 +62,35 @@ async function changesIn(api: Api, project: string, after: number | undefined): 
   }
 }
 
-export async function exchange(api: Api, device: Device, onSomeoneElse: () => Promise<void>): Promise<void> {
-  const me = await dataOf(api.GET('/v1/me'))
+function willNeverBeSaved(code: ErrorCode | undefined): boolean {
+  return code === 'missing_scope' || finalAnswer(code) !== undefined
+}
+
+async function sendTheme(api: Api, theme: Theme, before: Theme | null): Promise<Theme | null> {
+  try {
+    return (await dataOf(api.PATCH('/v1/me', { body: { theme } }))).theme
+  } catch (error) {
+    if (error instanceof RequestRefused && willNeverBeSaved(error.code)) return before
+    throw error
+  }
+}
+
+export async function exchange(
+  api: Api,
+  device: Device,
+  themes: PersonalTheme,
+  onSomeoneElse: () => Promise<void>,
+): Promise<void> {
+  const { theme, ...me } = await dataOf(api.GET('/v1/me'))
   const { wasSomeoneElse } = await device.belongTo(me)
-  if (wasSomeoneElse) await onSomeoneElse()
+  if (wasSomeoneElse) {
+    themes.forget()
+    await onSomeoneElse()
+  }
+  const picked = themes.unsent()
+  const agreed = picked === undefined ? theme : await sendTheme(api, picked, theme)
+  if (picked !== undefined) themes.settle(picked)
+  themes.follow(agreed)
   const { unsent, sequences } = await device.read()
 
   const refused = new Map<string, RefusedChange>()

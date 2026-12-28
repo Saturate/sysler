@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import type { Household, HouseholdState } from '../device/household'
 import type { ReminderChannels } from '../device/reminderChannels'
-import { choose, type Mode, MODES, type Theme, THEMES, useLook } from '../look/look'
+import type { Theme } from '../api/schema'
+import { chooseMode, type Mode, MODES, pickTheme, useLook } from '../look/look'
+import { THEMES } from '../look/themes'
 import { CalendarSettings } from './CalendarSettings'
 import { Page } from './Page'
 import { ReminderSettings } from './ReminderSettings'
@@ -30,7 +32,8 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
         names={THEME_NAMES}
         chosen={theme}
         onChoose={(chosen) => {
-          choose({ theme: chosen })
+          pickTheme(chosen)
+          void household.exchange()
         }}
       />
       <Choices
@@ -38,10 +41,9 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
         options={MODES}
         names={MODE_NAMES}
         chosen={mode}
-        onChoose={(chosen) => {
-          choose({ mode: chosen })
-        }}
+        onChoose={chooseMode}
       />
+      <p>Your theme is the same on all your devices. Light or dark is for this one.</p>
       <ReminderSettings reminders={reminders} />
       <CalendarSettings links={household.calendars} state={state} />
       <h2 className="apart">Tasks and projects</h2>

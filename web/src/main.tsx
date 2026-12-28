@@ -6,6 +6,7 @@ import { Device } from './device/device'
 import { Household } from './device/household'
 import { pushBrowser } from './device/pushBrowser'
 import { ReminderChannels } from './device/reminderChannels'
+import { personalTheme } from './look/look'
 import { loadRules } from './rules/rules'
 import { go } from './screens/route'
 import { clearDevice } from './session/clearDevice'
@@ -52,7 +53,7 @@ async function openHousehold(justNow: boolean): Promise<Household> {
     }),
     loadRules(),
   ])
-  const household = new Household(api, device, zone)
+  const household = new Household(api, device, zone, personalTheme)
   if (!justNow) await household.showSaved()
   void navigator.storage.persist()
   return household
