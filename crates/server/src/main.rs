@@ -6,7 +6,10 @@ use std::{
     time::Duration,
 };
 
-use server::{CalendarKey, KeyRefresh, McpUrl, Ntfy, Reminders, SignIn, TrustedIssuer};
+use server::{
+    CalendarClient, CalendarFetcher, CalendarKey, FetchSettings, KeyRefresh, McpUrl, Ntfy,
+    Reminders, SignIn, TrustedIssuer,
+};
 use sqlx::PgPool;
 use tokio::{
     net::TcpListener,
@@ -15,6 +18,7 @@ use tokio::{
 };
 use tracing_subscriber::EnvFilter;
 
+const LOOK_FOR_CALENDARS_EVERY: Duration = Duration::from_secs(10);
 const LOOK_FOR_REMINDERS_EVERY: Duration = Duration::from_secs(10);
 const DEFAULT_ADDRESS: &str = "127.0.0.1:8080";
 
@@ -41,6 +45,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
     tracing::info!(address = %listener.local_addr()?, "listening");
     let mut terminate = signal(SignalKind::terminate())?;
     let ntfy = ntfy_from_environment()?;
+    let client = CalendarClient::new(FetchSettings::default())?;
+    let fetcher = CalendarFetcher::new(pool.clone(), calendar_key.clone(), client);
+    let fetching = tokio::spawn(fetcher.run(LOOK_FOR_CALENDARS_EVERY));
     let reminding = keep_reminding(pool.clone(), ntfy.clone());
     let serving = axum::serve(listener, server::router(pool, sign_in, ntfy, calendar_key))
         .with_graceful_shutdown(async move {
@@ -51,6 +58,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         });
     tokio::select! {
         served = serving.into_future() => Ok(served?),
+        _ = fetching => Err("the calendar fetching stopped".into()),
         _ = reminding => Err("the reminders stopped".into()),
     }
 }

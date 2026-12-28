@@ -24,6 +24,12 @@ pub enum InvalidLink {
 #[derive(Clone)]
 pub struct CalendarKey(Arc<RandomizedNonceKey>);
 
+#[derive(Clone, Copy)]
+enum Kind {
+    Link,
+    File,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InvalidKey;
 
@@ -54,6 +60,10 @@ impl CalendarLink {
         }
         Ok(Self(url))
     }
+
+    pub(crate) fn url(&self) -> &Url {
+        &self.0
+    }
 }
 
 impl CalendarKey {
@@ -74,12 +84,16 @@ impl CalendarKey {
         calendar: CalendarId,
         owner: UserId,
     ) -> Result<Vec<u8>, SealError> {
-        let mut text = link.0.as_str().as_bytes().to_vec();
-        let nonce = self
-            .0
-            .seal_in_place_append_tag(belonging_to(calendar, owner), &mut text)
-            .map_err(|_| SealError::CannotSeal)?;
-        Ok([nonce.as_ref().as_slice(), &text].concat())
+        self.seal_text(link.0.as_str(), &belonging(Kind::Link, calendar, owner))
+    }
+
+    pub fn seal_file(
+        &self,
+        file: &str,
+        calendar: CalendarId,
+        owner: UserId,
+    ) -> Result<Vec<u8>, SealError> {
+        self.seal_text(file, &belonging(Kind::File, calendar, owner))
     }
 
     pub fn open(
@@ -88,28 +102,50 @@ impl CalendarKey {
         calendar: CalendarId,
         owner: UserId,
     ) -> Result<CalendarLink, SealError> {
+        let link = self.open_text(sealed, &belonging(Kind::Link, calendar, owner))?;
+        CalendarLink::new(&link).map_err(|_| SealError::CannotOpen)
+    }
+
+    pub fn open_file(
+        &self,
+        sealed: &[u8],
+        calendar: CalendarId,
+        owner: UserId,
+    ) -> Result<String, SealError> {
+        self.open_text(sealed, &belonging(Kind::File, calendar, owner))
+    }
+
+    fn seal_text(&self, text: &str, belonging: &[u8]) -> Result<Vec<u8>, SealError> {
+        let mut text = text.as_bytes().to_vec();
+        let nonce = self
+            .0
+            .seal_in_place_append_tag(Aad::from(belonging), &mut text)
+            .map_err(|_| SealError::CannotSeal)?;
+        Ok([nonce.as_ref().as_slice(), &text].concat())
+    }
+
+    fn open_text(&self, sealed: &[u8], belonging: &[u8]) -> Result<String, SealError> {
         let (nonce, text) = sealed
             .split_at_checked(NONCE_LEN)
             .ok_or(SealError::CannotOpen)?;
         let nonce = Nonce::try_assume_unique_for_key(nonce).map_err(|_| SealError::CannotOpen)?;
         let mut text = text.to_vec();
-        let link = self
+        let text = self
             .0
-            .open_in_place(nonce, belonging_to(calendar, owner), &mut text)
+            .open_in_place(nonce, Aad::from(belonging), &mut text)
             .map_err(|_| SealError::CannotOpen)?;
-        let link = str::from_utf8(link).map_err(|_| SealError::CannotOpen)?;
-        CalendarLink::new(link).map_err(|_| SealError::CannotOpen)
+        let text = str::from_utf8(text).map_err(|_| SealError::CannotOpen)?;
+        Ok(text.to_owned())
     }
 }
 
-fn belonging_to(calendar: CalendarId, owner: UserId) -> Aad<Vec<u8>> {
-    Aad::from(
-        [
-            calendar.as_uuid().into_bytes(),
-            owner.as_uuid().into_bytes(),
-        ]
-        .concat(),
-    )
+fn belonging(kind: Kind, calendar: CalendarId, owner: UserId) -> Vec<u8> {
+    let kind = match kind {
+        Kind::Link => b'l',
+        Kind::File => b'f',
+    };
+    let (calendar, owner) = (calendar.as_uuid(), owner.as_uuid());
+    [&[kind], calendar.as_bytes().as_slice(), owner.as_bytes()].concat()
 }
 
 impl TryFrom<String> for CalendarLink {

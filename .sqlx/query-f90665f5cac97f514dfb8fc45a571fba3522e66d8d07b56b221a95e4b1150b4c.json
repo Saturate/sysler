@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT owner, name, shared, sealed_link, fetching AS \"fetching: Json<Fetching>\"\n        FROM calendars WHERE id = $1 FOR UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "owner"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "shared",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "shared"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sealed_link",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "sealed_link"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "fetching: Json<Fetching>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "calendars",
+            "name": "fetching"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f90665f5cac97f514dfb8fc45a571fba3522e66d8d07b56b221a95e4b1150b4c"
+}

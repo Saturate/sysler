@@ -5,6 +5,7 @@
 #![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
 
 pub mod actions;
+pub mod calendar_host;
 pub mod gate;
 pub mod issuer;
 pub mod logs;

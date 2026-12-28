@@ -1,15 +1,19 @@
 use domain::{Calendar, CalendarId, Refusal, Title, UserId};
-use serde::Deserialize;
-use sqlx::{PgConnection, PgPool};
+use jiff::{SignedDuration, Timestamp};
+use serde::{Deserialize, Serialize};
+use sqlx::{PgConnection, PgPool, types::Json};
 use utoipa::ToSchema;
 
 use crate::{
-    calendar_link::{CalendarKey, CalendarLink},
+    calendar_client::Problem,
+    calendar_link::{CalendarKey, CalendarLink, SealError},
     error::ApiError,
     identity::CalendarUser,
+    store::StoreError,
 };
 
 const MOST_CALENDARS: i64 = 20;
+const FETCH_EVERY: SignedDuration = SignedDuration::from_mins(15);
 
 #[derive(Clone)]
 pub struct Calendars {
@@ -35,8 +39,32 @@ pub struct CalendarChange {
     pub shared: Option<bool>,
 }
 
+#[derive(Serialize, ToSchema)]
+pub struct CalendarView {
+    #[serde(flatten)]
+    calendar: Calendar,
+    #[schema(value_type = Option<String>, format = DateTime)]
+    updated_at: Option<Timestamp>,
+    problem: Option<Problem>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+struct Fetching {
+    tried_at: Option<Timestamp>,
+    updated_at: Option<Timestamp>,
+    problem: Option<Problem>,
+}
+
+pub struct ToFetch {
+    pub id: CalendarId,
+    owner: UserId,
+    sealed_link: Vec<u8>,
+    fetching: Fetching,
+}
+
 struct Stored {
     calendar: Calendar,
+    fetching: Fetching,
     sealed_link: Vec<u8>,
 }
 
@@ -45,10 +73,10 @@ impl Calendars {
         Self { pool, key }
     }
 
-    pub async fn visible_to(&self, caller: &CalendarUser) -> Result<Vec<Calendar>, ApiError> {
+    pub async fn visible_to(&self, caller: &CalendarUser) -> Result<Vec<CalendarView>, ApiError> {
         let rows = sqlx::query!(
             r#"
-            SELECT id, owner, name, shared FROM calendars
+            SELECT id, owner, name, shared, fetching AS "fetching: Json<Fetching>" FROM calendars
             WHERE owner = $1 OR shared
             ORDER BY name, id
             "#,
@@ -56,17 +84,21 @@ impl Calendars {
         )
         .fetch_all(&self.pool)
         .await?;
-        let calendars: Vec<Calendar> = rows
-            .into_iter()
-            .map(|row| calendar(row.id.into(), row.owner.into(), &row.name, row.shared))
-            .collect::<Result<_, _>>()?;
-        Ok(calendars
-            .into_iter()
-            .filter(|calendar| calendar.is_visible_to(caller.user))
-            .collect())
+        let mut visible = Vec::new();
+        for row in rows {
+            let calendar = calendar(row.id.into(), row.owner.into(), &row.name, row.shared)?;
+            if calendar.is_visible_to(caller.user) {
+                visible.push(CalendarView::new(calendar, row.fetching.0));
+            }
+        }
+        Ok(visible)
     }
 
-    pub async fn add(&self, caller: &CalendarUser, new: NewCalendar) -> Result<Calendar, ApiError> {
+    pub async fn add(
+        &self,
+        caller: &CalendarUser,
+        new: NewCalendar,
+    ) -> Result<CalendarView, ApiError> {
         if new.shared {
             caller.check_may_share()?;
         }
@@ -76,7 +108,7 @@ impl Calendars {
             let is_resend = stored.calendar.owner == owner
                 && self.key.open(&stored.sealed_link, new.id, owner).ok() == Some(new.link);
             return if is_resend {
-                Ok(stored.calendar)
+                Ok(CalendarView::new(stored.calendar, stored.fetching))
             } else {
                 Err(ApiError::Refused(Refusal::IdTaken))
             };
@@ -110,12 +142,13 @@ impl Calendars {
             return Err(ApiError::Busy);
         }
         transaction.commit().await?;
-        Ok(Calendar {
+        let calendar = Calendar {
             id: new.id,
             owner,
             name: new.name,
             shared: new.shared,
-        })
+        };
+        Ok(CalendarView::new(calendar, Fetching::default()))
     }
 
     pub async fn change(
@@ -123,11 +156,12 @@ impl Calendars {
         caller: &CalendarUser,
         id: CalendarId,
         change: CalendarChange,
-    ) -> Result<Calendar, ApiError> {
+    ) -> Result<CalendarView, ApiError> {
         let mut transaction = self.pool.begin().await?;
         let Stored {
             mut calendar,
-            mut sealed_link,
+            mut fetching,
+            sealed_link,
         } = changeable(&mut transaction, caller, id).await?;
         let was_shared = calendar.shared;
         calendar.shared = change.shared.unwrap_or(was_shared);
@@ -137,20 +171,30 @@ impl Calendars {
         if let Some(name) = change.name {
             calendar.name = name;
         }
-        if let Some(link) = change.link {
-            sealed_link = self.key.seal(&link, id, calendar.owner)?;
-        }
         sqlx::query!(
-            "UPDATE calendars SET name = $2, shared = $3, sealed_link = $4 WHERE id = $1",
+            "UPDATE calendars SET name = $2, shared = $3 WHERE id = $1",
             id.as_uuid(),
             calendar.name.as_str(),
-            calendar.shared,
-            sealed_link
+            calendar.shared
         )
         .execute(&mut *transaction)
         .await?;
+        let new_link = change
+            .link
+            .filter(|link| self.key.open(&sealed_link, id, calendar.owner).as_ref() != Ok(link));
+        if let Some(link) = new_link {
+            fetching = Fetching::default();
+            sqlx::query!(
+                "UPDATE calendars SET sealed_link = $2, sealed_file = NULL, fetching = $3 WHERE id = $1",
+                id.as_uuid(),
+                self.key.seal(&link, id, calendar.owner)?,
+                Json(fetching) as _
+            )
+            .execute(&mut *transaction)
+            .await?;
+        }
         transaction.commit().await?;
-        Ok(calendar)
+        Ok(CalendarView::new(calendar, fetching))
     }
 
     pub async fn remove(&self, caller: &CalendarUser, id: CalendarId) -> Result<(), ApiError> {
@@ -161,6 +205,79 @@ impl Calendars {
             .await?;
         transaction.commit().await?;
         Ok(())
+    }
+
+    pub async fn due_for_a_fetch(&self, now: Timestamp) -> Result<Vec<ToFetch>, StoreError> {
+        let rows = sqlx::query!(
+            r#"SELECT id, owner, sealed_link, fetching AS "fetching: Json<Fetching>" FROM calendars"#
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .filter(|row| row.fetching.is_due(now))
+            .map(|row| ToFetch {
+                id: row.id.into(),
+                owner: row.owner.into(),
+                sealed_link: row.sealed_link,
+                fetching: row.fetching.0,
+            })
+            .collect())
+    }
+
+    pub fn link_of(&self, calendar: &ToFetch) -> Result<CalendarLink, SealError> {
+        self.key
+            .open(&calendar.sealed_link, calendar.id, calendar.owner)
+    }
+
+    pub async fn save_fetch(
+        &self,
+        calendar: &ToFetch,
+        result: Result<String, Problem>,
+        now: Timestamp,
+    ) -> Result<(), ApiError> {
+        let (sealed_file, updated_at, problem) = match result {
+            Ok(file) => {
+                let sealed = self.key.seal_file(&file, calendar.id, calendar.owner)?;
+                (Some(sealed), Some(now), None)
+            }
+            Err(problem) => (None, calendar.fetching.updated_at, Some(problem)),
+        };
+        let fetching = Fetching {
+            tried_at: Some(now),
+            updated_at,
+            problem,
+        };
+        sqlx::query!(
+            r#"
+            UPDATE calendars SET fetching = $3, sealed_file = coalesce($4, sealed_file)
+            WHERE id = $1 AND sealed_link = $2
+            "#,
+            calendar.id.as_uuid(),
+            calendar.sealed_link,
+            Json(fetching) as _,
+            sealed_file
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+}
+
+impl CalendarView {
+    fn new(calendar: Calendar, fetching: Fetching) -> Self {
+        Self {
+            calendar,
+            updated_at: fetching.updated_at,
+            problem: fetching.problem,
+        }
+    }
+}
+
+impl Fetching {
+    fn is_due(&self, now: Timestamp) -> bool {
+        self.tried_at
+            .is_none_or(|tried| now.duration_since(tried) >= FETCH_EVERY)
     }
 }
 
@@ -184,7 +301,10 @@ async fn locked(
     id: CalendarId,
 ) -> Result<Option<Stored>, sqlx::Error> {
     let row = sqlx::query!(
-        "SELECT owner, name, shared, sealed_link FROM calendars WHERE id = $1 FOR UPDATE",
+        r#"
+        SELECT owner, name, shared, sealed_link, fetching AS "fetching: Json<Fetching>"
+        FROM calendars WHERE id = $1 FOR UPDATE
+        "#,
         id.as_uuid()
     )
     .fetch_optional(connection)
@@ -192,6 +312,7 @@ async fn locked(
     row.map(|row| {
         Ok(Stored {
             calendar: calendar(id, row.owner.into(), &row.name, row.shared)?,
+            fetching: row.fetching.0,
             sealed_link: row.sealed_link,
         })
     })

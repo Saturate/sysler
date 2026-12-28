@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, owner, name, shared FROM calendars\n            WHERE owner = $1 OR shared\n            ORDER BY name, id\n            ",
+  "query": "SELECT id, owner, sealed_link, fetching AS \"fetching: Json<Fetching>\" FROM calendars",
   "describe": {
     "columns": [
       {
@@ -27,31 +27,29 @@
       },
       {
         "ordinal": 2,
-        "name": "name",
-        "type_info": "Text",
+        "name": "sealed_link",
+        "type_info": "Bytea",
         "origin": {
           "Table": {
             "table": "calendars",
-            "name": "name"
+            "name": "sealed_link"
           }
         }
       },
       {
         "ordinal": 3,
-        "name": "shared",
-        "type_info": "Bool",
+        "name": "fetching: Json<Fetching>",
+        "type_info": "Jsonb",
         "origin": {
           "Table": {
             "table": "calendars",
-            "name": "shared"
+            "name": "fetching"
           }
         }
       }
     ],
     "parameters": {
-      "Left": [
-        "Uuid"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
@@ -60,5 +58,5 @@
       false
     ]
   },
-  "hash": "c55e227ea0103bee12a66b4143211f4305572302a3d9a982884bc81d5afa02c9"
+  "hash": "afa8c97b3cbed011949769a2eb8a08562065025e5e095ade297fbf88d68fe552"
 }

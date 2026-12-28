@@ -8,8 +8,8 @@ use axum::{
     routing::{get, patch, post},
 };
 use domain::{
-    Action, ActionId, Calendar, CalendarId, Outcome, Project, ProjectId, Refusal, Submission, Task,
-    TaskId, UserId,
+    Action, ActionId, CalendarId, Outcome, Project, ProjectId, Refusal, Submission, Task, TaskId,
+    UserId,
 };
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ use utoipa::{IntoParams, OpenApi, ToSchema};
 use crate::{
     auth::{Authenticator, SignIn},
     calendar_link::CalendarKey,
-    calendars::{CalendarChange, Calendars, NewCalendar},
+    calendars::{CalendarChange, CalendarView, Calendars, NewCalendar},
     error::{ApiError, ErrorBody},
     identity::{CalendarUser, Reader, Writer},
     mcp,
@@ -353,24 +353,24 @@ async fn list_people(
 
 #[utoipa::path(
     get, path = "/v1/calendars",
-    responses((status = 200, body = Vec<Calendar>), (status = "4XX", body = ErrorBody))
+    responses((status = 200, body = Vec<CalendarView>), (status = "4XX", body = ErrorBody))
 )]
 async fn list_calendars(
     State(calendars): State<Calendars>,
     caller: CalendarUser,
-) -> Result<Json<Vec<Calendar>>, ApiError> {
+) -> Result<Json<Vec<CalendarView>>, ApiError> {
     Ok(Json(calendars.visible_to(&caller).await?))
 }
 
 #[utoipa::path(
     post, path = "/v1/calendars", request_body = NewCalendar,
-    responses((status = 200, body = Calendar), (status = "4XX", body = ErrorBody))
+    responses((status = 200, body = CalendarView), (status = "4XX", body = ErrorBody))
 )]
 async fn add_calendar(
     State(calendars): State<Calendars>,
     caller: CalendarUser,
     body: Result<Json<NewCalendar>, JsonRejection>,
-) -> Result<Json<Calendar>, ApiError> {
+) -> Result<Json<CalendarView>, ApiError> {
     let Json(new) = body?;
     Ok(Json(calendars.add(&caller, new).await?))
 }
@@ -378,14 +378,14 @@ async fn add_calendar(
 #[utoipa::path(
     patch, path = "/v1/calendars/{calendar}", params(("calendar" = CalendarId, Path)),
     request_body = CalendarChange,
-    responses((status = 200, body = Calendar), (status = "4XX", body = ErrorBody))
+    responses((status = 200, body = CalendarView), (status = "4XX", body = ErrorBody))
 )]
 async fn change_calendar(
     State(calendars): State<Calendars>,
     caller: CalendarUser,
     calendar: Result<Path<CalendarId>, PathRejection>,
     body: Result<Json<CalendarChange>, JsonRejection>,
-) -> Result<Json<Calendar>, ApiError> {
+) -> Result<Json<CalendarView>, ApiError> {
     let (Path(id), Json(change)) = (calendar?, body?);
     Ok(Json(calendars.change(&caller, id, change).await?))
 }

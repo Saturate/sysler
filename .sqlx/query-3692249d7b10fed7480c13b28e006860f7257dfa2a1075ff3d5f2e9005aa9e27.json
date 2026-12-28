@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE calendars SET fetching = $3, sealed_file = coalesce($4, sealed_file)\n            WHERE id = $1 AND sealed_link = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Jsonb",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3692249d7b10fed7480c13b28e006860f7257dfa2a1075ff3d5f2e9005aa9e27"
+}

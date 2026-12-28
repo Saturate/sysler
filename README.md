@@ -85,6 +85,8 @@ Add the private read-only link that Outlook.com or Fastmail gives you with `POST
 
 Anyone who has the link can read the calendar, so the server encrypts it with `CALENDAR_KEY` and never shows it again. If you lose the key, add the links again. If a link leaks, reset it where the calendar lives.
 
+Each calendar is fetched when you add it and then every 15 minutes, over HTTPS only and never from an address inside your network. `updated_at` says how old the copy is. When a fetch fails, the last good copy stays and `problem` says why: `link_not_accepted`, for example, usually means the link was reset.
+
 ## Develop
 
 The tests need the database above. Each one gets its own empty copy. The check against the real sign-in server also needs `rauthy`, so it runs on request:
