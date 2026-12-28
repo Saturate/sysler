@@ -155,6 +155,12 @@ async function controls(page: Page, ownTask: string): Promise<string[]> {
   )
 }
 
+async function open(page: Page, place: string): Promise<void> {
+  await page.goto(`/#/${place}`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  if (place === 'settings') await expect(page.getByText('subscribe to the topic')).toBeVisible()
+}
+
 for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
   test(`every theme is readable and offers the same things on a ${size}`, async ({ page, request }) => {
     test.setTimeout(60_000)
@@ -164,8 +170,7 @@ for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
     for (const look of LOOKS) {
       await wear(page, look)
       for (const place of places) {
-        await page.goto(`/#/${place}`)
-        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await open(page, place)
         const where = `${look} /${place.split('/')[0] ?? ''}`
         if (place === 'settings') await expect(page.getByRole('button', { name: 'Add the calendar' })).toBeVisible()
         if (place === '') {
@@ -195,7 +200,8 @@ test('the whole app works with a keyboard, and shows where you are', async ({ pa
     await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible()
     const offered = new Set(await controls(page, title))
     const reached = new Set<string>()
-    for (let presses = 0; presses < 60; presses += 1) {
+    const enoughToGoAround = 2 * (await page.locator('a, button, input, select, textarea').count())
+    for (let presses = 0; presses < enoughToGoAround; presses += 1) {
       await page.keyboard.press(next)
       const at = await page.evaluate(() => {
         const element = document.activeElement
@@ -230,8 +236,7 @@ test('text twice as large still fits a phone', async ({ page, request }) => {
   for (const look of ['freesia light', 'clementine light']) {
     await wear(page, look)
     for (const place of places) {
-      await page.goto(`/#/${place}`)
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await open(page, place)
       const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.app') ?? document.body).fontSize))
       const usual = await size()
       await page.evaluate(() => {
