@@ -58,6 +58,12 @@ Both listen on port 8080 and run without root on a read-only disk. The web app n
 
 The server changes the database when it starts, and an older version may not work afterwards. Take a backup before you update.
 
+## Releases
+
+A change people will notice comes with a changeset, made with `changesetter add`. Pushing to `main` opens or updates the "Version Packages" pull request, and merging that one makes the version: the changelog, a tag, a GitHub release and both images, `ghcr.io/saturate/sysler-server` and `ghcr.io/saturate/sysler-web`.
+
+The server and the app always have the same version. The published app signs in at the address in the repo's `SYSLER_ISSUER` variable, so build your own for another sign-in server.
+
 ## Sign in
 
 Sysler stores no passwords. Every request needs an access token from a sign-in server listed in `TRUSTED_ISSUERS`, with the permission for what it does:

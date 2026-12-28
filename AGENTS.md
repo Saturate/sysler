@@ -5,6 +5,7 @@
 - `crates/domain/`: actions, permissions, repeat rules. No I/O, no clock, no randomness: the caller passes in time and IDs.
 - `crates/browser/`: `domain` compiled for the web app, and nothing else. No rules of its own.
 - `crates/server/`: REST, MCP, reminders, calendars and database.
+- `.github/`, `release/`, `.changeset/`: tests on every push, and versions made with changesetter.
 - `images/`: container images of the server and the web app, and a setup to test them with.
 - `migrations/`: database changes. Never edit one that has been released.
 - `.sqlx/`: saved query checks, so the server builds without a database.
@@ -51,6 +52,8 @@ After changing the API, run `cargo run -p server openapi > crates/server/openapi
 After a rule in `domain` was meant to change, run `RETELL=1 cargo test -p browser` and read what changed in `crates/browser/tests/story_ending.json`.
 
 After changing a query or a migration, run `cargo sqlx prepare --workspace` and commit `.sqlx/`.
+
+A change people will notice needs a changeset: `changesetter add --package sysler`. Never change the version by hand.
 
 Use Conventional Commits, one concern per commit. No Claude links or session trailers.
 

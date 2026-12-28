@@ -1,0 +1,12 @@
+ignore = ["sysler-web"]
+
+[[package]]
+name = "sysler"
+path = "."
+type = "cargo"
+
+[tag]
+format = "v{version}"
+
+[hooks]
+post_bump = ["release/sync-version.sh"]
