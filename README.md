@@ -31,7 +31,7 @@
 | **Quick add** | "take out bins every monday 8:00 #home", in English or Danish |
 | **Offline** | The web app installs on phones and computers, and works without a connection |
 | **AI assistants** | [MCP](https://modelcontextprotocol.io) server. The assistant signs in as you, with the permissions you gave it |
-| **Sign-in** | Your own OpenID Connect server. People never have a password in Sysler |
+| **Sign-in** | Your own OpenID Connect server, such as [Rauthy](https://github.com/sebadob/rauthy). People never have a password in Sysler |
 | **Your data** | Trash, undo, a full history, and everything in one JSON file |
 
 <p align="center">
@@ -66,7 +66,7 @@ So the server comes first and the app is optional. The web app, Claude and your 
 
 ## Quick start
 
-You need Docker and [Rust](https://rustup.rs). This starts the server with a database, a local sign-in server and ntfy, with test people in it:
+You need Docker and [Rust](https://rustup.rs). This starts the server with a database, ntfy, and a local Rauthy with test people in it:
 
 ```bash
 git clone https://github.com/Saturate/sysler.git
@@ -79,20 +79,20 @@ set -a; . ./.env; set +a
 cargo run -p server
 ```
 
-The API is now at http://localhost:8445 and described at http://localhost:8445/openapi.json. For the web app, images and your own sign-in server, see [Running Sysler](docs/running.md).
+The API is now at http://localhost:8445 and described at http://localhost:8445/openapi.json. For the web app and images, see [Running Sysler](docs/running.md).
+
+## Sign-in servers
+
+Sysler is built and tested with Rauthy. It follows open standards and has nothing made for Rauthy alone, so other OpenID Connect servers should work if they meet [these requirements](docs/running.md#your-own-sign-in-server). None has been tried yet. If you try one, [tell us how it went](https://github.com/Saturate/sysler/issues).
 
 ## Use it from Claude
-
-`MCP_URL` is the address Claude connects to, ending in `/mcp`. The sign-in server must allow that exact address for clients that register themselves, as `compose.yaml` does for the local one.
 
 ```
 claude mcp add --transport http sysler http://localhost:8445/mcp
 claude mcp login sysler
 ```
 
-Claude can always read and change tasks. To let it share projects or use calendars too, open the link "transmission of my data" on the sign-in page and tick `sysler:share` or `sysler:calendar`. To allow more later, sign in again. To allow less, sign out of the sign-in server first.
-
-Claude acts as the person who signs in. A token for the REST API is refused at `/mcp`, and the other way around. `delete_task` puts a task in the trash, where it stays for 30 days.
+Claude acts as the person who signs in, and you choose there what it may do. Tasks it deletes stay in the trash for 30 days. [More about connecting Claude](docs/running.md#claude-and-other-assistants).
 
 ## Docs
 

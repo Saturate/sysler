@@ -63,9 +63,24 @@ Sysler stores no passwords. Every request needs an access token from a sign-in s
 
 A permission never gives more than your role in a project does: only an owner can share it. You can share a project with anyone who has signed in once.
 
+### Your own sign-in server
+
+Only Rauthy has been tried. Another OpenID Connect server needs:
+
+- A discovery document at `/.well-known/openid-configuration`.
+- Access tokens that are signed JWTs of the type `at+jwt` ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)), with a key ID. Some servers send plain `JWT` or tokens that cannot be read unless you change a setting, and Sysler refuses those.
+- The four permissions above as scopes, listed in the token's `scope` with spaces between.
+- An audience in the token. List it with the issuer in `TRUSTED_ISSUERS`.
+- For the web app: a public client with PKCE that gets a refresh token without asking for `offline_access`, and that may be called from the app's address (CORS).
+- For Claude: see [below](#claude-and-other-assistants).
+
+### Names and pictures
+
 People are called what the sign-in server calls them. Anyone can pick another name with `PUT /v1/me/name` or under Settings.
 
 Their picture comes from the sign-in server too, looked up about once an hour when an app with the `profile` permission is used. It has to be WebP, PNG or JPEG, at most 512 KB, and at the same address as the sign-in server. Everyone with an account can see it. In Rauthy, people upload one on their account page.
+
+### The local Rauthy
 
 The `rauthy` container is for local use only. Its people, passwords and client secrets are test values in `rauthy/`, and recreating it gives everyone a new ID. To get a token:
 
@@ -75,6 +90,12 @@ curl -s http://localhost:8444/auth/v1/oidc/token \
   -d client_secret="$(jq -r '.[] | select(.id == "sysler-dev").secret.Plain' rauthy/clients.json)" \
   -d username=allan@example.test -d password=local-Only-password-1 | jq -r .access_token
 ```
+
+## Claude and other assistants
+
+`MCP_URL` is the address they connect to, ending in `/mcp`. The sign-in server must let clients register themselves, and give them tokens with that exact address as audience, as `compose.yaml` does for the local Rauthy. A token for the REST API is refused at `/mcp`, and the other way around.
+
+With Rauthy, Claude can read and change tasks from the start. To let it share projects or use calendars too, open the link "transmission of my data" on the sign-in page and tick `sysler:share` or `sysler:calendar`. To allow more later, sign in again. To allow less, sign out of Rauthy first.
 
 ## Export and import
 
