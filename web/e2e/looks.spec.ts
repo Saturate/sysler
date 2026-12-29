@@ -35,6 +35,13 @@ async function withAnEventOnTheCalendar(page: Page): Promise<void> {
   )
 }
 
+async function keepNtfyOn(page: Page): Promise<void> {
+  await page.route('**/v1/me/reminders', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replace('"on":false', '"on":true') })
+  })
+}
+
 interface Home {
   readonly task: string
   readonly title: string
@@ -43,6 +50,7 @@ interface Home {
 
 async function household(page: Page, request: APIRequestContext): Promise<Home> {
   await withAnEventOnTheCalendar(page)
+  await keepNtfyOn(page)
   await signIn(page, 'partner')
   const authorization = await bearerOf(page)
   const seen = null
@@ -155,8 +163,20 @@ async function controls(page: Page, ownTask: string): Promise<string[]> {
   )
 }
 
+const TITLES: Readonly<Record<string, RegExp>> = {
+  '': /^Today, Sysler$/,
+  week: /^This week, Sysler$/,
+  month: /^\w+ \d{4}, Sysler$/,
+  search: /^Search, Sysler$/,
+  board: /^Board \w+, Sysler$/,
+  project: /^Board \w+, settings, Sysler$/,
+  settings: /^Settings, Sysler$/,
+  task: /^Plan the menu \w+, Sysler$/,
+}
+
 async function open(page: Page, place: string): Promise<void> {
   await page.goto(`/#/${place}`)
+  await expect(page).toHaveTitle(TITLES[place.split('/')[0] ?? ''] ?? '')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   if (place === 'settings') await expect(page.getByText('subscribe to the topic')).toBeVisible()
 }
