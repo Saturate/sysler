@@ -9,7 +9,7 @@
  .side [aria-current]{color:var(--ink);font-weight:700}
  .brand{display:block;font:italic 500 1.5625rem/1 "Cormorant Garamond",serif;margin-bottom:26px}
  .side .gap{height:18px}
- .dot,.check,.count,.bar2,.hours,.nowline{display:none}
+ .dot,.faces,.check,.count,.bar2,.hours,.nowline{display:none}
  main{padding:36px 40px 40px 24px;position:relative;min-width:0;overflow-x:clip}
  h1{font:italic 500 3.125rem/1.05 "Cormorant Garamond",serif;letter-spacing:-.01em}
  h2{font:italic 500 1.6875rem/1.2 "Cormorant Garamond",serif}

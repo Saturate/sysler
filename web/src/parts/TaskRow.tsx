@@ -5,6 +5,7 @@ import { dotColour } from '../look/colours'
 import { addressOf } from '../screens/route'
 import { describeRepeat, listed } from './describe'
 import { dueLabel, lateBy } from './dates'
+import { Faces } from './Faces'
 import type { Selection } from './selection'
 import { withVariables } from './style'
 import { Tick } from './Tick'
@@ -98,7 +99,12 @@ export function TaskRow(props: Props) {
             </span>
           )}
           {task.repeat != null && <span>{describeRepeat(task.repeat.rule)}</span>}
-          {people !== undefined && <span>{people}</span>}
+          {people !== undefined && (
+            <span className="people">
+              <Faces people={task.assignees} state={state} />
+              <span className="words">{people}</span>
+            </span>
+          )}
           {task.labels.map((label) => (
             <span key={label}>{project?.board.labels[label]}</span>
           ))}
