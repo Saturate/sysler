@@ -27,7 +27,7 @@ services:
       EPHEMERAL_CLIENTS_IGNORE_UNKNOWN_AUTH_FLOWS: "true"
       EPHEMERAL_CLIENTS_ALLOWED_RESOURCES: http://localhost:8445/mcp
       EPHEMERAL_CLIENTS_ALLOWED_SCOPES: "openid\nprofile\nemail\nsysler:read\nsysler:write\nsysler:share\nsysler:calendar"
-      EPHEMERAL_CLIENTS_DEFAULT_SCOPES: "openid\nsysler:read"
+      EPHEMERAL_CLIENTS_DEFAULT_SCOPES: "openid\nsysler:read\nsysler:write"
       CONSENT_ENABLE: "true"
       COOKIE_MODE: danger-insecure
     ports:

@@ -93,7 +93,7 @@ claude mcp add --transport http sysler http://localhost:8445/mcp
 claude mcp login sysler
 ```
 
-The sign-in page always lets Claude read. Open "transmission of my data" on that page and tick `sysler:write`, `sysler:share` and `sysler:calendar` if you want to allow those too. To change it later, sign in again.
+Claude can always read and change tasks. To let it share projects or use calendars too, open the link "transmission of my data" on the sign-in page and tick `sysler:share` or `sysler:calendar`. To allow more later, sign in again. To allow less, sign out of the sign-in server first.
 
 Claude acts as the person who signs in. A token for the REST API is refused at `/mcp`, and the other way around. `delete_task` puts a task in the trash, where it stays for 30 days.
 
