@@ -3,23 +3,22 @@ import type { Project } from '../api/schema'
 import { dotColour } from '../look/colours'
 import { useLook } from '../look/look'
 import { withVariables } from '../parts/style'
-import { addressOf, type Route } from './route'
+import { addressOf, pageOf, type Route } from './route'
 
 interface Place {
   readonly name: string
   readonly route: Route
 }
 
-const FIRST: readonly Place[] = [
-  { name: 'Today', route: { screen: 'today' } },
-  { name: 'Week', route: { screen: 'week' } },
-  { name: 'Search', route: { screen: 'search' } },
-]
+const TODAY: Place = { name: 'Today', route: { screen: 'today' } }
+const WEEK: Place = { name: 'Week', route: { screen: 'week', day: undefined } }
+const MONTH: Place = { name: 'Month', route: { screen: 'month', day: undefined } }
+const SEARCH: Place = { name: 'Search', route: { screen: 'search' } }
 const BOARDS: Route = { screen: 'board', project: undefined }
 const LAST: Place = { name: 'Settings', route: { screen: 'settings' } }
 
 function Link({ place, at, children }: { readonly place: Place; readonly at: Route; readonly children?: ReactNode }) {
-  const isHere = addressOf(place.route) === addressOf(at)
+  const isHere = pageOf(place.route) === pageOf(at)
   return (
     <a href={addressOf(place.route)} aria-current={isHere ? 'page' : undefined}>
       {children}
@@ -37,22 +36,22 @@ interface Props {
 export function Shell({ route, projects, children }: Props) {
   const { theme, shown } = useLook()
   const main = useRef<HTMLElement>(null)
-  const address = route === undefined ? undefined : addressOf(route)
-  const lastAddress = useRef(address)
+  const page = route === undefined ? undefined : pageOf(route)
+  const lastPage = useRef(page)
   useEffect(() => {
-    if (lastAddress.current === address) return
-    lastAddress.current = address
+    if (lastPage.current === page) return
+    lastPage.current = page
     main.current?.focus({ preventScroll: true })
     document.querySelectorAll('.app, .list, .view').forEach((scroller) => {
       scroller.scrollTo(0, 0)
     })
-  }, [address])
+  }, [page])
   return (
     <div className={route === undefined ? 'app signed-out' : 'app'} data-theme={theme} data-mode={shown}>
       {route !== undefined && (
         <nav className="side" aria-label="Main">
           <span className="brand">Sysler</span>
-          {FIRST.map((place) => (
+          {[TODAY, WEEK, MONTH, SEARCH].map((place) => (
             <Link key={place.name} place={place} at={route} />
           ))}
           <div className="gap" />
@@ -73,7 +72,7 @@ export function Shell({ route, projects, children }: Props) {
       </main>
       {route !== undefined && (
         <nav className="tabs" aria-label="Main">
-          {FIRST.map((place) => (
+          {[TODAY, route.screen === 'month' ? { ...MONTH, name: 'Week' } : WEEK, SEARCH].map((place) => (
             <Link key={place.name} place={place} at={route} />
           ))}
           <a href={addressOf(BOARDS)} aria-current={route.screen === 'board' ? 'page' : undefined}>

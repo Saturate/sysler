@@ -180,3 +180,53 @@ fn what_was_finished_today_stays_in_sight_until_midnight_where_the_viewer_is() {
     );
     assert_eq!(finished(allan(), "America/New_York"), ["Last"]);
 }
+
+#[test]
+fn a_run_of_days_shows_each_day_as_that_day_does_itself() {
+    let complete = |task, completed: &str| Action::CompleteTask {
+        task: task_id(task),
+        completed_at: at(completed),
+    };
+    let state = state_after([
+        create(1, 1, "Before"),
+        whole_day(1, 3),
+        create(1, 2, "First day"),
+        whole_day(2, 4),
+        create(1, 3, "Late in New York"),
+        due(3, date(2027, 1, 5), Some("23:00"), "America/New_York"),
+        create(1, 4, "Finished early"),
+        whole_day(4, 9),
+        complete(4, "2027-01-05T08:00:00Z"),
+        create(1, 5, "Last day"),
+        whole_day(5, 7),
+        create(1, 6, "After"),
+        whole_day(6, 8),
+        create(1, 7, "No date"),
+    ]);
+    let zone = Zone::named("Europe/Copenhagen").unwrap();
+    let view = state.viewed_by(allan());
+    let days = view.days(date(2027, 1, 4), date(2027, 1, 7), &zone);
+    let titles = |tasks: &[&domain::Task]| {
+        let titles = tasks.iter().map(|task| task.title.as_str().to_owned());
+        titles.collect::<Vec<_>>()
+    };
+    let shown: Vec<_> = days
+        .iter()
+        .map(|(day, tasks)| (day.day(), titles(&tasks.due), titles(&tasks.done)))
+        .collect();
+    let named = |title: &str| vec![title.to_owned()];
+    assert_eq!(
+        shown,
+        [
+            (4, named("First day"), vec![]),
+            (5, vec![], named("Finished early")),
+            (6, named("Late in New York"), vec![]),
+            (7, named("Last day"), vec![]),
+        ]
+    );
+    for (day, tasks) in days {
+        let alone = view.due_on(day, &zone);
+        assert_eq!(titles(&tasks.due), titles(&alone.due));
+        assert_eq!(titles(&tasks.done), titles(&alone.done));
+    }
+}

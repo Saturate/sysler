@@ -43,5 +43,5 @@ pub use series::Repeat;
 pub use state::{Applied, Refusal, State, Write};
 pub use task::{Due, Priority, Status, Task};
 pub use text::{InvalidText, NotesText, Title};
-pub use view::{DueTasks, HistoryEntry, View};
+pub use view::{DayTasks, DueTasks, HistoryEntry, View};
 pub use zone::{UnknownZone, Zone};

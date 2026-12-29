@@ -57,6 +57,11 @@ export interface DueNow {
   readonly done: readonly Task[]
 }
 
+export interface Day {
+  readonly due: readonly Task[]
+  readonly done: readonly Task[]
+}
+
 export interface Typed {
   readonly text: string
   readonly at: string
@@ -102,6 +107,14 @@ impl ExportedPlanner {
     pub fn due_on(&self, day: &str, zone: &str) -> Result<JsValue, JsValue> {
         let zone = domain::Zone::named(zone).map_err(JsError::from)?;
         write(&self.0.due_on(day.parse().map_err(JsError::from)?, &zone))
+    }
+
+    #[wasm_bindgen(unchecked_return_type = "Readonly<Record<string, Day | undefined>>")]
+    pub fn days(&self, from: &str, to: &str, zone: &str) -> Result<JsValue, JsValue> {
+        let zone = domain::Zone::named(zone).map_err(JsError::from)?;
+        let from = from.parse().map_err(JsError::from)?;
+        let to = to.parse().map_err(JsError::from)?;
+        write(&self.0.days(from, to, &zone))
     }
 
     #[wasm_bindgen(unchecked_return_type = "readonly Task[]")]

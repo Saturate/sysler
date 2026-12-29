@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react'
+import { dateIn } from '../parts/period'
 import { changeScreen } from './changeScreen'
 
 export type Route =
-  | { readonly screen: 'today' | 'week' | 'search' | 'settings' | 'trash' | 'new-project' }
+  | { readonly screen: 'week' | 'month'; readonly day: string | undefined }
+  | { readonly screen: 'today' | 'search' | 'settings' | 'trash' | 'new-project' }
   | { readonly screen: 'board'; readonly project: string | undefined }
   | { readonly screen: 'project'; readonly project: string }
   | { readonly screen: 'task'; readonly task: string }
@@ -12,6 +14,8 @@ export function addressOf(route: Route): string {
     case 'today':
       return '#/'
     case 'week':
+    case 'month':
+      return route.day === undefined ? `#/${route.screen}` : `#/${route.screen}/${route.day}`
     case 'search':
     case 'settings':
     case 'trash':
@@ -26,10 +30,16 @@ export function addressOf(route: Route): string {
   }
 }
 
+export function pageOf(route: Route): string {
+  return addressOf('day' in route ? { ...route, day: undefined } : route)
+}
+
 export function routeAt(hash: string): Route {
   const [, screen, id = ''] = hash.split('/')
   switch (screen) {
     case 'week':
+    case 'month':
+      return { screen, day: dateIn(id) }
     case 'search':
     case 'settings':
     case 'trash':

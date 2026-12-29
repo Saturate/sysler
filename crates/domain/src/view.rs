@@ -1,4 +1,6 @@
-use jiff::civil::Date;
+use std::collections::BTreeMap;
+
+use jiff::civil::{Date, Time};
 
 use crate::{
     Project, ProjectId, State, Status, Submission, Task, TaskChange, TaskChangeKind, TaskEdit,
@@ -20,6 +22,12 @@ pub struct HistoryEntry<'a> {
 #[derive(Debug)]
 pub struct DueTasks<'a> {
     pub overdue: Vec<&'a Task>,
+    pub due: Vec<&'a Task>,
+    pub done: Vec<&'a Task>,
+}
+
+#[derive(Debug, Default)]
+pub struct DayTasks<'a> {
     pub due: Vec<&'a Task>,
     pub done: Vec<&'a Task>,
 }
@@ -60,25 +68,51 @@ impl<'a> View<'a> {
     }
 
     pub fn due_on(self, day: Date, zone: &Zone) -> DueTasks<'a> {
+        let (overdue, due) = self
+            .open_by_due(zone)
+            .into_iter()
+            .filter(|((date, _), _)| *date <= day)
+            .partition::<Vec<_>, _>(|((date, _), _)| *date < day);
+        let tasks = |dated: Vec<(_, &'a Task)>| dated.into_iter().map(|(_, task)| task).collect();
+        let done = self.done_by_day(zone);
+        DueTasks {
+            overdue: tasks(overdue),
+            due: tasks(due),
+            done: done
+                .into_iter()
+                .filter(|(date, _)| *date == day)
+                .map(|(_, task)| task)
+                .collect(),
+        }
+    }
+
+    pub fn days(self, from: Date, to: Date, zone: &Zone) -> BTreeMap<Date, DayTasks<'a>> {
+        let mut days: BTreeMap<Date, DayTasks<'a>> = BTreeMap::new();
+        let is_shown = |date: &Date| (from..=to).contains(date);
+        for ((date, _), task) in self.open_by_due(zone) {
+            if is_shown(&date) {
+                days.entry(date).or_default().due.push(task);
+            }
+        }
+        for (date, task) in self.done_by_day(zone) {
+            if is_shown(&date) {
+                days.entry(date).or_default().done.push(task);
+            }
+        }
+        days
+    }
+
+    fn open_by_due(self, zone: &Zone) -> Vec<((Date, Option<Time>), &'a Task)> {
         let mut dated: Vec<_> = self
             .tasks()
             .filter(|task| task.status == Status::Open && self.is_for_the_viewer(task))
             .filter_map(|task| Some((task.due.as_ref()?.seen_from(zone), task)))
-            .filter(|((date, _), _)| *date <= day)
             .collect();
         dated.sort_by_key(|(due, task)| (*due, task.id));
-        let (overdue, due) = dated
-            .into_iter()
-            .partition::<Vec<_>, _>(|((date, _), _)| *date < day);
-        let tasks = |dated: Vec<(_, &'a Task)>| dated.into_iter().map(|(_, task)| task).collect();
-        DueTasks {
-            overdue: tasks(overdue),
-            due: tasks(due),
-            done: self.done_on(day, zone),
-        }
+        dated
     }
 
-    fn done_on(self, day: Date, zone: &Zone) -> Vec<&'a Task> {
+    fn done_by_day(self, zone: &Zone) -> Vec<(Date, &'a Task)> {
         let mut done: Vec<_> = self
             .tasks()
             .filter(|task| self.is_for_the_viewer(task))
@@ -86,10 +120,11 @@ impl<'a> View<'a> {
                 Status::Done { at, .. } => Some((at, task)),
                 Status::Open => None,
             })
-            .filter(|(at, _)| zone.rules().to_datetime(*at).date() == day)
             .collect();
         done.sort_by_key(|(at, task)| (*at, task.id));
-        done.into_iter().map(|(_, task)| task).collect()
+        done.into_iter()
+            .map(|(at, task)| (zone.rules().to_datetime(at).date(), task))
+            .collect()
     }
 
     pub fn trash(self) -> impl Iterator<Item = &'a Task> {

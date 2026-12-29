@@ -40,6 +40,8 @@
  .cal .cname{color:var(--soft);font-size:1rem}
  .view+.plant{width:480px;right:-44px;top:10px;opacity:.13}.today+.plant{opacity:1}
  .week .cal{display:none}
+ .month+.plant{opacity:.07}
+ .opened .task{padding:10px 0;border-bottom:1px solid var(--line)}
  .days{grid-template-columns:repeat(7,236px);gap:24px;overflow-x:auto;margin-top:18px;padding-bottom:14px}
  .day h2 small{display:block;font:400 1rem/1.4 "Alegreya Sans",sans-serif;color:var(--soft)}
  .day>.add{margin:6px 0 14px}
@@ -64,5 +66,6 @@
  main{padding:112px 22px 28px;overflow:clip}h1{font-size:2.625rem}h1 .wk{display:block}.today{gap:26px}
  .next{margin-top:12px;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:4px}
  main:has(.single){padding-top:26px}.single+.plant{display:none}.headline .tick{margin-top:10px}
+ .week h1{max-width:228px;text-wrap:balance}
  .view+.plant{width:206px;right:-48px;top:-84px;opacity:1}
  .days,.board{grid-template-columns:repeat(var(--n),250px);overflow-x:auto;margin-right:-22px}}}

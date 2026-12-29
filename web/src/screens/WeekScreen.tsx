@@ -4,22 +4,24 @@ import type { Household, HouseholdState } from '../device/household'
 import { calendarColours } from '../look/colours'
 import { useLook } from '../look/look'
 import { BulkBar } from '../parts/BulkBar'
-import { addDays, eventLabel, isOnDay, weekdayAndDate } from '../parts/dates'
+import { daysBetween, eventLabel, isOnDay, weekdayAndDate } from '../parts/dates'
 import { Dragging, DropPlace } from '../parts/dragging'
 import { MovableTask } from '../parts/MovableTask'
 import { moveDue } from '../parts/moveDue'
+import { weekFrom } from '../parts/period'
 import { QuickAdd } from '../parts/QuickAdd'
 import { useSelection } from '../parts/selection'
 import { withVariables } from '../parts/style'
+import { Turner } from '../parts/Turner'
 import { mayEdit, type Save, type Submit, TaskRow } from '../parts/TaskRow'
 import { useClock } from '../parts/useClock'
 import { CalendarPanel } from './CalendarPanel'
 import { Page } from './Page'
 import { hourOf } from './rail'
-
-const DAYS = [0, 1, 2, 3, 4, 5, 6]
+import { useEvents } from './useEvents'
 
 interface Props {
+  readonly startsOn: string | undefined
   readonly household: Household
   readonly state: HouseholdState
   readonly zone: string
@@ -28,24 +30,29 @@ interface Props {
   readonly notices: ReactNode
 }
 
-export function WeekScreen({ household, state, zone, submit, save, notices }: Props) {
+export function WeekScreen({ startsOn, household, state, zone, submit, save, notices }: Props) {
   const { day: today, time } = useClock(zone)
   const { shown } = useLook()
   const selection = useSelection()
-  const now = household.dueOn(today, zone)
-  const week = DAYS.map((offset) => {
-    const date = addDays(today, offset)
-    const isToday = offset === 0
+  const first = startsOn ?? today
+  const period = weekFrom(first, today)
+  const last = period.days.at(-1) ?? first
+  const { list, isInTrouble } = useEvents(household, state, first, last)
+  const tasks = household.days(first, last, zone)
+  const late = household.dueOn(today, zone).overdue
+  const lateFromBefore = late.filter(({ id }) => !period.days.some((date) => tasks[date]?.due.some((one) => one.id === id)))
+  const week = period.days.map((date) => {
     const { weekday, date: dayAndMonth } = weekdayAndDate(date)
+    const isToday = date === today
     return {
       date,
       isToday,
       dayAndMonth,
-      name: ['Today', 'Tomorrow'][offset] ?? weekday,
-      late: isToday ? now.overdue : [],
-      due: isToday ? now.due : household.dueOn(date, zone).due,
-      done: isToday ? now.done : [],
-      events: (state.events?.list.events ?? []).filter((event) => isOnDay(event, date)),
+      name: ['Today', 'Tomorrow'][daysBetween(today, date)] ?? weekday,
+      late: isToday ? lateFromBefore : [],
+      due: tasks[date]?.due ?? [],
+      done: tasks[date]?.done ?? [],
+      events: (list?.events ?? []).filter((event) => isOnDay(event, date)),
     }
   })
   const places = week.map(({ date, name }) => ({ value: date, name }))
@@ -61,22 +68,24 @@ export function WeekScreen({ household, state, zone, submit, save, notices }: Pr
   return (
     <Page
       name="week"
-      title="This week"
+      title={period.title}
       notices={notices}
       aside={
-        state.events !== undefined &&
-        state.events.list.calendars.length > 0 && (
-          <CalendarPanel list={state.events.list} day={today} hourNow={hourOf(time)} mode={shown} />
+        first === today &&
+        list !== undefined &&
+        list.calendars.length > 0 && (
+          <CalendarPanel list={list} day={today} hourNow={hourOf(time)} mode={shown} />
         )
       }
     >
-      <h1>This week</h1>
-      {state.isCalendarInTrouble && <p>The calendar could not be read just now.</p>}
+      <h1 aria-live="polite">{period.title}</h1>
+      <Turner screen="week" period={period} today={today} day={first} />
+      {isInTrouble && <p>The calendar could not be read just now.</p>}
       <BulkBar selection={selection} state={state} zone={zone} submit={submit} />
       <Dragging
         onDrop={(id, { place }) => move(id, place)}
       >
-        <div className="days" style={withVariables({ '--n': DAYS.length })}>
+        <div className="days" style={withVariables({ '--n': period.days.length })}>
           {week.map(({ date, isToday, name, dayAndMonth, late, due, done, events }) => (
             <DropPlace key={date} place={date} name={name} className={isToday ? 'day now' : 'day'}>
               <h2>

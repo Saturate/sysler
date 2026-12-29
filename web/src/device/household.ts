@@ -1,6 +1,6 @@
 import { type Api, dataOf, RequestRefused } from '../api/client'
-import type { Action, Person, Refusal, Task } from '../api/schema'
-import { type DueNow, Planner, type QuickAddReply, type Visible } from '../rules/rules'
+import type { Action, EventList, Person, Refusal, Task } from '../api/schema'
+import { type Day, type DueNow, Planner, type QuickAddReply, type Visible } from '../rules/rules'
 import { SignInNeeded } from '../session/session'
 import type { Device, RefusedChange, SavedEvents } from './device'
 import { addDays, dayIn } from '../parts/dates'
@@ -110,6 +110,10 @@ export class Household {
     return this.#planner?.search(text) ?? []
   }
 
+  days(from: string, to: string, zone: string): Readonly<Record<string, Day | undefined>> {
+    return this.#planner?.days(from, to, zone) ?? {}
+  }
+
   dueOn(day: string, zone: string): DueNow {
     return this.#planner?.dueOn(day, zone) ?? { overdue: [], due: [], done: [] }
   }
@@ -202,8 +206,7 @@ export class Household {
     if (me === undefined || isFresh || this.#isReadingCalendars) return
     this.#isReadingCalendars = true
     try {
-      const query = { from, to: addDays(from, DAYS_OF_EVENTS - 1), zone: this.#zone }
-      const list = await dataOf(this.#api.GET('/v1/events', { params: { query } }))
+      const list = await this.#readEvents(from, addDays(from, DAYS_OF_EVENTS - 1))
       const read = { from, zone: this.#zone, savedAt: Date.now(), list }
       if (this.#stopped || this.#state.me?.id !== me.id) return
       this.#show({ events: read, isCalendarInTrouble: false })
@@ -213,6 +216,23 @@ export class Household {
     } finally {
       this.#isReadingCalendars = false
     }
+  }
+
+  hasSavedEvents(from: string, to: string): boolean {
+    const { events } = this.#state
+    return events?.zone === this.#zone && events.from <= from && to <= addDays(events.from, DAYS_OF_EVENTS - 1)
+  }
+
+  async eventsBetween(from: string, to: string): Promise<EventList | undefined> {
+    try {
+      return await this.#readEvents(from, to)
+    } catch {
+      return undefined
+    }
+  }
+
+  #readEvents(from: string, to: string): Promise<EventList> {
+    return dataOf(this.#api.GET('/v1/events', { params: { query: { from, to, zone: this.#zone } } }))
   }
 
   #isStopped(): boolean {

@@ -2,7 +2,7 @@ import { type ReactNode, useEffect } from 'react'
 import { Settling } from '../parts/Settling'
 
 interface Props {
-  readonly name: 'today' | 'week' | 'boards' | 'settings' | 'single'
+  readonly name: 'today' | 'week' | 'month' | 'boards' | 'settings' | 'single'
   readonly title: string
   readonly notices: ReactNode
   readonly aside?: ReactNode
@@ -15,7 +15,7 @@ export function Page({ name, title, notices, aside, children }: Props) {
   }, [title])
   return (
     <>
-      <div className={aside == null ? `view ${name} alone` : `view ${name}`}>
+      <div className={aside == null || aside === false ? `view ${name} alone` : `view ${name}`}>
         <Settling className="list">
           {notices}
           {children}

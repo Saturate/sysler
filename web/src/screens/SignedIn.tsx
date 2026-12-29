@@ -17,6 +17,7 @@ import { Shell } from './Shell'
 import { TaskScreen } from './task/TaskScreen'
 import { TodayScreen } from './TodayScreen'
 import { TrashScreen } from './TrashScreen'
+import { MonthScreen } from './MonthScreen'
 import { WeekScreen } from './WeekScreen'
 
 const UNDO_SHOWN_MS = 20_000
@@ -112,7 +113,26 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
         <TodayScreen household={household} state={state} zone={zone} submit={submit} notices={notices} />
       )}
       {route.screen === 'week' && (
-        <WeekScreen household={household} state={state} zone={zone} submit={submit} save={save} notices={notices} />
+        <WeekScreen
+          startsOn={route.day}
+          household={household}
+          state={state}
+          zone={zone}
+          submit={submit}
+          save={save}
+          notices={notices}
+        />
+      )}
+      {route.screen === 'month' && (
+        <MonthScreen
+          picked={route.day}
+          household={household}
+          state={state}
+          zone={zone}
+          submit={submit}
+          save={save}
+          notices={notices}
+        />
       )}
       {route.screen === 'board' && (
         <BoardScreen

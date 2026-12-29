@@ -57,6 +57,7 @@
  .nowline{position:absolute;left:56px;right:0;top:calc((var(--now) - var(--start))*46px + 60px);border-top:1.5px solid var(--late)}
  .nowline::before{content:"";position:absolute;left:-5px;top:-5px;width:9px;height:9px;border-radius:50%;background:var(--late)}
  .week .list{padding-right:0}
+ .month{grid-template-columns:minmax(0,1fr)}
  .days{grid-template-columns:repeat(7,244px);gap:16px;overflow-x:auto;padding:16px 16px 20px 2px}
  .day h2 small{display:block;font-weight:400;font-size:0.8438rem;color:var(--soft)}
  .day>.add{margin:11px 0 12px}.day.now h2{color:var(--accent)}

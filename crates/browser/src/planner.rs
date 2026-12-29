@@ -1,6 +1,8 @@
+use std::collections::BTreeMap;
+
 use domain::{
-    Action, ActionId, Applied, InvalidRank, Outcome, Project, ProjectId, QuickAddReply, Rank,
-    Refusal, State, Submission, Task, Title, UserId, Zone, quick_add,
+    Action, ActionId, Applied, DayTasks, InvalidRank, Outcome, Project, ProjectId, QuickAddReply,
+    Rank, Refusal, State, Submission, Task, Title, UserId, Zone, quick_add,
 };
 use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
@@ -44,6 +46,12 @@ pub struct Visible<'a> {
 #[derive(Debug, Serialize)]
 pub struct DueNow<'a> {
     overdue: Vec<&'a Task>,
+    due: Vec<&'a Task>,
+    done: Vec<&'a Task>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Day<'a> {
     due: Vec<&'a Task>,
     done: Vec<&'a Task>,
 }
@@ -121,6 +129,13 @@ impl Planner {
             due: tasks.due,
             done: tasks.done,
         }
+    }
+
+    pub fn days(&self, from: Date, to: Date, zone: &Zone) -> BTreeMap<Date, Day<'_>> {
+        let days = self.state.viewed_by(self.me).days(from, to, zone);
+        days.into_iter()
+            .map(|(date, DayTasks { due, done })| (date, Day { due, done }))
+            .collect()
     }
 
     pub fn search(&self, text: &str) -> Vec<&Task> {

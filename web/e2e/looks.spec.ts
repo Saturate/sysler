@@ -60,7 +60,7 @@ async function household(page: Page, request: APIRequestContext): Promise<Home> 
   const board = await boardWith(request, authorization, ['Paint', 'Sand'])
   await page.reload()
   await expect(page.getByRole('checkbox', { name: title })).toBeVisible()
-  return { task, title, places: ['', 'week', 'search', `board/${board.project}`, `project/${board.project}`, 'settings', `task/${task}`] }
+  return { task, title, places: ['', 'week', 'month', 'search', `board/${board.project}`, `project/${board.project}`, 'settings', `task/${task}`] }
 }
 
 async function wear(page: Page, look: string): Promise<void> {
@@ -149,7 +149,7 @@ async function controls(page: Page, ownTask: string): Promise<string[]> {
     [...document.querySelectorAll('a, button, input, select, textarea')]
       .filter((element) => element.checkVisibility())
       .filter((element) => element.getAttribute('href')?.startsWith('#/board/') !== true)
-      .filter((element) => element.closest('li.task')?.textContent.includes(title) ?? true)
+      .filter((element) => element.closest('li.task, li.entry')?.textContent.includes(title) ?? true)
       .map((element) => `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent}`),
     ownTask,
   )

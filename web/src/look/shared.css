@@ -93,7 +93,7 @@ a{color:inherit;text-decoration:none}
 .app :is(input[type=date],input[type=time]):focus-within{outline:2px solid var(--accent);outline-offset:3px}
 .column,.day{min-width:0;min-height:260px}
 .adding+ul{margin-top:12px}
-.day .understood:empty,.column .understood:empty{min-height:0;margin:0}
+.day .understood:empty,.column .understood:empty,.opened .understood:empty{min-height:0;margin:0}
 .meta .when{margin-left:0}
 .meta .when:empty{display:none}
 .day .adding .add,.column .adding .add{margin:0}
@@ -162,3 +162,43 @@ main{view-transition-name:screen}
 .settings .task+.task{margin-top:10px}
 .stack>p{max-width:none}
 @container (max-width:640px){.rows .growing{flex-basis:100%}}
+.turner{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.turner .button{display:grid;place-items:center;min-height:38px;min-width:38px;padding:4px 12px;border-color:var(--line)}
+.turner [aria-current=date]{color:var(--soft)}
+.turner svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6}
+.zoom{display:flex;gap:16px;margin-left:8px}
+.zoom a{padding:8px 0;color:var(--soft)}
+.zoom [aria-current]{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:6px}
+.weekdays,.cells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.weekdays{margin-top:18px;color:var(--soft)}
+.weekdays span{padding:0 8px 6px}
+.cells{border:solid var(--line);border-width:1px 0 0 1px;background:var(--card)}
+.cell{min-width:0;min-height:104px;padding:4px 6px 10px;border:solid var(--line);border-width:0 1px 1px 0}
+.cell.over{outline-offset:-3px}
+.cell.outside{background:var(--bg)}
+.number{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:50%}
+.number.narrow{display:none}
+.cell.outside .number{color:var(--soft)}
+.cell.now .number{background:var(--ink);color:var(--bg);font-weight:700}
+.entry,.cells .event{position:relative;padding:2px 4px;margin-top:2px;border-radius:4px;font-size:.875rem;line-height:1.3;overflow-wrap:anywhere}
+.entry .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--d)}
+.entry small,.cells .event small{font-size:inherit;color:var(--soft)}
+.cells .event small{color:inherit}
+.cells .event,.opened .event{background:var(--c);border-left:3px solid var(--ce)}
+.entry.done a{color:var(--soft);text-decoration:line-through}
+.entry .handle{right:0;top:-4px}
+.entry[data-dnd-dragging]{background:var(--card)}
+.entry[data-dnd-dragging]:not([data-dnd-dropping]){box-shadow:0 0 0 1px var(--accent),0 14px 30px -8px #0007}
+.marks,.opened{display:none}
+@container (max-width:640px){
+ .cells ul{display:none}
+ .cell{position:relative;min-height:52px;padding:4px 0;text-align:center}
+ .weekdays{text-align:center}.weekdays span{padding:0 0 4px}
+ .number.wide{display:none}.number.narrow{display:inline-grid}
+ .number.narrow::after{content:"";position:absolute;inset:0}
+ .cell.picked{box-shadow:inset 0 0 0 2px var(--accent)}
+ .marks{display:flex;justify-content:center;gap:4px;height:6px}
+ .mark{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+ .mark.event{border-radius:1px;background:var(--soft)}
+ .opened{display:block;margin-top:22px}.opened .adding{margin-top:8px}.opened .event{padding:7px 11px;margin-top:8px;border-radius:4px}
+}
