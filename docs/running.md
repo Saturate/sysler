@@ -65,6 +65,8 @@ A permission never gives more than your role in a project does: only an owner ca
 
 People are called what the sign-in server calls them. Anyone can pick another name with `PUT /v1/me/name` or under Settings.
 
+Their picture comes from the sign-in server too, looked up about once an hour when an app with the `profile` permission is used. It has to be WebP, PNG or JPEG, at most 512 KB, and at the same address as the sign-in server. Everyone with an account can see it. In Rauthy, people upload one on their account page.
+
 The `rauthy` container is for local use only. Its people, passwords and client secrets are test values in `rauthy/`, and recreating it gives everyone a new ID. To get a token:
 
 ```

@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import { openDB } from 'idb'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connect } from '../api/client'
 import type { Action, Person } from '../api/schema'
@@ -10,8 +11,8 @@ import { Household } from './household'
 import { PretendServer } from './pretendServer'
 
 const HERE = 'https://sysler.example.test'
-const me: Person = { id: savedStory().me, kind: 'person', label: 'Allan' }
-const partner: Person = { id: '00000000-0000-4000-8001-000000000002', kind: 'person', label: 'Partner' }
+const me: Person = { id: savedStory().me, kind: 'person', label: 'Allan', picture: null }
+const partner: Person = { id: '00000000-0000-4000-8001-000000000002', kind: 'person', label: 'Partner', picture: null }
 
 const noThemes: PersonalTheme = {
   unsent: () => undefined,
@@ -497,5 +498,72 @@ describe('calendars', () => {
     await household.readCalendars(0)
     expect(household.current()).toMatchObject({ isCalendarInTrouble: true, link: 'up_to_date' })
     expect(household.current().events).toBeDefined()
+  })
+})
+
+describe('pictures of people', () => {
+  const [first, second] = [crypto.randomUUID(), crypto.randomUUID()]
+  const faceOf = (household: Household) => household.current().pictures.get(me.id)
+
+  it('are fetched once, and are there without a connection', async () => {
+    const phone = newPhone()
+    server.me = { ...me, picture: first }
+    const before = await open(phone)
+    await before.exchange()
+    await before.exchange()
+    expect(server.picturesAsked).toEqual([first])
+    close(before)
+
+    way = cut
+    expect(faceOf(await open(phone))).toMatch(/^data:image\/webp;base64,/)
+  })
+
+  it('are replaced and removed when the sign-in server does so', async () => {
+    const household = await open(newPhone())
+    server.me = { ...me, picture: first }
+    await household.exchange()
+    server.me = { ...me, picture: second }
+    await household.exchange()
+    expect(server.picturesAsked).toEqual([first, second])
+    server.me = { ...me, picture: null }
+    await household.exchange()
+    expect(faceOf(household)).toBeUndefined()
+  })
+
+  it.each([
+    ['cannot be found', () => Promise.resolve(Response.json({ error: 'not_found', message: 'gone' }, { status: 404 }))],
+    ['never arrive', () => Promise.reject(new TypeError('cut off'))],
+  ])('that %s do not keep tasks from arriving', async (_, answer) => {
+    way = (request) => (request.url.includes('/v1/pictures/') ? answer() : straight(request))
+    server.me = { ...me, picture: first }
+    const household = await withATask(newPhone())
+    expect(household.current().tasks).toHaveLength(1)
+    expect(household.current().link).toBe('up_to_date')
+  })
+
+  it('get a place on a device that was used before there were pictures, and nothing is lost', async () => {
+    const phone = newPhone()
+    const change = { id: crypto.randomUUID(), at: new Date().toISOString(), action: createProject, by: me.id }
+    const old = await openDB(phone, 1, {
+      upgrade: (database) => {
+        for (const name of ['me', 'events']) database.createObjectStore(name)
+        for (const name of ['people', 'refused']) database.createObjectStore(name, { keyPath: 'id' })
+        database.createObjectStore('projects', { keyPath: 'project.id' })
+        database.createObjectStore('tasks', { keyPath: 'id' }).createIndex('project', 'project')
+        for (const name of ['unsent', 'recent']) {
+          database.createObjectStore(name, { autoIncrement: true }).createIndex('id', 'id', { unique: true })
+        }
+      },
+    })
+    await old.put('me', { id: me.id, kind: me.kind, label: me.label }, 'me')
+    await old.add('unsent', change)
+    old.close()
+
+    const household = await open(phone)
+    expect(household.current().projects).toHaveLength(1)
+    server.me = { ...me, picture: first }
+    await household.exchange()
+    expect(server.accepted).toEqual(new Set([change.id]))
+    expect(faceOf(household)).toBeDefined()
   })
 })

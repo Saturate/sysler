@@ -1,7 +1,7 @@
 import { type Api, dataOf, RequestRefused } from '../api/client'
 import type { ErrorCode, Outcome, ProjectSync, Theme } from '../api/schema'
 import type { Sent } from '../rules/rules'
-import type { Device, RefusedChange, UnsentChange } from './device'
+import type { Device, Picture, RefusedChange, UnsentChange } from './device'
 
 export interface PersonalTheme {
   unsent(): Theme | undefined
@@ -62,6 +62,20 @@ async function changesIn(api: Api, project: string, after: number | undefined): 
   }
 }
 
+async function asUrl(picture: Blob): Promise<string> {
+  const bytes = new Uint8Array(await picture.arrayBuffer())
+  return `data:${picture.type};base64,${btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))}`
+}
+
+async function pictureIfItCanBeRead(api: Api, id: string): Promise<Picture | undefined> {
+  try {
+    const picture = await dataOf(api.GET('/v1/pictures/{picture}', { params: { path: { picture: id } }, parseAs: 'blob' }))
+    return { id, url: await asUrl(picture) }
+  } catch {
+    return undefined
+  }
+}
+
 function willNeverBeSaved(code: ErrorCode | undefined): boolean {
   return code === 'missing_scope' || finalAnswer(code) !== undefined
 }
@@ -91,7 +105,7 @@ export async function exchange(
   const agreed = picked === undefined ? theme : await sendTheme(api, picked, theme)
   if (picked !== undefined) themes.settle(picked)
   themes.follow(agreed)
-  const { unsent, sequences } = await device.read()
+  const { unsent, sequences, pictures } = await device.read()
 
   const refused = new Map<string, RefusedChange>()
   const sent: Sent[] = []
@@ -107,12 +121,16 @@ export async function exchange(
   const outdated = projects.filter(({ id, sequence }) => sequences.get(id) !== sequence)
   const synced = await Promise.all(outdated.map(({ id }) => changesIn(api, id, sequences.get(id))))
   const people = await dataOf(api.GET('/v1/people'))
+  const known = new Set(pictures.map(({ id }) => id))
+  const missing = people.flatMap(({ picture }) => (picture == null || known.has(picture) ? [] : [picture]))
+  const newPictures = await Promise.all(missing.map((id) => pictureIfItCanBeRead(api, id)))
 
   await device.finish({
     settled: unsent.map(({ id }) => id),
     sent,
     refused: [...refused.values()],
     people,
+    newPictures: newPictures.filter((picture) => picture !== undefined),
     projects: new Set(projects.map(({ id }) => id)),
     synced: synced.filter((sync) => sync !== undefined),
   })

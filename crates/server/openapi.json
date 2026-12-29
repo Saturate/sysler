@@ -518,6 +518,47 @@
         }
       }
     },
+    "/v1/pictures/{picture}": {
+      "get": {
+        "tags": [],
+        "operationId": "show_picture",
+        "parameters": [
+          {
+            "name": "picture",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PictureId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects": {
       "get": {
         "tags": [],
@@ -3068,7 +3109,8 @@
         "required": [
           "id",
           "kind",
-          "label"
+          "label",
+          "picture"
         ],
         "properties": {
           "id": {
@@ -3080,6 +3122,16 @@
           },
           "label": {
             "type": "string"
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PictureId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3088,6 +3140,10 @@
         "example": "Allan",
         "maxLength": 60,
         "minLength": 1
+      },
+      "PictureId": {
+        "type": "string",
+        "format": "uuid"
       },
       "Placement": {
         "type": "object",

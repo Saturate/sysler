@@ -18,6 +18,7 @@ use uuid::Uuid;
 use crate::{
     auth::{Identity, UserKind},
     person_name::PersonName,
+    picture::{Picture, PictureId},
     theme::Theme,
 };
 pub use reminding::{Address, Channel, NewDeviceResult, Reminding};
@@ -46,6 +47,8 @@ pub struct Person {
     #[schema(example = "person")]
     pub kind: String,
     pub label: String,
+    #[schema(required)]
+    pub picture: Option<PictureId>,
 }
 
 struct KnownPerson {
@@ -54,6 +57,7 @@ struct KnownPerson {
     external_id: String,
     label: String,
     name: Option<String>,
+    picture: Option<Uuid>,
 }
 
 impl From<KnownPerson> for Person {
@@ -72,6 +76,7 @@ impl From<KnownPerson> for Person {
             id: known.id.into(),
             kind: known.kind,
             label,
+            picture: known.picture.map(PictureId),
         }
     }
 }
@@ -184,8 +189,9 @@ impl Store {
         let people = sqlx::query_as!(
             KnownPerson,
             r#"
-            SELECT id, kind, external_id, label, coalesce(name, full_name) AS name FROM users
-            ORDER BY coalesce(name, full_name, label), id
+            SELECT users.id, kind, external_id, label, coalesce(name, full_name) AS name, pictures.id AS "picture?"
+            FROM users LEFT JOIN pictures ON user_id = users.id
+            ORDER BY coalesce(name, full_name, label), users.id
             "#
         )
         .fetch_all(&self.pool)
@@ -195,7 +201,10 @@ impl Store {
 
     pub async fn me(&self, user: UserId) -> Result<Me, StoreError> {
         let row = sqlx::query!(
-            "SELECT id, kind, external_id, label, coalesce(name, full_name) AS name, theme FROM users WHERE id = $1",
+            r#"
+            SELECT users.id, kind, external_id, label, coalesce(name, full_name) AS name, theme, pictures.id AS "picture?"
+            FROM users LEFT JOIN pictures ON user_id = users.id WHERE users.id = $1
+            "#,
             user.as_uuid()
         )
         .fetch_one(&self.pool)
@@ -207,6 +216,7 @@ impl Store {
                 external_id: row.external_id,
                 label: row.label,
                 name: row.name,
+                picture: row.picture,
             }),
             theme: row.theme.as_deref().and_then(Theme::named),
         })
@@ -221,6 +231,51 @@ impl Store {
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+
+    pub async fn has_picture_from(&self, user: UserId, source: &str) -> Result<bool, StoreError> {
+        let known = sqlx::query_scalar!(
+            "SELECT id FROM pictures WHERE user_id = $1 AND source = $2",
+            user.as_uuid(),
+            source
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(known.is_some())
+    }
+
+    pub async fn keep_picture(
+        &self,
+        user: UserId,
+        source: &str,
+        picture: &Picture,
+    ) -> Result<(), StoreError> {
+        sqlx::query!(
+            r#"
+            INSERT INTO pictures (user_id, source, bytes) VALUES ($1, $2, $3)
+            ON CONFLICT (user_id) DO UPDATE SET id = gen_random_uuid(), source = $2, bytes = $3
+            "#,
+            user.as_uuid(),
+            source,
+            picture.bytes()
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn forget_picture(&self, user: UserId) -> Result<(), StoreError> {
+        sqlx::query!("DELETE FROM pictures WHERE user_id = $1", user.as_uuid())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn picture(&self, picture: PictureId) -> Result<Option<Picture>, StoreError> {
+        let bytes = sqlx::query_scalar!("SELECT bytes FROM pictures WHERE id = $1", picture.0)
+            .fetch_optional(&self.pool)
+            .await?;
+        Ok(bytes.and_then(|bytes| Picture::try_from(bytes).ok()))
     }
 
     pub async fn pick_name(

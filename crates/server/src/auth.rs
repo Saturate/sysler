@@ -11,15 +11,19 @@ use jsonwebtoken::{
     decode, decode_header,
     jwk::{Jwk, KeyAlgorithm},
 };
-use reqwest::{Client, RequestBuilder, Url, redirect::Policy};
+use reqwest::{Client, RequestBuilder, Response, Url, redirect::Policy};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 use tokio::sync::{Mutex, MutexGuard, RwLock};
 
-use crate::person_name::PersonName;
+use crate::{
+    person_name::PersonName,
+    picture::{NotAPicture, Picture},
+};
 
 const CLOCK_SKEW_SECONDS: u64 = 30;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+const PROFILE: &str = "profile";
 const ACCESS_TOKEN_TYPES: [&str; 2] = ["at+jwt", "application/at+jwt"];
 
 #[derive(Debug, Clone, Deserialize)]
@@ -66,7 +70,25 @@ pub struct Authenticator {
     http: Client,
     refresh: KeyRefresh,
     issuers: Arc<Vec<Issuer>>,
-    asked_for_names: Arc<Mutex<HashMap<(String, String), Instant>>>,
+    asked_about: Arc<Mutex<HashMap<Question, Instant>>>,
+}
+
+#[derive(PartialEq, Eq, Hash)]
+struct Question {
+    issuer: String,
+    external_id: String,
+    with_picture: bool,
+}
+
+pub struct Profile {
+    pub name: Option<PersonName>,
+    pub picture: PictureNews,
+}
+
+pub enum PictureNews {
+    NotForThisApp,
+    None,
+    At(Url),
 }
 
 struct Issuer {
@@ -129,6 +151,7 @@ struct Discovery {
 struct Userinfo {
     sub: String,
     name: Option<String>,
+    picture: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -251,7 +274,7 @@ impl Authenticator {
             http,
             refresh,
             issuers: Arc::new(issuers),
-            asked_for_names: Arc::default(),
+            asked_about: Arc::default(),
         })
     }
 
@@ -357,36 +380,40 @@ impl Authenticator {
         Ok(discovery)
     }
 
-    pub async fn is_time_to_ask_the_name_of(&self, identity: &Identity) -> bool {
+    pub async fn is_time_to_ask_about(&self, identity: &Identity) -> bool {
         if identity.kind == UserKind::Script {
             return false;
         }
-        let person = (identity.issuer.clone(), identity.external_id.clone());
-        let mut asked = self.asked_for_names.lock().await;
+        let question = Question {
+            issuer: identity.issuer.clone(),
+            external_id: identity.external_id.clone(),
+            with_picture: identity.may(PROFILE),
+        };
+        let mut asked = self.asked_about.lock().await;
         let is_known = asked
-            .get(&person)
+            .get(&question)
             .is_some_and(|moment| moment.elapsed() < self.refresh.keep_for);
         if !is_known {
-            asked.insert(person, Instant::now());
+            asked.insert(question, Instant::now());
         }
         !is_known
     }
 
-    pub async fn full_name(&self, identity: &Identity, token: &str) -> Option<PersonName> {
-        match self.fetch_full_name(identity, token).await {
-            Ok(name) => name,
+    pub async fn profile(&self, identity: &Identity, token: &str) -> Option<Profile> {
+        match self.fetch_profile(identity, token).await {
+            Ok(profile) => profile,
             Err(error) => {
-                tracing::warn!(%error, issuer = identity.issuer, "cannot fetch the name of a person");
+                tracing::warn!(%error, issuer = identity.issuer, "cannot ask who a person is");
                 None
             }
         }
     }
 
-    async fn fetch_full_name(
+    async fn fetch_profile(
         &self,
         identity: &Identity,
         token: &str,
-    ) -> Result<Option<PersonName>, FetchError> {
+    ) -> Result<Option<Profile>, FetchError> {
         let Some(endpoint) = self.discover(&identity.issuer).await?.userinfo_endpoint else {
             return Ok(None);
         };
@@ -397,8 +424,53 @@ impl Authenticator {
         if info.sub != identity.external_id {
             return Err(FetchError::OtherPerson);
         }
-        Ok(info.name.and_then(|name| name.try_into().ok()))
+        let address = info
+            .picture
+            .and_then(|address| Url::parse(&address).ok())
+            .filter(|url| is_at_the_same_place(url, &identity.issuer));
+        let picture = match address {
+            _ if !identity.may(PROFILE) => PictureNews::NotForThisApp,
+            Some(url) => PictureNews::At(url),
+            None => PictureNews::None,
+        };
+        Ok(Some(Profile {
+            name: info.name.and_then(|name| name.try_into().ok()),
+            picture,
+        }))
     }
+
+    pub async fn picture(&self, address: Url, token: &str) -> Option<Picture> {
+        match self.fetch_picture(address, token).await {
+            Ok(picture) => Some(picture),
+            Err(error) => {
+                tracing::warn!(%error, "cannot use the picture of a person");
+                None
+            }
+        }
+    }
+
+    async fn fetch_picture(&self, address: Url, token: &str) -> Result<Picture, FetchError> {
+        let request = self.http.get(address).bearer_auth(token).send().await;
+        let mut response = request
+            .and_then(Response::error_for_status)
+            .map_err(reqwest::Error::without_url)?;
+        let mut bytes = Vec::new();
+        while let Some(part) = response
+            .chunk()
+            .await
+            .map_err(reqwest::Error::without_url)?
+        {
+            if bytes.len() + part.len() > Picture::LARGEST {
+                return Err(NotAPicture::TooLarge.into());
+            }
+            bytes.extend_from_slice(&part);
+        }
+        Ok(Picture::try_from(bytes)?)
+    }
+}
+
+fn is_at_the_same_place(url: &Url, issuer: &str) -> bool {
+    Url::parse(issuer).is_ok_and(|issuer| issuer.origin() == url.origin())
 }
 
 async fn answer_to<T: DeserializeOwned>(request: RequestBuilder) -> Result<T, reqwest::Error> {
@@ -487,6 +559,13 @@ enum FetchError {
     OtherIssuer,
     OtherPerson,
     NotHttps,
+    Picture(NotAPicture),
+}
+
+impl From<NotAPicture> for FetchError {
+    fn from(error: NotAPicture) -> Self {
+        Self::Picture(error)
+    }
 }
 
 impl From<reqwest::Error> for FetchError {
@@ -499,6 +578,7 @@ impl fmt::Display for FetchError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Request(error) => error.fmt(f),
+            Self::Picture(error) => error.fmt(f),
             Self::OtherIssuer => f.write_str("the discovery document names another issuer"),
             Self::OtherPerson => f.write_str("the answer is about another person"),
             Self::NotHttps => f.write_str("the sign-in server gave an address without https"),

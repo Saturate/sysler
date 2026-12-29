@@ -9,7 +9,7 @@ use std::{
 
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{Path, State},
     http::{HeaderMap, StatusCode, header::AUTHORIZATION},
     routing::get,
 };
@@ -65,6 +65,8 @@ struct Served {
     key_requests: AtomicUsize,
     people: Mutex<HashMap<String, Value>>,
     questions_about_people: AtomicUsize,
+    pictures: Mutex<HashMap<String, Vec<u8>>>,
+    picture_requests: AtomicUsize,
 }
 
 impl TestIssuer {
@@ -81,11 +83,14 @@ impl TestIssuer {
             key_requests: AtomicUsize::new(0),
             people: Mutex::default(),
             questions_about_people: AtomicUsize::new(0),
+            pictures: Mutex::default(),
+            picture_requests: AtomicUsize::new(0),
         });
         let app = Router::new()
             .route("/auth/.well-known/openid-configuration", get(discovery))
             .route("/auth/certs", get(certificates))
             .route("/auth/userinfo", get(person))
+            .route("/auth/pictures/{picture}", get(picture))
             .with_state(served.clone());
         tokio::spawn(async move { axum::serve(listener, app).await });
         Self {
@@ -114,6 +119,16 @@ impl TestIssuer {
 
     pub fn questions_about_people(&self) -> usize {
         self.served.questions_about_people.load(Ordering::SeqCst)
+    }
+
+    pub fn has_picture(&self, id: &str, bytes: &[u8]) -> String {
+        let mut pictures = self.served.pictures.lock().unwrap();
+        pictures.insert(id.to_owned(), bytes.to_vec());
+        format!("{}pictures/{id}", self.url)
+    }
+
+    pub fn picture_requests(&self) -> usize {
+        self.served.picture_requests.load(Ordering::SeqCst)
     }
 
     pub fn key_requests(&self) -> usize {
@@ -157,6 +172,17 @@ async fn person(
     let people = served.people.lock().unwrap();
     let answer = people.get(claims["sub"].as_str().unwrap()).cloned();
     answer.map(Json).ok_or(StatusCode::NOT_FOUND)
+}
+
+async fn picture(
+    State(served): State<Arc<Served>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Result<Vec<u8>, StatusCode> {
+    served.picture_requests.fetch_add(1, Ordering::SeqCst);
+    headers.get(AUTHORIZATION).ok_or(StatusCode::UNAUTHORIZED)?;
+    let pictures = served.pictures.lock().unwrap();
+    pictures.get(&id).cloned().ok_or(StatusCode::NOT_FOUND)
 }
 
 async fn certificates(State(served): State<Arc<Served>>) -> Result<Json<Value>, StatusCode> {

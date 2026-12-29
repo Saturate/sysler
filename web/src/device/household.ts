@@ -16,6 +16,7 @@ export type Submitted =
 export interface HouseholdState extends Visible {
   readonly me: Person | undefined
   readonly people: ReadonlyMap<string, string>
+  readonly pictures: ReadonlyMap<string, string>
   readonly unsent: number
   readonly refused: readonly RefusedChange[]
   readonly events: SavedEvents | undefined
@@ -31,6 +32,7 @@ const CHANGED = 'sysler-household-changed'
 const NOTHING: HouseholdState = {
   me: undefined,
   people: new Map(),
+  pictures: new Map(),
   projects: [],
   tasks: [],
   trash: [],
@@ -248,17 +250,24 @@ export class Household {
   }
 
   async #rebuild(): Promise<void> {
-    const { me, people, projects, tasks, unsent, recent, refused, events } = await this.#device.read()
+    const { me, people, projects, tasks, unsent, recent, refused, events, pictures } = await this.#device.read()
     if (me === undefined) return
     const planner = new Planner({ me: me.id, projects, tasks, recent })
     const mine = unsent.filter(({ by }) => by === me.id)
     for (const change of mine) planner.submit(change)
     this.#planner?.free()
     this.#planner = planner
+    const urls = new Map(pictures.map(({ id, url }) => [id, url]))
     this.#show({
       ...planner.visible(new Date().toISOString()),
       me,
       people: new Map(people.map(({ id, label }) => [id, label])),
+      pictures: new Map(
+        people.flatMap(({ id, picture }) => {
+          const url = picture == null ? undefined : urls.get(picture)
+          return url === undefined ? [] : [[id, url] as const]
+        }),
+      ),
       unsent: mine.length,
       refused,
       events,

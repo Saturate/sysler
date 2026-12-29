@@ -10,6 +10,11 @@ export interface RefusedChange extends UnsentChange {
   readonly why: Refusal | 'invalid_request'
 }
 
+export interface Picture {
+  readonly id: string
+  readonly url: string
+}
+
 export interface SavedEvents {
   readonly from: string
   readonly zone: string
@@ -27,6 +32,7 @@ export interface Saved {
   readonly recent: readonly Sent[]
   readonly refused: readonly RefusedChange[]
   readonly events: SavedEvents | undefined
+  readonly pictures: readonly Picture[]
 }
 
 export interface Round {
@@ -34,6 +40,7 @@ export interface Round {
   readonly sent: readonly Sent[]
   readonly refused: readonly RefusedChange[]
   readonly people: readonly Person[]
+  readonly newPictures: readonly Picture[]
   readonly projects: ReadonlySet<string>
   readonly synced: readonly ProjectSync[]
 }
@@ -47,9 +54,10 @@ interface DeviceDatabase extends DBSchema {
   recent: { key: number; value: Sent; indexes: { id: string } }
   refused: { key: string; value: RefusedChange }
   events: { key: 'events'; value: SavedEvents }
+  pictures: { key: string; value: Picture }
 }
 
-const STORES = ['me', 'people', 'projects', 'tasks', 'unsent', 'recent', 'refused', 'events'] as const
+const STORES = ['me', 'people', 'projects', 'tasks', 'unsent', 'recent', 'refused', 'events', 'pictures'] as const
 const RECENT_KEPT = 50
 const NAME = 'sysler-household'
 
@@ -61,8 +69,10 @@ export class Device {
   }
 
   static async open(onTakenAway: () => void, name: string = NAME): Promise<Device> {
-    const database = await openDB<DeviceDatabase>(name, 1, {
-      upgrade: (upgrading) => {
+    const database = await openDB<DeviceDatabase>(name, 2, {
+      upgrade: (upgrading, before) => {
+        upgrading.createObjectStore('pictures', { keyPath: 'id' })
+        if (before > 0) return
         upgrading.createObjectStore('me')
         upgrading.createObjectStore('people', { keyPath: 'id' })
         upgrading.createObjectStore('projects', { keyPath: 'project.id' })
@@ -83,7 +93,7 @@ export class Device {
 
   async read(): Promise<Saved> {
     const reading = this.#database.transaction(STORES, 'readonly')
-    const [me, people, projects, tasks, unsent, recent, refused, events] = await Promise.all([
+    const [me, people, projects, tasks, unsent, recent, refused, events, pictures] = await Promise.all([
       reading.objectStore('me').get('me'),
       reading.objectStore('people').getAll(),
       reading.objectStore('projects').getAll(),
@@ -92,6 +102,7 @@ export class Device {
       reading.objectStore('recent').getAll(),
       reading.objectStore('refused').getAll(),
       reading.objectStore('events').get('events'),
+      reading.objectStore('pictures').getAll(),
       reading.done,
     ])
     return {
@@ -104,6 +115,7 @@ export class Device {
       recent,
       refused,
       events,
+      pictures,
     }
   }
 
@@ -172,6 +184,11 @@ export class Device {
 
     await people.clear()
     for (const person of round.people) await people.put(person)
+
+    const pictures = writing.objectStore('pictures')
+    const shown = new Set(round.people.map(({ picture }) => picture))
+    for (const id of await pictures.getAllKeys()) if (!shown.has(id)) await pictures.delete(id)
+    for (const picture of round.newPictures) await pictures.put(picture)
     await writing.done
   }
 

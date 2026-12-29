@@ -33,7 +33,7 @@
  .meta .proj{display:inline-flex;align-items:center;gap:6px}
  .meta .high{background:color-mix(in srgb,var(--fill) 15%,var(--card));color:var(--accent);font-weight:500;border-radius:4px;padding:0 6px}
  .people{position:relative;margin-left:auto}.people .words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- .faces{display:flex}.face{display:grid;place-items:center;min-width:24px;height:24px;padding:0 3px;border-radius:12px;border:1.5px solid var(--ce);background:var(--c);color:var(--ink);font-size:0.6875rem;font-weight:600;line-height:1}.face+.face{margin-left:-5px}
+ .faces{display:flex}.face{display:grid;place-items:center;min-width:24px;height:24px;padding:0 3px;border-radius:12px;border:1.5px solid var(--ce);background:var(--c);color:var(--ink);font-size:0.6875rem;font-weight:600;line-height:1}.face img{width:21px;height:21px;margin:0 -3px;border-radius:50%;object-fit:cover}.face+.face{margin-left:-5px}
  .when{font-size:0.8125rem;color:var(--soft);background:var(--panel);border-radius:5px;padding:2px 7px}.when:empty{display:none}
  .when.late{color:var(--late);background:color-mix(in srgb,var(--late) 11%,var(--card))}
  .tick{width:19px;height:19px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--soft) 75%,var(--card));margin-top:1px;color:var(--card)}

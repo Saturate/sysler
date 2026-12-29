@@ -15,6 +15,7 @@ export class PretendServer {
   me: Person
   theme: Theme | null = null
   events: EventList = { calendars: [], events: [], incomplete: [] }
+  readonly picturesAsked: string[] = []
   readonly accepted = new Set<string>()
   readonly refused = new Set<string>()
   readonly #first: number
@@ -36,6 +37,8 @@ export class PretendServer {
     const { pathname, searchParams } = new URL(request.url)
     const project = /^\/v1\/projects\/([^/]+)\/sync$/.exec(pathname)?.[1]
     if (project !== undefined) return this.#sync(project, searchParams.get('after'))
+    const picture = /^\/v1\/pictures\/([^/]+)$/.exec(pathname)?.[1]
+    if (picture !== undefined) return this.#picture(picture)
     switch (pathname) {
       case '/v1/me':
         if (request.method === 'PATCH') this.#pickTheme(await request.json())
@@ -56,6 +59,12 @@ export class PretendServer {
       default:
         throw new Error(`nothing answers ${pathname}`)
     }
+  }
+
+  #picture(id: string): Response {
+    this.picturesAsked.push(id)
+    if (this.me.picture !== id) return Response.json({ error: 'not_found', message: 'gone' }, { status: 404 })
+    return new Response('a face', { headers: { 'content-type': 'image/webp' } })
   }
 
   #pickName(body: unknown): void {

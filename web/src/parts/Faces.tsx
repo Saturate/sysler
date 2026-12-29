@@ -11,10 +11,11 @@ export function Faces({ people, state }: { readonly people: readonly string[]; r
     <span className="faces" aria-hidden="true">
       {people.map((id) => {
         const name = state.people.get(id) ?? (id === state.me?.id ? state.me.label : undefined)
+        const picture = state.pictures.get(id)
         const { fill, edge } = personColours(everyone.indexOf(id), shown)
         return (
           <span key={id} className="face" title={name} style={withVariables({ '--c': fill, '--ce': edge })}>
-            {initialsOf(name)}
+            {picture === undefined ? initialsOf(name) : <img src={picture} alt="" />}
           </span>
         )
       })}

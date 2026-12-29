@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO pictures (user_id, source, bytes) VALUES ($1, $2, $3)\n            ON CONFLICT (user_id) DO UPDATE SET id = gen_random_uuid(), source = $2, bytes = $3\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d05b5105c610a10d3bc3eb2b710aa52cb3e5c4caf39be55d19d2fb357e202c56"
+}

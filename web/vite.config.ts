@@ -17,7 +17,7 @@ function contentSecurityPolicy(issuer: string): Plugin {
     "default-src 'none'",
     "script-src 'self' 'wasm-unsafe-eval'",
     `style-src 'self' ${STYLES_OF_DND_KIT.map((hash) => `'${hash}'`).join(' ')}`,
-    "img-src 'self'",
+    "img-src 'self' data:",
     "font-src 'self'",
     `connect-src 'self' ${new URL(issuer).origin}`,
     "manifest-src 'self'",

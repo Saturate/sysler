@@ -6,7 +6,11 @@ use axum::{
         DefaultBodyLimit, FromRef, Path, Query, State,
         rejection::{JsonRejection, PathRejection, QueryRejection},
     },
-    http::StatusCode,
+    http::{
+        StatusCode,
+        header::{CACHE_CONTROL, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS},
+    },
+    response::IntoResponse,
     routing::{delete, get, patch, post, put},
 };
 use domain::{
@@ -27,6 +31,7 @@ use crate::{
     identity::{CalendarUser, Reader, Viewer, Writer},
     mcp::{self, Tools},
     person_name::PersonName,
+    picture::PictureId,
     push::NewDevice,
     reminder_channels::{
         AddedDevice, Channels, ReminderChannels, ReminderChannelsChange, ReminderChannelsView,
@@ -36,6 +41,7 @@ use crate::{
 };
 
 pub const LARGEST_REQUEST: usize = 1024 * 1024;
+const A_PICTURE_NEVER_CHANGES: &str = "private, max-age=31536000, immutable";
 const MOST_SEARCH_RESULTS: usize = 100;
 
 #[derive(OpenApi)]
@@ -59,6 +65,7 @@ const MOST_SEARCH_RESULTS: usize = 100;
         add_device,
         remove_device,
         list_people,
+        show_picture,
         list_calendars,
         add_calendar,
         change_calendar,
@@ -256,6 +263,7 @@ pub fn router(
         .route("/v1/me/devices", put(add_device))
         .route("/v1/me/devices/{device}", delete(remove_device))
         .route("/v1/people", get(list_people))
+        .route("/v1/pictures/{picture}", get(show_picture))
         .route("/v1/calendars", get(list_calendars).post(add_calendar))
         .route(
             "/v1/calendars/{calendar}",
@@ -501,6 +509,32 @@ async fn list_people(
     Reader(_): Reader,
 ) -> Result<Json<Vec<Person>>, ApiError> {
     Ok(Json(store.people().await?))
+}
+
+#[utoipa::path(
+    get, path = "/v1/pictures/{picture}",
+    params(("picture" = PictureId, Path)),
+    responses(
+        (status = 200, body = Vec<u8>, content_type = "image/*"),
+        (status = "4XX", body = ErrorBody)
+    )
+)]
+async fn show_picture(
+    State(store): State<Store>,
+    Reader(_): Reader,
+    path: Result<Path<PictureId>, PathRejection>,
+) -> Result<impl IntoResponse, ApiError> {
+    let Path(id) = path?;
+    let picture = store
+        .picture(id)
+        .await?
+        .ok_or(ApiError::Refused(Refusal::NotFound))?;
+    let headers = [
+        (CONTENT_TYPE, picture.kind().content_type()),
+        (CACHE_CONTROL, A_PICTURE_NEVER_CHANGES),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ];
+    Ok((headers, picture.into_bytes()))
 }
 
 #[utoipa::path(

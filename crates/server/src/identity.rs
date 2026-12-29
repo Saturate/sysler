@@ -5,9 +5,9 @@ use axum::{
 use domain::{Action, UserId};
 
 use crate::{
-    auth::{AuthError, Authenticator, Identity},
+    auth::{AuthError, Authenticator, Identity, PictureNews, Profile},
     error::ApiError,
-    store::Store,
+    store::{Store, StoreError},
 };
 
 pub struct Reader(pub UserId);
@@ -159,8 +159,8 @@ pub async fn sign_in(
         return Err(ApiError::MissingScope(missing));
     }
     let user = store.user_for(&identity).await?;
-    if authenticator.is_time_to_ask_the_name_of(&identity).await {
-        learn_name(authenticator, store, user, &identity, token);
+    if authenticator.is_time_to_ask_about(&identity).await {
+        learn_who_it_is(authenticator, store, user, &identity, token);
     }
     Ok(SignedIn {
         user,
@@ -170,7 +170,7 @@ pub async fn sign_in(
     })
 }
 
-fn learn_name(
+fn learn_who_it_is(
     authenticator: &Authenticator,
     store: &Store,
     user: UserId,
@@ -180,13 +180,39 @@ fn learn_name(
     let (authenticator, store) = (authenticator.clone(), store.clone());
     let (identity, token) = (identity.clone(), token.to_owned());
     tokio::spawn(async move {
-        let Some(name) = authenticator.full_name(&identity, &token).await else {
+        let Some(profile) = authenticator.profile(&identity, &token).await else {
             return;
         };
-        if let Err(error) = store.keep_full_name(user, &name).await {
-            tracing::warn!(?error, "cannot keep the name of a person");
+        if let Err(error) = keep(&authenticator, &store, user, profile, &token).await {
+            tracing::warn!(?error, "cannot keep the name and picture of a person");
         }
     });
+}
+
+async fn keep(
+    authenticator: &Authenticator,
+    store: &Store,
+    of: UserId,
+    Profile { name, picture }: Profile,
+    token: &str,
+) -> Result<(), StoreError> {
+    if let Some(name) = name {
+        store.keep_full_name(of, &name).await?;
+    }
+    match picture {
+        PictureNews::NotForThisApp => Ok(()),
+        PictureNews::None => store.forget_picture(of).await,
+        PictureNews::At(address) => {
+            let source = address.to_string();
+            if store.has_picture_from(of, &source).await? {
+                return Ok(());
+            }
+            match authenticator.picture(address, token).await {
+                Some(picture) => store.keep_picture(of, &source, &picture).await,
+                None => Ok(()),
+            }
+        }
+    }
 }
 
 fn bearer_token(headers: &HeaderMap) -> Option<&str> {

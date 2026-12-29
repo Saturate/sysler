@@ -12,6 +12,7 @@ mod mcp;
 mod ntfy;
 mod outside;
 mod person_name;
+mod picture;
 mod public_address;
 mod push;
 mod reminder_channels;

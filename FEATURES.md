@@ -156,7 +156,6 @@ Nothing here is promised. Numbers are 👍 on the linked issue in another projec
 **Planned**
 
 - Sysler as a CalDAV server, so your tasks show up in the calendar app you already use ([27 👍](https://github.com/super-productivity/super-productivity/issues/2719) for something similar)
-- Profile pictures from your sign-in server
 
 **Ideas**
 

@@ -38,7 +38,7 @@ beforeEach(async () => {
   location.hash = ''
   localStorage.clear()
   forgetLook()
-  server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Allan' })
+  server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Allan', picture: null })
   reminderServer = new PretendReminderServer()
   browser = new PretendPushBrowser()
   isConnected = true
@@ -278,7 +278,7 @@ it('a theme that was not sent never becomes that of the next person', async () =
   await openSettings()
   fireEvent.click(screen.getByRole('radio', { name: 'Clementine' }))
   await household?.exchange()
-  server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Partner' })
+  server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Partner', picture: null })
   isConnected = true
   await household?.exchange()
   expect(server.theme).toBeNull()

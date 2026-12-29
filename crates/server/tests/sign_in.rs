@@ -287,7 +287,7 @@ async fn somebody_without_a_name_is_not_shown_as_a_long_id(pool: PgPool) {
     let people = api.get_with(&token, "/v1/people").await.body;
     let people = people.as_array().unwrap();
     assert!(people.contains(&json!({
-        "id": me["id"], "kind": "person", "label": "No name yet (9m75)",
+        "id": me["id"], "kind": "person", "label": "No name yet (9m75)", "picture": null,
     })));
 }
 
