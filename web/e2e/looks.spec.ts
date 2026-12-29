@@ -407,3 +407,46 @@ test('a title is not cut off when the window gets narrower or the theme arrives 
   await expect(page.locator('.app')).toHaveAttribute('data-theme', 'freesia')
   await expect.poll(hidden).toBeLessThanOrEqual(0)
 })
+
+async function swipeUp(page: Page, from: { readonly x: number; readonly y: number }): Promise<void> {
+  const finger = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) =>
+    finger.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await touch('touchStart', [from])
+  for (let step = 1; step <= 12; step += 1) await touch('touchMove', [{ x: from.x, y: from.y - step * 20 }])
+  await touch('touchEnd', [])
+  await finger.detach()
+}
+
+for (const theme of ['freesia', 'clementine']) {
+  test(`a finger scrolls every screen on a phone, also from the corner of a card, in ${theme}`, async ({
+    browser,
+    browserName,
+    request,
+  }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium lets a test move a finger')
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 480 } })
+    const page = await context.newPage()
+    const { places } = await household(page, request)
+    await wear(page, `${theme} light`)
+    const title = page.locator('main h1').first()
+    const topOf = async () => (await title.boundingBox())?.y ?? 0
+    for (const place of places.filter((one) => one !== 'search')) {
+      await page.goto(`/#/${place}`)
+      await page.reload()
+      await expect(title).toBeVisible()
+      const top = await topOf()
+      await swipeUp(page, { x: 150, y: 400 })
+      await expect.poll(async () => top - (await topOf()), `"/${place}" scrolls`).toBeGreaterThan(40)
+      if (!place.startsWith('board')) continue
+      await page.reload()
+      await expect(title).toBeVisible()
+      const corner = await page.getByRole('button', { name: 'Drag Paint' }).boundingBox()
+      if (corner === null) throw new Error('the card has no handle')
+      await swipeUp(page, { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 })
+      await expect.poll(async () => top - (await topOf()), 'the corner of a card scrolls').toBeGreaterThan(40)
+    }
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await context.close()
+  })
+}

@@ -122,7 +122,7 @@ main{view-transition-name:screen}
 .moving{display:flex;align-items:center;gap:2px;margin:-5px 0 -5px auto}
 .handle{position:absolute;right:38px;top:6px;border-radius:6px;background:var(--card);opacity:0;display:grid;place-items:center;width:28px;height:32px;color:var(--soft);cursor:grab;touch-action:none}
 .movable:hover .handle,.handle:focus-visible{opacity:1}
-@media (hover:none){.movable:hover .handle:not(:focus-visible){opacity:0}}
+@media (hover:none){.movable .handle:not(:focus-visible){opacity:0;pointer-events:none}}
 .grabber{flex:none;display:grid;place-items:center;width:28px;height:32px;margin:0 -8px 0 -9px;border-radius:6px;color:var(--soft);cursor:grab;touch-action:none}
 :is(.handle,.grabber) svg{width:10px;height:16px;fill:currentColor}
 .mover{position:relative;flex:none;display:grid;place-items:center;width:30px;height:32px;border-radius:6px;color:var(--soft)}
