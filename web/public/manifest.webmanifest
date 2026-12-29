@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Sysler",
   "short_name": "Sysler",
-  "description": "A planner for the household",
+  "description": "A planner for your own tasks and the ones you share",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

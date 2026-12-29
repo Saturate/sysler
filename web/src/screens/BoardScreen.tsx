@@ -40,7 +40,7 @@ export function BoardScreen({ id, ...rest }: Props) {
         <h1>{id === undefined ? 'No projects yet' : 'This project is not here'}</h1>
         <p>
           {id === undefined
-            ? 'A project holds tasks that belong together, like the household or work.'
+            ? 'A project holds tasks that belong together, like home, work or a trip.'
             : 'It was removed, or it is not shared with you.'}
         </p>
         <p>

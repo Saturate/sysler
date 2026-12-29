@@ -1,6 +1,6 @@
 # Sysler
 
-A planner for a household: your own tasks, and the ones you share. "Sysler" is Danish for chores.
+A planner for your own tasks and the ones you share: at home, at work, or anywhere else. "Sysler" is Danish for chores.
 
 The server is headless, with a REST API and MCP. Every client is optional and uses the same public API. Projects are private until you share them.
 

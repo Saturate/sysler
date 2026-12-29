@@ -39,7 +39,10 @@ const MOST_SEARCH_RESULTS: usize = 100;
 
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "Sysler", description = "A planner for a household"),
+    info(
+        title = "Sysler",
+        description = "A planner for your own tasks and the ones you share"
+    ),
     paths(
         submit_action,
         list_projects,

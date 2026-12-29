@@ -162,7 +162,7 @@ function AddCalendar({ onAdd }: AddProps) {
             setIsShared(target.checked)
           }}
         />
-        Everyone in the household sees its events
+        Everyone who uses Sysler here sees its events
       </label>
       <button type="submit" className="button" disabled={isAdding || name.trim() === '' || link.trim() === ''}>
         {isAdding ? 'Adding' : 'Add the calendar'}

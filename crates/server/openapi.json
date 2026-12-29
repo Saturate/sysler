@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sysler",
-    "description": "A planner for a household",
+    "description": "A planner for your own tasks and the ones you share",
     "license": {
       "name": ""
     },
