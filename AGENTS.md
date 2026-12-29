@@ -6,6 +6,7 @@
 - `crates/browser/`: `domain` compiled for the web app, and nothing else. No rules of its own.
 - `crates/server/`: REST, MCP, reminders, calendars and database.
 - `.github/`, `release/`, `.changeset/`: tests on every push, and versions made with changesetter.
+- `docs/`, `FEATURES.md`: for people. A change to what Sysler can do changes `FEATURES.md` too.
 - `images/`: container images of the server and the web app, and a setup to test them with.
 - `migrations/`: database changes. Never edit one that has been released.
 - `.sqlx/`: saved query checks, so the server builds without a database.
@@ -45,7 +46,7 @@ pnpm --dir web e2e
 
 The second one signs in through the local Rauthy, in Chromium and WebKit, with its own database.
 
-After changing `images/`, build both as the README shows and run `SYSLER_IMAGES=yes pnpm --dir web exec playwright test`.
+After changing `images/`, build both as `docs/running.md` shows and run `SYSLER_IMAGES=yes pnpm --dir web exec playwright test`.
 
 After changing the API, run `cargo run -p server openapi > crates/server/openapi.json`.
 

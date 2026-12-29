@@ -1,0 +1,62 @@
+# Using the API
+
+Every client uses the same API, described at `/openapi.json`. This is what the description does not tell you.
+
+## Sync
+
+`GET /v1/projects` lists what you can see. `GET /v1/projects/{project}/sync` gives a full copy and a `sequence`. Send that number back as `?after=` to get only what changed: `tasks` holds the new state of each changed task, and `removed` the IDs that are no longer in that project.
+
+- `is_snapshot` is true when the reply replaces everything you had for that project.
+- Delete your copy of a project that is no longer in the list.
+- Hide tasks that were trashed more than 30 days ago.
+
+## Boards
+
+Each project is one board with its own columns and labels. A task's `placement` holds its column and a `rank`. Ranks sort as plain text, so to drop a card between `a` and `b`, give it `am`.
+
+A board can have a done column (`set_done_column`). A card dragged into it is completed, and one dragged out is open again. Completing a task from anywhere moves its card there.
+
+Removing a column, a label or a member does not touch the tasks. Ignore a column, label or assignee that the project no longer has.
+
+## Reminders
+
+The server sends reminders through [ntfy](https://ntfy.sh), to the web app on your devices, or both, whether or not a client is open. `GET /v1/me/reminders`, or asking Claude, shows where yours go. Each device and ntfy gets a reminder once.
+
+**ntfy:** set `NTFY_URL` to the ntfy server, and `NTFY_TOKEN` if it needs one. The ntfy server sees task titles, project names and due dates. Everyone has a private topic: add the server and topic in the ntfy app. Anyone who knows a topic can read its reminders, so keep it to yourself. `PATCH /v1/me/reminders` with `{"ntfy": false}` turns it off for you.
+
+**The web app:** set `PUSH_KEY`, from `openssl rand -hex 32`, and `PUSH_CONTACT`, an `https://` or `mailto:` address where a push service can reach whoever runs the server. Google, Mozilla, Microsoft and Apple get to see that address, so the address of the site is a good choice. They carry the reminders to their browsers but cannot read them. The server sends to these four and nobody else. Browsers allow this over HTTPS or on `localhost` only. If `PUSH_KEY` changes, a device gets reminders again once the app has been opened on it.
+
+`PUT /v1/me/devices` takes the `endpoint` and `keys` of a browser's push subscription, and the `key` to subscribe with is under `app` in `GET /v1/me/reminders`. The address of a device is encrypted, never shown again, and removed when you sign out there or the push service says the device is gone.
+
+- `set_reminder` takes `minutes_before`, and `nag_every_minutes` to repeat until the task is done. A task without a time counts as due at 09:00, or the time its project has chosen (`set_whole_day_reminder_time`).
+- Assignees are reminded. For a task without any, the project decides (`set_unassigned_reminders`): `everyone` except viewers (the default), `whoever_set_it`, or `nobody`. If whoever set it has left the project, everyone is reminded.
+- Only a project's owners can change these two settings.
+- Completing, deleting or moving the task cancels the reminder.
+- If the server, ntfy or a push service was down, one reminder is sent afterwards, marked late.
+
+## Quick add
+
+`POST /v1/quick-add` turns a line of Danish or English into a proposal for a task. It saves nothing: show the proposal, then send it as ordinary actions.
+
+```
+{"text": "take out bins every monday 8:00 #home", "zone": "Europe/Copenhagen", "project": "<id>"}
+```
+
+- Dates: `tomorrow`, `on friday`, `in 3 days`, `31 january`, `d. 24/12`, `om en uge`. Times: `8:00`, `at 8`, `8pm`, `kl. 8.30`.
+- Repeats: `every other tuesday`, `every 3 months after completion`, `hver mandag og torsdag`, `den 1. i hver måned`.
+- `#label`, and `!high`, `!low` or `!høj`, `!lav`. A label has an `id` when the project has one by that name.
+- Anything else stays in the title, and `understood` lists the words that were used.
+
+## Calendars
+
+Add the private read-only link that Outlook.com or Fastmail gives you with `POST /v1/calendars`. A calendar is yours alone until you turn on `shared`, and then everyone with an account can see it. Only you can change or remove it.
+
+Anyone who has the link can read the calendar, so the server encrypts it with `CALENDAR_KEY` and never shows it again. If you lose the key, add the links again. If a link leaks, reset it where the calendar lives. A link you give to Claude stays in that conversation, so add it over REST if you would rather not share it.
+
+Each calendar is fetched when you add it and then every 15 minutes, over HTTPS only and never from an address inside your network. `updated_at` says how old the copy is. When a fetch fails, the last good copy stays and `problem` says why: `link_not_accepted`, for example, usually means the link was reset.
+
+`GET /v1/events?from=2027-01-01&to=2027-01-31&zone=Europe/Copenhagen` lists events for up to a year. `GET /v1/today?zone=Europe/Copenhagen` puts overdue tasks, tasks due and events in one reply. It has the tasks assigned to you or to nobody, and `date` asks for another day.
+
+- `ends` is the last day of a whole-day event, not the day after.
+- In a calendar you share, others see that an event marked private is there, without its title or place.
+- `incomplete` lists calendars that could not be shown in full, for example because they have not been fetched yet.
