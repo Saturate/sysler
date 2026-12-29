@@ -271,7 +271,9 @@ test('the other cards make room, and do not jump when the card is dropped', asyn
   await page.mouse.up()
   await expect(titlesIn(column(page, 'To do'))).toHaveText(['Wax', 'Paint', 'Sand'])
   const [neighbour, dropped] = await watched
-  expect(Math.max(...neighbour.map(({ y }) => Math.abs(y - second)))).toBeLessThan(2)
+  const strayed = neighbour.map(({ y }) => Math.round((y - second) * 10) / 10)
+  const trail = strayed.filter((offset, frame) => offset !== strayed[frame - 1]).join(', ')
+  expect(Math.max(...strayed.map(Math.abs)), `the neighbour stays put, and was off by ${trail}`).toBeLessThan(2)
   expect(Math.max(...dropped.map(({ y }) => y)), 'it does not go back to where it came from').toBeLessThan(second)
   expect(await topOf('Wax')).toBeCloseTo(first, 0)
   await expect(page.locator('[data-dnd-dragging], [data-dnd-placeholder]')).toHaveCount(0)
