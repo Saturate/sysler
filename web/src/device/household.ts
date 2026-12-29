@@ -23,7 +23,7 @@ export interface HouseholdState extends Visible {
   readonly link: Link
 }
 
-const LOOK_EVERY_MS = 15_000
+const LOOK_EVERY_MS = 5_000
 const EVENTS_KEPT_MS = 5 * 60_000
 const DAYS_OF_EVENTS = 7
 const EXCHANGE_LOCK = 'sysler-exchange'

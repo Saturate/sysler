@@ -397,3 +397,14 @@ test('a task opens from its card and goes back into it', async ({ page, request 
   await untilNothingMoves(page)
   expect(await page.locator('.name').evaluateAll((all) => all.map((one) => one.getAttribute('style') ?? '').join(''))).toBe('')
 })
+
+test('a task made somewhere else shows up by itself, within seconds', async ({ page, request }) => {
+  await signIn(page, 'allan')
+  const authorization = await bearerOf(page)
+  const board = await boardWith(request, authorization, ['Paint'])
+  await page.goto(`/#/board/${board.project}`)
+  await page.reload()
+  await expect(titlesIn(column(page, 'To do'))).toHaveText(['Paint'])
+  await submit(request, authorization, { type: 'set_title', task: board.task('Paint'), title: { seen: 'Paint', to: 'Paint the hall' } })
+  await expect(titlesIn(column(page, 'To do'))).toHaveText(['Paint the hall'], { timeout: 8000 })
+})
