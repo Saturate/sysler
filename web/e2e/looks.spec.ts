@@ -191,6 +191,23 @@ for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
   })
 }
 
+for (const [size, viewport] of Object.entries({ desk: DESK, 'smaller desk': { width: 1024, height: 768 }, phone: PHONE })) {
+  test(`the freesia keeps its size and place from screen to screen on a ${size}`, async ({ page, request }) => {
+    const { places } = await household(page, request)
+    await page.setViewportSize(viewport)
+    await wear(page, 'freesia light')
+    const seen = new Map<string, readonly number[]>()
+    for (const place of places.filter((one) => !one.startsWith('task/'))) {
+      await open(page, place)
+      const { x, y, width, height } = (await page.locator('.plant').boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+      seen.set(place.split('/')[0] ?? '', [x, y, width, height].map(Math.round))
+    }
+    const today = seen.get('') ?? []
+    expect(today[2]).toBeGreaterThan(100)
+    expect(Object.fromEntries(seen)).toEqual(Object.fromEntries([...seen.keys()].map((place) => [place, today])))
+  })
+}
+
 const SCREENS_TO_START_ON = {
   desk: DESK,
   phone: PHONE,
