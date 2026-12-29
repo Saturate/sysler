@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 - 2026-12-29
+
+A new start screen in each theme: a freesia that grows, or a clementine that fills up
+
+Reminder settings fit a phone when the text is large
+
+Sysler no longer calls itself a household planner, because it is for more than that
+
 ## 0.2.0 - 2026-12-28
 
 First release: projects, boards, repeats, reminders and calendars over REST, MCP and in the web app
