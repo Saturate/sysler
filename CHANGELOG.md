@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 - 2026-12-29
+
+The Freesia theme scrolls on a phone again, and so does a swipe that starts in the corner of a card
+
+Changes made by Claude, Hermes or someone else show up within about 5 seconds while the app is open
+
 ## 0.3.1 - 2026-12-29
 
 The freesia keeps its size and place when you go from one screen to another
