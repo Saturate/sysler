@@ -25,6 +25,7 @@ test('a card shows the picture of the one who does the task', async ({ page, req
   await openSettings(page)
   await page.getByRole('radio', { name: 'Clementine' }).check()
   await page.goto(`/#/board/${board.project}`)
+  await page.reload()
   const face = page.locator('.task', { hasText: 'Paint' }).locator('.face img')
   await expect(face).toBeVisible()
   await expect.poll(() => face.evaluate((image) => image instanceof HTMLImageElement && image.naturalWidth)).toBe(1)
