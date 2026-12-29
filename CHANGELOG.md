@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 - 2026-12-29
+
+People are shown by their name from the sign-in server, or one they pick under Settings, and never as a long ID
+
 ## 0.3.2 - 2026-12-29
 
 The Freesia theme scrolls on a phone again, and so does a swipe that starts in the corner of a card
