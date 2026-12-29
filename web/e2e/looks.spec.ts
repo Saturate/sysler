@@ -191,6 +191,75 @@ for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
   })
 }
 
+const SCREENS_TO_START_ON = {
+  desk: DESK,
+  phone: PHONE,
+  'small phone': { width: 320, height: 568 },
+  'phone on its side': { width: 844, height: 390 },
+}
+
+for (const [size, viewport] of Object.entries(SCREENS_TO_START_ON)) {
+  test(`the start screen can be read and used without scrolling on a ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    for (const look of LOOKS) {
+      await page.evaluate((chosen) => {
+        localStorage.setItem('sysler-look', chosen)
+      }, look)
+      await page.reload()
+      await expect(page.getByRole('heading', { name: 'Sysler' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Sign in' })).toBeInViewport({ ratio: 1 })
+      await page.evaluate(() => document.fonts.ready)
+      expect.soft(await hardToRead(page, LEAST_FOR_TEXT, LEAST_FOR_SHAPES), look).toEqual([])
+      const hidden = await page.locator('.app').evaluate((app) => [app.scrollWidth - app.clientWidth, app.scrollHeight - app.clientHeight])
+      expect.soft(hidden, `${look} needs no scrolling`).toEqual([0, 0])
+      const covered = await page.evaluate(() => {
+        const picture = document.querySelector('.picture')?.getBoundingClientRect()
+        const button = document.querySelector('.greeting button')?.getBoundingClientRect()
+        if (picture === undefined || button === undefined) return true
+        return button.right > picture.left && button.left < picture.right && button.bottom > picture.top && button.top < picture.bottom
+      })
+      expect.soft(covered, `${look}: the picture stays clear of the button`).toBe(false)
+    }
+  })
+}
+
+test('the freesia grows, and does not appear all at once', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  const shapes = await page.locator('.plant').evaluate((plant) => {
+    const [growing] = plant.getAnimations()
+    if (growing === undefined) return []
+    growing.pause()
+    return [0, 100, 200, 400].map((time) => {
+      growing.currentTime = time
+      return getComputedStyle(plant).clipPath
+    })
+  })
+  expect(new Set(shapes).size).toBe(4)
+})
+
+test('the start screen still works with text twice as large on a phone', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await page.goto('/')
+  for (const look of LOOKS) {
+    await page.evaluate((chosen) => {
+      localStorage.setItem('sysler-look', chosen)
+      document.documentElement.style.fontSize = ''
+    }, look)
+    await page.reload()
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    const button = page.getByRole('button', { name: 'Sign in' })
+    await button.scrollIntoViewIfNeeded()
+    await expect(button).toBeInViewport({ ratio: 1 })
+    const tooWide = await page.locator('.app').evaluate((app) => app.scrollWidth - app.clientWidth)
+    expect.soft(tooWide, look).toBeLessThanOrEqual(0)
+  }
+})
+
 test('the whole app works with a keyboard, and shows where you are', async ({ page, request, browserName }) => {
   const { task, title } = await household(page, request)
   const next = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'

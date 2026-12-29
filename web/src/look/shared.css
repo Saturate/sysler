@@ -40,13 +40,19 @@ a{color:inherit;text-decoration:none}
 .notice p{margin:0;flex:1 1 200px}
 .button{padding:8px 14px;border:1px solid var(--accent);border-radius:6px;background:var(--card)}
 .button.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.welcome{display:grid;place-content:center;gap:24px;padding:40px;min-height:100dvh}
+.welcome{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);min-width:0}
+.greeting{align-self:center;padding:32px 0 32px clamp(28px,8cqi,130px);position:relative;z-index:1}
+.greeting>p{max-width:19em;text-wrap:balance}
+.app .greeting .button.main{margin-top:20px;padding:12px 30px}
+.picture{position:relative;overflow:hidden;min-height:0}
 .choices{border:0;margin:26px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px}
 .choices legend{padding:0;margin-bottom:8px}
 .choices label{display:flex;gap:8px;align-items:center;min-height:32px}
 .choices input{accent-color:var(--accent);width:18px;height:18px;margin:0}
 .allday{padding-top:4px}
-.app.signed-out{display:block}
+.app.signed-out{display:grid;grid-template:minmax(100%,auto)/minmax(0,1fr);overflow:auto}
+.app.signed-out main{display:grid;padding:0}
+@container (max-width:640px){.welcome{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}.greeting{padding:max(44px,9dvh) 28px 24px}}
 .app h2.apart{margin-top:26px}
 .app .view.alone{grid-template-columns:minmax(0,1fr)}
 .tick:disabled{cursor:default;opacity:.55}

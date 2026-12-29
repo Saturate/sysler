@@ -5,6 +5,7 @@ import { RemindersStopped, useRenewedReminders } from './device/RemindersStopped
 import type { Session } from './session/session'
 import { Shell } from './screens/Shell'
 import { SignedIn } from './screens/SignedIn'
+import { StartScreen } from './screens/StartScreen'
 
 const LONGEST_GOODBYE_MS = 3000
 
@@ -65,19 +66,7 @@ export function App({ session, household: opened, reminders, problem: problemOnA
   if (household === undefined) {
     return (
       <Shell route={undefined} projects={[]}>
-        <div className="welcome">
-          {trouble}
-          {isSigningOut ? (
-            <p role="status">Signing out</p>
-          ) : (
-            <>
-              <h1>The household, in one place</h1>
-              <button type="button" className="button main" onClick={() => void signIn()}>
-                Sign in
-              </button>
-            </>
-          )}
-        </div>
+        <StartScreen notices={trouble} isSigningOut={isSigningOut} onSignIn={() => void signIn()} />
       </Shell>
     )
   }
