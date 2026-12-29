@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { type BrowserContext, expect, type Page, test, type Worker } from '@playwright/test'
 import { openSettings, signIn } from './people'
 
 async function pretendPushService(context: BrowserContext): Promise<void> {
@@ -48,6 +48,19 @@ function thisDevice(page: Page) {
   return page.getByRole('checkbox', { name: 'On this device' })
 }
 
+async function noteAcceptedReminders(worker: Worker): Promise<() => Promise<unknown>> {
+  await worker.evaluate(() => {
+    const accepted: unknown[] = []
+    Object.assign(globalThis, { accepted })
+    const show = Reflect.get(ServiceWorkerRegistration.prototype, 'showNotification')
+    ServiceWorkerRegistration.prototype.showNotification = async function (title, options) {
+      await show.call(this, title, options)
+      accepted.push({ title, body: options?.body, tag: options?.tag })
+    }
+  })
+  return () => worker.evaluate((): unknown => Reflect.get(globalThis, 'accepted'))
+}
+
 test.describe('in a browser that can show reminders', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium lets a test allow notifications')
 
@@ -70,7 +83,7 @@ test.describe('in a browser that can show reminders', () => {
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
   })
 
-  test('a reminder is shown while no page of the app is open', async ({ context, page }) => {
+  test('a reminder is shown while no page of the app is open, whatever other browsers on this machine do', async ({ context, page }) => {
     await context.grantPermissions(['notifications'])
     await page.goto('/')
     await page.evaluate(async () => {
@@ -78,6 +91,7 @@ test.describe('in a browser that can show reminders', () => {
     })
     const [worker] = context.serviceWorkers()
     if (worker === undefined) throw new Error('the app has no worker')
+    const acceptedReminders = await noteAcceptedReminders(worker)
     const elsewhere = await context.newPage()
     const browser = await context.newCDPSession(elsewhere)
     const registered = new Promise<string>((resolve) => {
@@ -93,15 +107,9 @@ test.describe('in a browser that can show reminders', () => {
     const task = crypto.randomUUID()
     const data = JSON.stringify({ title: 'Bins', body: 'Due Tue 5 Jan at 08:00\nHome', task })
     await browser.send('ServiceWorker.deliverPushMessage', { origin: 'http://localhost:5173', registrationId, data })
-    await expect(async () => {
-      const shown = await worker.evaluate(async () => {
-        const registration: unknown = Reflect.get(globalThis, 'registration')
-        if (!(registration instanceof ServiceWorkerRegistration)) return []
-        const notifications = await registration.getNotifications()
-        return notifications.map(({ title, body, tag }) => ({ title, body, tag }))
-      })
-      expect(shown).toEqual([{ title: 'Bins', body: 'Due Tue 5 Jan at 08:00\nHome', tag: task }])
-    }).toPass({ timeout: 5000 })
+    await expect
+      .poll(acceptedReminders)
+      .toEqual([{ title: 'Bins', body: 'Due Tue 5 Jan at 08:00\nHome', tag: task }])
   })
 
   test('the browser finds nothing that stops it from installing the app', async ({ context, page }) => {
