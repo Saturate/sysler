@@ -250,34 +250,62 @@ function placesOf(card: Locator): Promise<readonly { readonly x: number; readonl
   }, WATCHED_MS)
 }
 
-test('the other cards make room, and do not jump when the card is dropped', async ({ page, request }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await signIn(page, 'allan')
-  const board = await boardWith(request, await bearerOf(page), ['Paint', 'Sand', 'Wax'])
-  await page.goto(`/#/board/${board.project}`)
-  await page.reload()
-  const card = (title: string) =>
-    page.locator('.task:not([data-dnd-placeholder])').filter({ has: page.getByRole('link', { name: title, exact: true }) })
-  await expect(card('Wax')).toBeVisible()
-  await untilNothingMoves(page)
-  const topOf = async (title: string) => (await card(title).boundingBox())?.y ?? 0
-  const [first, second, third] = [await topOf('Paint'), await topOf('Sand'), await topOf('Wax')]
+async function updatesThatCanWait(page: Page): Promise<(lateMs: number) => Promise<void>> {
+  await page.addInitScript(() => {
+    const RealChannel = MessageChannel
+    window.MessageChannel = class extends RealChannel {
+      constructor() {
+        super()
+        const send = this.port2.postMessage.bind(this.port2)
+        this.port2.postMessage = (message: unknown) => {
+          const lateMs = Number(document.documentElement.dataset['lateMs'] ?? 0)
+          if (lateMs === 0) send(message)
+          else setTimeout(send, lateMs, message)
+        }
+      }
+    }
+  })
+  return (lateMs) =>
+    page.evaluate((ms) => {
+      document.documentElement.dataset['lateMs'] = String(ms)
+    }, lateMs)
+}
 
-  await pickUp(page, card('Wax'), card('Paint'))
-  await expect.poll(() => topOf('Paint')).toBeCloseTo(second, 0)
-  await expect.poll(() => topOf('Sand')).toBeCloseTo(third, 0)
+for (const { device, lateMs } of [
+  { device: 'a fast device', lateMs: 0 },
+  { device: 'a device too busy for updates that can wait', lateMs: 60 },
+]) {
+  test(`the other cards make room, and do not jump when the card is dropped on ${device}`, async ({ page, request }) => {
+    const delayUpdatesThatCanWait = await updatesThatCanWait(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await signIn(page, 'allan')
+    const board = await boardWith(request, await bearerOf(page), ['Paint', 'Sand', 'Wax'])
+    await page.goto(`/#/board/${board.project}`)
+    await page.reload()
+    const card = (title: string) =>
+      page.locator('.task:not([data-dnd-placeholder])').filter({ has: page.getByRole('link', { name: title, exact: true }) })
+    await expect(card('Wax')).toBeVisible()
+    await untilNothingMoves(page)
+    const topOf = async (title: string) => (await card(title).boundingBox())?.y ?? 0
+    const [first, second, third] = [await topOf('Paint'), await topOf('Sand'), await topOf('Wax')]
 
-  const watched = Promise.all([placesOf(card('Paint')), placesOf(card('Wax'))])
-  await page.mouse.up()
-  await expect(titlesIn(column(page, 'To do'))).toHaveText(['Wax', 'Paint', 'Sand'])
-  const [neighbour, dropped] = await watched
-  const strayed = neighbour.map(({ y }) => Math.round((y - second) * 10) / 10)
-  const trail = strayed.filter((offset, frame) => offset !== strayed[frame - 1]).join(', ')
-  expect(Math.max(...strayed.map(Math.abs)), `the neighbour stays put, and was off by ${trail}`).toBeLessThan(2)
-  expect(Math.max(...dropped.map(({ y }) => y)), 'it does not go back to where it came from').toBeLessThan(second)
-  expect(await topOf('Wax')).toBeCloseTo(first, 0)
-  await expect(page.locator('[data-dnd-dragging], [data-dnd-placeholder]')).toHaveCount(0)
-})
+    await pickUp(page, card('Wax'), card('Paint'))
+    await expect.poll(() => topOf('Paint')).toBeCloseTo(second, 0)
+    await expect.poll(() => topOf('Sand')).toBeCloseTo(third, 0)
+
+    const watched = Promise.all([placesOf(card('Paint')), placesOf(card('Wax'))])
+    await delayUpdatesThatCanWait(lateMs)
+    await page.mouse.up()
+    await expect(titlesIn(column(page, 'To do'))).toHaveText(['Wax', 'Paint', 'Sand'])
+    const [neighbour, dropped] = await watched
+    const strayed = neighbour.map(({ y }) => Math.round((y - second) * 10) / 10)
+    const trail = strayed.filter((offset, frame) => offset !== strayed[frame - 1]).join(', ')
+    expect(Math.max(...strayed.map(Math.abs)), `the neighbour stays put, and was off by ${trail}`).toBeLessThan(2)
+    expect(Math.max(...dropped.map(({ y }) => y)), 'it does not go back to where it came from').toBeLessThan(second)
+    expect(await topOf('Wax')).toBeCloseTo(first, 0)
+    await expect(page.locator('[data-dnd-dragging], [data-dnd-placeholder]')).toHaveCount(0)
+  })
+}
 
 test('a column moves with the mouse and with the keyboard', async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 800 })

@@ -1,6 +1,7 @@
 import { Accessibility, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom'
 import { DragDropProvider, useDraggable, useDragOperation, useDroppable } from '@dnd-kit/react'
 import { createContext, type CSSProperties, type ReactNode, type Ref, useContext, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { OnePlaceAtATime } from './arrowKeys'
 import { isSameOrder, type Order, shiftsFor, type Spot } from './makingRoom'
 import { overItsRestingPlace } from './restingPlace'
@@ -100,6 +101,11 @@ const UNORDERED: Order = []
 export function Dragging({ order = UNORDERED, onDrop, children }: ProviderProps) {
   const [size, setSize] = useState(NO_SIZE)
   const [letGo, setLetGo] = useState<LetGo>()
+  const letGoBeforeTheOrderChanges = (how: LetGo) => {
+    flushSync(() => {
+      setLetGo(how)
+    })
+  }
   return (
     <DragDropProvider
       sensors={sensors}
@@ -113,10 +119,10 @@ export function Dragging({ order = UNORDERED, onDrop, children }: ProviderProps)
         const { source, target } = event.operation
         const spot = spotOf(target?.data)
         if (event.canceled || source === null || spot === undefined || spot.before === String(source.id)) {
-          setLetGo('put back')
+          letGoBeforeTheOrderChanges('put back')
           return
         }
-        setLetGo({ in: order })
+        letGoBeforeTheOrderChanges({ in: order })
         const held = event.suspend()
         void onDrop(String(source.id), spot).finally(() => {
           held.resume()
