@@ -14,7 +14,7 @@
 
 ## Design rules
 
-- Data changes only through actions. REST, MCP and offline clients submit the same ones. Calendars, and a person's own settings (theme, where they get reminders), are the exception: actions are kept forever, and a calendar link or the address of a device must be removable. A theme belongs to no project.
+- Data changes only through actions. REST, MCP and offline clients submit the same ones. Calendars, and a person's own settings (name, theme, where they get reminders), are the exception: actions are kept forever, and a calendar link or the address of a device must be removable. A theme belongs to no project.
 - The client creates action IDs and item IDs. An action ID is applied once, and a repeat returns the first result.
 - Permissions are checked in `domain`, so REST and MCP cannot differ.
 - A project the caller cannot see looks the same as one that does not exist.

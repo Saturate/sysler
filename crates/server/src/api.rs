@@ -26,6 +26,7 @@ use crate::{
     events::Period,
     identity::{CalendarUser, Reader, Viewer, Writer},
     mcp::{self, Tools},
+    person_name::PersonName,
     push::NewDevice,
     reminder_channels::{
         AddedDevice, Channels, ReminderChannels, ReminderChannelsChange, ReminderChannelsView,
@@ -52,6 +53,7 @@ const MOST_SEARCH_RESULTS: usize = 100;
         search,
         read_me,
         pick_theme,
+        pick_name,
         read_reminder_channels,
         change_reminder_channels,
         add_device,
@@ -139,6 +141,14 @@ struct ThemeChoice {
     #[serde(deserialize_with = "Option::deserialize")]
     #[schema(required)]
     theme: Option<Theme>,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct NameChoice {
+    #[serde(deserialize_with = "Option::deserialize")]
+    #[schema(required)]
+    name: Option<PersonName>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -238,6 +248,7 @@ pub fn router(
         )
         .route("/v1/search", get(search))
         .route("/v1/me", get(read_me).patch(pick_theme))
+        .route("/v1/me/name", put(pick_name))
         .route(
             "/v1/me/reminders",
             get(read_reminder_channels).patch(change_reminder_channels),
@@ -412,6 +423,21 @@ async fn pick_theme(
     caller.check_may_write()?;
     let Json(ThemeChoice { theme }) = body?;
     store.pick_theme(caller.user, theme).await?;
+    Ok(Json(store.me(caller.user).await?))
+}
+
+#[utoipa::path(
+    put, path = "/v1/me/name", request_body = NameChoice,
+    responses((status = 200, body = Me), (status = "4XX", body = ErrorBody))
+)]
+async fn pick_name(
+    State(store): State<Store>,
+    Writer(caller): Writer,
+    body: Result<Json<NameChoice>, JsonRejection>,
+) -> Result<Json<Me>, ApiError> {
+    caller.check_may_write()?;
+    let Json(NameChoice { name }) = body?;
+    store.pick_name(caller.user, name.as_ref()).await?;
     Ok(Json(store.me(caller.user).await?))
 }
 

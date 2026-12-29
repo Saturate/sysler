@@ -4,7 +4,7 @@ mod common;
 
 use std::time::Duration;
 
-use axum::{body::Body, http::Request, http::StatusCode};
+use axum::{body::Body, http::Method, http::Request, http::StatusCode};
 use common::{
     issuer::{Signer, TestIssuer},
     *,
@@ -261,6 +261,94 @@ async fn the_same_person_keeps_their_id_even_with_a_new_email(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_client_that_does_not_know_the_email_does_not_erase_it(pool: PgPool) {
+    let api = Api::new(pool).await;
+    let claims = api.issuer.claims("allan");
+    let before = api
+        .get_with(&api.issuer.token(&claims), "/v1/me")
+        .await
+        .body;
+    assert_eq!(before["label"], "allan@example.test");
+    let without_email = without(without(claims, "email"), "email_verified");
+    let after = api
+        .get_with(&api.issuer.token(&without_email), "/v1/me")
+        .await
+        .body;
+    assert_eq!(after, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn somebody_without_a_name_is_not_shown_as_a_long_id(pool: PgPool) {
+    let api = Api::new(pool).await;
+    let claims = without(api.issuer.claims("9m75y7IelFAfm1TVnfKu3e5A"), "email");
+    let token = api.issuer.token(&claims);
+    let me = api.get_with(&token, "/v1/me").await.body;
+    assert_eq!(me["label"], "No name yet (9m75)");
+    let people = api.get_with(&token, "/v1/people").await.body;
+    let people = people.as_array().unwrap();
+    assert!(people.contains(&json!({
+        "id": me["id"], "kind": "person", "label": "No name yet (9m75)",
+    })));
+}
+
+const TINE: &str = "9m75y7IelFAfm1TVnfKu3e5A";
+
+async fn label_after_asking(api: &Api, token: &str) -> Value {
+    let asked = api.issuer.questions_about_people();
+    api.get_with(token, "/v1/me").await;
+    while api.issuer.questions_about_people() == asked {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    api.get_with(token, "/v1/me").await.body["label"].clone()
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_person_is_called_what_the_sign_in_server_calls_them(pool: PgPool) {
+    let api = Api::new(pool).await;
+    api.issuer
+        .answers_about(TINE, json!({"sub": TINE, "name": "Tine Hansen"}));
+    let from_hermes = without(api.issuer.claims(TINE), "email");
+    let token = api.issuer.token(&from_hermes);
+    assert_eq!(label_after_asking(&api, &token).await, "Tine Hansen");
+    for _ in 0..5 {
+        api.get_with(&token, "/v1/me").await;
+    }
+    assert_eq!(api.issuer.questions_about_people(), 1);
+
+    let picked = Some(json!({"name": "Tine"}));
+    let me = api
+        .call_with(&token, Method::PUT, "/v1/me/name", picked)
+        .await;
+    assert_eq!(me.body["label"], "Tine");
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_answer_about_somebody_else_or_an_unusable_name_is_ignored(pool: PgPool) {
+    let api = Api::new(pool).await;
+    for (subject, answer) in [
+        ("other", json!({"sub": "allan", "name": "Allan"})),
+        ("blank", json!({"sub": "blank", "name": " "})),
+        ("nameless", json!({"sub": "nameless"})),
+    ] {
+        api.issuer.answers_about(subject, answer);
+        let token = api.issuer.token(&api.issuer.claims(subject));
+        let label = label_after_asking(&api, &token).await;
+        assert_eq!(label, format!("{subject}@example.test"));
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn nobody_waits_for_their_name(pool: PgPool) {
+    let api = Api::new(pool).await;
+    assert_eq!(api.get(ALLAN, "/v1/me").await.status, StatusCode::OK);
+    api.issuer.stop_answering();
+    let token = api.issuer.token(&api.issuer.claims("newcomer"));
+    let reply = tokio::time::timeout(Duration::from_secs(2), api.get_with(&token, "/v1/me")).await;
+    assert_eq!(reply.unwrap().status, StatusCode::OK);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
 async fn taking_over_an_email_does_not_take_over_the_account(pool: PgPool) {
     let api = Api::new(pool).await;
     let allan = api.issuer.claims("allan");
@@ -382,7 +470,7 @@ async fn an_unverified_email_is_not_shown_as_the_person(pool: PgPool) {
             .get_with(&api.issuer.token(&unverified), "/v1/me")
             .await
             .body;
-        assert_eq!(me["label"], "impostor");
+        assert_eq!(me["label"], "No name yet (impo)");
     }
 }
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, kind, label, theme FROM users WHERE id = $1",
+  "query": "\n            SELECT id, kind, external_id, label, coalesce(name, full_name) AS name FROM users\n            ORDER BY coalesce(name, full_name, label), id\n            ",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,17 @@
       },
       {
         "ordinal": 2,
+        "name": "external_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "external_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "label",
         "type_info": "Text",
         "origin": {
@@ -37,28 +48,22 @@
         }
       },
       {
-        "ordinal": 3,
-        "name": "theme",
+        "ordinal": 4,
+        "name": "name",
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "theme"
-          }
-        }
+        "origin": "Expression"
       }
     ],
     "parameters": {
-      "Left": [
-        "Uuid"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
       false,
       false,
-      true
+      false,
+      null
     ]
   },
-  "hash": "b7a55bf960e5ad815b4529cb6a925af219ddabaa70e82a54ade4299c45a143fd"
+  "hash": "f5af6de525b31f365f59efe65b58bba70b51eae7c08ac151d709cb4ba31be45e"
 }

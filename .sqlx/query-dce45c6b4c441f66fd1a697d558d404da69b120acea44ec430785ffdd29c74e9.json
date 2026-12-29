@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            INSERT INTO users (issuer, kind, external_id, label) VALUES ($1, $2, $3, $4)\n            ON CONFLICT (issuer, kind, external_id) DO UPDATE SET label = excluded.label\n            RETURNING id\n            ",
+  "query": "\n            INSERT INTO users (issuer, kind, external_id, label) VALUES ($1, $2, $3, coalesce($4, $3))\n            ON CONFLICT (issuer, kind, external_id) DO UPDATE SET label = coalesce($4, users.label)\n            RETURNING id\n            ",
   "describe": {
     "columns": [
       {
@@ -27,5 +27,5 @@
       false
     ]
   },
-  "hash": "a71d439aba31f53071cb2cd7fbce0b6c85cc66910e2f1478afe28bda01f46317"
+  "hash": "dce45c6b4c441f66fd1a697d558d404da69b120acea44ec430785ffdd29c74e9"
 }

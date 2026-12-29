@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET full_name = $2 WHERE id = $1 AND full_name IS DISTINCT FROM $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "37d21da21ebc10e711c97a1ad544741a4f12c6284555da373e1bc5ceee20d6bc"
+}

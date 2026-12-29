@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{Identity, UserKind},
+    person_name::PersonName,
     theme::Theme,
 };
 pub use reminding::{Address, Channel, NewDeviceResult, Reminding};
@@ -24,6 +25,7 @@ use transfer::applied_to;
 pub use transfer::{Everything, ImportError};
 
 const ATTEMPTS: usize = 5;
+const SHOWN_OF_AN_ID: usize = 4;
 const ONE_POINT_IN_TIME: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
 
 #[derive(Clone)]
@@ -44,6 +46,34 @@ pub struct Person {
     #[schema(example = "person")]
     pub kind: String,
     pub label: String,
+}
+
+struct KnownPerson {
+    id: Uuid,
+    kind: String,
+    external_id: String,
+    label: String,
+    name: Option<String>,
+}
+
+impl From<KnownPerson> for Person {
+    fn from(known: KnownPerson) -> Self {
+        let is_only_an_id =
+            known.label == known.external_id && known.kind == kind_name(UserKind::Person);
+        let label = match known.name {
+            Some(name) => name,
+            None if is_only_an_id => {
+                let start: String = known.external_id.chars().take(SHOWN_OF_AN_ID).collect();
+                format!("No name yet ({start})")
+            }
+            None => known.label,
+        };
+        Self {
+            id: known.id.into(),
+            kind: known.kind,
+            label,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -127,20 +157,23 @@ impl Store {
         .fetch_optional(&self.pool)
         .await?;
         if let Some(user) = known
-            && user.label == identity.label
+            && identity
+                .email
+                .as_ref()
+                .is_none_or(|email| *email == user.label)
         {
             return Ok(UserId::from(user.id));
         }
         let id = sqlx::query_scalar!(
             r#"
-            INSERT INTO users (issuer, kind, external_id, label) VALUES ($1, $2, $3, $4)
-            ON CONFLICT (issuer, kind, external_id) DO UPDATE SET label = excluded.label
+            INSERT INTO users (issuer, kind, external_id, label) VALUES ($1, $2, $3, coalesce($4, $3))
+            ON CONFLICT (issuer, kind, external_id) DO UPDATE SET label = coalesce($4, users.label)
             RETURNING id
             "#,
             identity.issuer,
             kind,
             identity.external_id,
-            identity.label
+            identity.email
         )
         .fetch_one(&self.pool)
         .await?;
@@ -149,29 +182,60 @@ impl Store {
 
     pub async fn people(&self) -> Result<Vec<Person>, StoreError> {
         let people = sqlx::query_as!(
-            Person,
-            r#"SELECT id AS "id: Uuid", kind, label FROM users ORDER BY label, id"#
+            KnownPerson,
+            r#"
+            SELECT id, kind, external_id, label, coalesce(name, full_name) AS name FROM users
+            ORDER BY coalesce(name, full_name, label), id
+            "#
         )
         .fetch_all(&self.pool)
         .await?;
-        Ok(people)
+        Ok(people.into_iter().map(Person::from).collect())
     }
 
     pub async fn me(&self, user: UserId) -> Result<Me, StoreError> {
         let row = sqlx::query!(
-            "SELECT id, kind, label, theme FROM users WHERE id = $1",
+            "SELECT id, kind, external_id, label, coalesce(name, full_name) AS name, theme FROM users WHERE id = $1",
             user.as_uuid()
         )
         .fetch_one(&self.pool)
         .await?;
         Ok(Me {
-            person: Person {
-                id: row.id.into(),
+            person: Person::from(KnownPerson {
+                id: row.id,
                 kind: row.kind,
+                external_id: row.external_id,
                 label: row.label,
-            },
+                name: row.name,
+            }),
             theme: row.theme.as_deref().and_then(Theme::named),
         })
+    }
+
+    pub async fn keep_full_name(&self, user: UserId, name: &PersonName) -> Result<(), StoreError> {
+        sqlx::query!(
+            "UPDATE users SET full_name = $2 WHERE id = $1 AND full_name IS DISTINCT FROM $2",
+            user.as_uuid(),
+            name.as_str()
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn pick_name(
+        &self,
+        user: UserId,
+        name: Option<&PersonName>,
+    ) -> Result<(), StoreError> {
+        sqlx::query!(
+            "UPDATE users SET name = $2 WHERE id = $1",
+            user.as_uuid(),
+            name.map(PersonName::as_str)
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn pick_theme(&self, user: UserId, theme: Option<Theme>) -> Result<(), StoreError> {

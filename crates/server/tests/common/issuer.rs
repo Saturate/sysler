@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -6,8 +7,13 @@ use std::{
     time::Duration,
 };
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
-use jsonwebtoken::{Algorithm, EncodingKey, Header, encode, jwk::Jwk};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
+    routing::get,
+};
+use jsonwebtoken::{Algorithm, EncodingKey, Header, dangerous::insecure_decode, encode, jwk::Jwk};
 use serde_json::{Value, json};
 
 pub const AUDIENCE: &str = "sysler-web";
@@ -57,6 +63,8 @@ struct Served {
     is_down: AtomicBool,
     is_stuck: AtomicBool,
     key_requests: AtomicUsize,
+    people: Mutex<HashMap<String, Value>>,
+    questions_about_people: AtomicUsize,
 }
 
 impl TestIssuer {
@@ -71,10 +79,13 @@ impl TestIssuer {
             is_down: AtomicBool::new(false),
             is_stuck: AtomicBool::new(false),
             key_requests: AtomicUsize::new(0),
+            people: Mutex::default(),
+            questions_about_people: AtomicUsize::new(0),
         });
         let app = Router::new()
             .route("/auth/.well-known/openid-configuration", get(discovery))
             .route("/auth/certs", get(certificates))
+            .route("/auth/userinfo", get(person))
             .with_state(served.clone());
         tokio::spawn(async move { axum::serve(listener, app).await });
         Self {
@@ -94,6 +105,15 @@ impl TestIssuer {
 
     pub fn stop_answering(&self) {
         self.served.is_stuck.store(true, Ordering::SeqCst);
+    }
+
+    pub fn answers_about(&self, subject: &str, answer: Value) {
+        let mut people = self.served.people.lock().unwrap();
+        people.insert(subject.to_owned(), answer);
+    }
+
+    pub fn questions_about_people(&self) -> usize {
+        self.served.questions_about_people.load(Ordering::SeqCst)
     }
 
     pub fn key_requests(&self) -> usize {
@@ -116,7 +136,27 @@ impl TestIssuer {
 }
 
 async fn discovery(State(served): State<Arc<Served>>) -> Json<Value> {
-    Json(json!({"issuer": served.url, "jwks_uri": format!("{}certs", served.url)}))
+    Json(json!({
+        "issuer": served.url,
+        "jwks_uri": format!("{}certs", served.url),
+        "userinfo_endpoint": format!("{}userinfo", served.url),
+    }))
+}
+
+async fn person(
+    State(served): State<Arc<Served>>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, StatusCode> {
+    served.questions_about_people.fetch_add(1, Ordering::SeqCst);
+    if served.is_stuck.load(Ordering::SeqCst) {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    }
+    let header = headers.get(AUTHORIZATION).ok_or(StatusCode::UNAUTHORIZED)?;
+    let token = header.to_str().unwrap().strip_prefix("Bearer ").unwrap();
+    let claims = insecure_decode::<Value>(token).unwrap().claims;
+    let people = served.people.lock().unwrap();
+    let answer = people.get(claims["sub"].as_str().unwrap()).cloned();
+    answer.map(Json).ok_or(StatusCode::NOT_FOUND)
 }
 
 async fn certificates(State(served): State<Arc<Served>>) -> Result<Json<Value>, StatusCode> {

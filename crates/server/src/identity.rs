@@ -5,7 +5,7 @@ use axum::{
 use domain::{Action, UserId};
 
 use crate::{
-    auth::{AuthError, Authenticator},
+    auth::{AuthError, Authenticator, Identity},
     error::ApiError,
     store::Store,
 };
@@ -158,12 +158,35 @@ pub async fn sign_in(
         let missing = any_of.first().copied().unwrap_or(READ);
         return Err(ApiError::MissingScope(missing));
     }
+    let user = store.user_for(&identity).await?;
+    if authenticator.is_time_to_ask_the_name_of(&identity).await {
+        learn_name(authenticator, store, user, &identity, token);
+    }
     Ok(SignedIn {
-        user: store.user_for(&identity).await?,
+        user,
         may_write: identity.may(WRITE),
         may_share: identity.may(SHARE),
         may_use_calendars: identity.may(CALENDAR),
     })
+}
+
+fn learn_name(
+    authenticator: &Authenticator,
+    store: &Store,
+    user: UserId,
+    identity: &Identity,
+    token: &str,
+) {
+    let (authenticator, store) = (authenticator.clone(), store.clone());
+    let (identity, token) = (identity.clone(), token.to_owned());
+    tokio::spawn(async move {
+        let Some(name) = authenticator.full_name(&identity, &token).await else {
+            return;
+        };
+        if let Err(error) = store.keep_full_name(user, &name).await {
+            tracing::warn!(?error, "cannot keep the name of a person");
+        }
+    });
 }
 
 fn bearer_token(headers: &HeaderMap) -> Option<&str> {

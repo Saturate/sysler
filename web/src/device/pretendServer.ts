@@ -12,7 +12,7 @@ function isNewAction(value: unknown): value is NewAction {
 }
 
 export class PretendServer {
-  readonly me: Person
+  me: Person
   theme: Theme | null = null
   events: EventList = { calendars: [], events: [], incomplete: [] }
   readonly accepted = new Set<string>()
@@ -40,6 +40,9 @@ export class PretendServer {
       case '/v1/me':
         if (request.method === 'PATCH') this.#pickTheme(await request.json())
         return Response.json({ ...this.me, theme: this.theme })
+      case '/v1/me/name':
+        this.#pickName(await request.json())
+        return Response.json({ ...this.me, theme: this.theme })
       case '/v1/people':
         return Response.json([this.me])
       case '/v1/projects':
@@ -53,6 +56,11 @@ export class PretendServer {
       default:
         throw new Error(`nothing answers ${pathname}`)
     }
+  }
+
+  #pickName(body: unknown): void {
+    if (typeof body !== 'object' || body === null || !('name' in body)) throw new Error('no name was sent')
+    this.me = { ...this.me, label: String(body.name) }
   }
 
   #pickTheme(body: unknown): void {

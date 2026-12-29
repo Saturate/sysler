@@ -78,6 +78,8 @@ async fn export_wipe_and_import_gives_the_same_data(pool: PgPool) {
         .unwrap();
     let theme = Some(json!({"theme": "clementine"}));
     api.call(ALLAN, Method::PATCH, "/v1/me", theme).await;
+    let name = Some(json!({"name": "Tine"}));
+    api.call(PARTNER, Method::PUT, "/v1/me/name", name).await;
     let before = exported(&pool).await;
     let mut seen = Vec::new();
     for user in [ALLAN, PARTNER, STRANGER] {

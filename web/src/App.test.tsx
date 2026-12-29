@@ -215,6 +215,26 @@ it('shows the default of the installation until the person picks a theme, which 
   })
 })
 
+it('a person picks the name others see, and hears when it was not saved', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  await openSettings()
+  const field = () => screen.getByRole('textbox', { name: 'Your name' })
+  const type = (name: string) => {
+    fireEvent.change(field(), { target: { value: name } })
+    fireEvent.blur(field())
+  }
+  type('Tine')
+  await vi.waitFor(() => {
+    expect(server.me.label).toBe('Tine')
+    expect(field()).toHaveProperty('value', 'Tine')
+  })
+  isConnected = false
+  type('Tina')
+  await screen.findByText(/Your name was not saved/)
+  expect(server.me.label).toBe('Tine')
+})
+
 it('uses the theme the person picked on another device', async () => {
   server.theme = 'clementine'
   await show()

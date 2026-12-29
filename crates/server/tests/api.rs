@@ -312,6 +312,54 @@ async fn a_theme_belongs_to_the_person_who_picked_it(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
+async fn people_are_shown_by_the_name_they_picked(pool: PgPool) {
+    let api = shared_home(pool).await;
+    let call_me = async |name: Value| {
+        let choice = Some(json!({"name": name}));
+        api.call(PARTNER, Method::PUT, "/v1/me/name", choice).await
+    };
+    let seen_by_allan = async || {
+        let people = api.get(ALLAN, "/v1/people").await.body;
+        let people = people.as_array().unwrap().clone();
+        people
+            .into_iter()
+            .find(|person| person["id"] == uuid(PARTNER))
+            .unwrap()["label"]
+            .clone()
+    };
+    api.get(PARTNER, "/v1/me").await;
+    let before = seen_by_allan().await;
+    let named = call_me(json!("  Tine ")).await;
+    assert_eq!(named.status, StatusCode::OK, "{}", named.body);
+    assert_eq!(named.body["label"], "Tine");
+    assert_eq!(seen_by_allan().await, "Tine");
+    assert_eq!(api.get(PARTNER, "/v1/me").await.body, named.body);
+    for unusable in [json!(" "), json!("x".repeat(61)), json!("Ti\nne"), json!(7)] {
+        let refused = call_me(unusable).await;
+        assert!(refused.status.is_client_error());
+        assert_eq!(refused.body["error"], "invalid_request");
+    }
+    assert_eq!(seen_by_allan().await, "Tine");
+    call_me(Value::Null).await;
+    assert_eq!(seen_by_allan().await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn picking_a_name_needs_permission_to_write(pool: PgPool) {
+    let api = shared_home(pool).await;
+    for scope in ["sysler:read", "sysler:share"] {
+        let mut claims = api.issuer.claims(&uuid(ALLAN));
+        claims["scope"] = json!(scope);
+        let token = api.issuer.token(&claims);
+        let choice = Some(json!({"name": "Allan"}));
+        let refused = api
+            .call_with(&token, Method::PUT, "/v1/me/name", choice)
+            .await;
+        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{scope}");
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
 async fn picking_a_theme_needs_permission_to_write(pool: PgPool) {
     let api = shared_home(pool).await;
     for scope in ["sysler:read", "sysler:share"] {

@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     fmt,
     sync::Arc,
     time::{Duration, Instant},
@@ -11,10 +11,12 @@ use jsonwebtoken::{
     decode, decode_header,
     jwk::{Jwk, KeyAlgorithm},
 };
-use reqwest::{Client, Url, redirect::Policy};
+use reqwest::{Client, RequestBuilder, Url, redirect::Policy};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 use tokio::sync::{Mutex, MutexGuard, RwLock};
+
+use crate::person_name::PersonName;
 
 const CLOCK_SKEW_SECONDS: u64 = 30;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -64,6 +66,7 @@ pub struct Authenticator {
     http: Client,
     refresh: KeyRefresh,
     issuers: Arc<Vec<Issuer>>,
+    asked_for_names: Arc<Mutex<HashMap<(String, String), Instant>>>,
 }
 
 struct Issuer {
@@ -83,7 +86,7 @@ pub struct Identity {
     pub issuer: String,
     pub kind: UserKind,
     pub external_id: String,
-    pub label: String,
+    pub email: Option<String>,
     scopes: BTreeSet<String>,
 }
 
@@ -119,6 +122,13 @@ struct Claims {
 struct Discovery {
     issuer: String,
     jwks_uri: String,
+    userinfo_endpoint: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Userinfo {
+    sub: String,
+    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -241,6 +251,7 @@ impl Authenticator {
             http,
             refresh,
             issuers: Arc::new(issuers),
+            asked_for_names: Arc::default(),
         })
     }
 
@@ -324,17 +335,11 @@ impl Authenticator {
     }
 
     async fn fetch_keys(&self, issuer: &str) -> Result<Vec<Jwk>, FetchError> {
-        let base = issuer.trim_end_matches('/');
-        let discovery: Discovery = self
-            .fetch(&format!("{base}/.well-known/openid-configuration"))
-            .await?;
-        if discovery.issuer != issuer {
-            return Err(FetchError::OtherIssuer);
-        }
+        let discovery = self.discover(issuer).await?;
         if !Url::parse(&discovery.jwks_uri).is_ok_and(|url| is_private_to_us(&url)) {
             return Err(FetchError::NotHttps);
         }
-        let published: PublishedKeys = self.fetch(&discovery.jwks_uri).await?;
+        let published: PublishedKeys = answer_to(self.http.get(&discovery.jwks_uri)).await?;
         Ok(published
             .keys
             .into_iter()
@@ -342,15 +347,62 @@ impl Authenticator {
             .collect())
     }
 
-    async fn fetch<T: DeserializeOwned>(&self, url: &str) -> Result<T, reqwest::Error> {
-        self.http
-            .get(url)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await
+    async fn discover(&self, issuer: &str) -> Result<Discovery, FetchError> {
+        let base = issuer.trim_end_matches('/');
+        let page = format!("{base}/.well-known/openid-configuration");
+        let discovery: Discovery = answer_to(self.http.get(page)).await?;
+        if discovery.issuer != issuer {
+            return Err(FetchError::OtherIssuer);
+        }
+        Ok(discovery)
     }
+
+    pub async fn is_time_to_ask_the_name_of(&self, identity: &Identity) -> bool {
+        if identity.kind == UserKind::Script {
+            return false;
+        }
+        let person = (identity.issuer.clone(), identity.external_id.clone());
+        let mut asked = self.asked_for_names.lock().await;
+        let is_known = asked
+            .get(&person)
+            .is_some_and(|moment| moment.elapsed() < self.refresh.keep_for);
+        if !is_known {
+            asked.insert(person, Instant::now());
+        }
+        !is_known
+    }
+
+    pub async fn full_name(&self, identity: &Identity, token: &str) -> Option<PersonName> {
+        match self.fetch_full_name(identity, token).await {
+            Ok(name) => name,
+            Err(error) => {
+                tracing::warn!(%error, issuer = identity.issuer, "cannot fetch the name of a person");
+                None
+            }
+        }
+    }
+
+    async fn fetch_full_name(
+        &self,
+        identity: &Identity,
+        token: &str,
+    ) -> Result<Option<PersonName>, FetchError> {
+        let Some(endpoint) = self.discover(&identity.issuer).await?.userinfo_endpoint else {
+            return Ok(None);
+        };
+        if !Url::parse(&endpoint).is_ok_and(|url| is_private_to_us(&url)) {
+            return Err(FetchError::NotHttps);
+        }
+        let info: Userinfo = answer_to(self.http.get(endpoint).bearer_auth(token)).await?;
+        if info.sub != identity.external_id {
+            return Err(FetchError::OtherPerson);
+        }
+        Ok(info.name.and_then(|name| name.try_into().ok()))
+    }
+}
+
+async fn answer_to<T: DeserializeOwned>(request: RequestBuilder) -> Result<T, reqwest::Error> {
+    request.send().await?.error_for_status()?.json().await
 }
 
 fn is_signed_access_token(header: &Header) -> bool {
@@ -418,10 +470,7 @@ impl Identity {
         Some(Self {
             issuer: issuer.to_owned(),
             kind,
-            label: claims
-                .email
-                .filter(|_| claims.email_verified)
-                .unwrap_or_else(|| external_id.clone()),
+            email: claims.email.filter(|_| claims.email_verified),
             external_id,
             scopes: claims.scope.split(' ').map(str::to_owned).collect(),
         })
@@ -436,6 +485,7 @@ impl Identity {
 enum FetchError {
     Request(reqwest::Error),
     OtherIssuer,
+    OtherPerson,
     NotHttps,
 }
 
@@ -450,7 +500,8 @@ impl fmt::Display for FetchError {
         match self {
             Self::Request(error) => error.fmt(f),
             Self::OtherIssuer => f.write_str("the discovery document names another issuer"),
-            Self::NotHttps => f.write_str("the signing keys are not served over https"),
+            Self::OtherPerson => f.write_str("the answer is about another person"),
+            Self::NotHttps => f.write_str("the sign-in server gave an address without https"),
         }
     }
 }

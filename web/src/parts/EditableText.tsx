@@ -11,10 +11,11 @@ interface Props {
   readonly label: string
   readonly value: string
   readonly isDisabled?: boolean
+  readonly maxChars?: number
   readonly onSave: (edit: Edit) => void
 }
 
-export function EditableText({ label, value, isDisabled = false, onSave }: Props) {
+export function EditableText({ label, value, isDisabled = false, maxChars = MAX_CHARS, onSave }: Props) {
   const { draft, change, finish, drop } = useDraft<Edit>(({ seen, to }) => {
     const text = to.trim()
     if (text !== '' && text !== seen) onSave({ seen, to: text })
@@ -25,7 +26,7 @@ export function EditableText({ label, value, isDisabled = false, onSave }: Props
       <textarea
         className="text"
         rows={1}
-        maxLength={MAX_CHARS}
+        maxLength={maxChars}
         aria-label={label}
         value={shown}
         disabled={isDisabled}

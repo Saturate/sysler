@@ -111,7 +111,7 @@ async fn claude_creates_lists_and_completes_a_task(pool: PgPool) {
     let task = &created["task"];
     assert_eq!(task["project_name"], "Home");
     assert_eq!(task["label_names"], json!(["Urgent"]));
-    assert_eq!(task["assignee_names"], json!([uuid(PARTNER)]));
+    assert_eq!(task["assignee_names"], json!(["No name yet (0000)"]));
     assert_eq!(task["checklist"].as_array().unwrap().len(), 2);
     assert_eq!(task["notes"]["current"]["text"], "Under the sink");
     assert_eq!(task["repeat"]["rule"]["from"], "completion");

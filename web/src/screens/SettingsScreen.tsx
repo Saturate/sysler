@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { Household, HouseholdState } from '../device/household'
 import type { ReminderChannels } from '../device/reminderChannels'
 import type { Theme } from '../api/schema'
 import { chooseMode, type Mode, MODES, pickTheme, useLook } from '../look/look'
 import { THEMES } from '../look/themes'
+import { EditableText } from '../parts/EditableText'
 import { CalendarSettings } from './CalendarSettings'
 import { Page } from './Page'
 import { ReminderSettings } from './ReminderSettings'
 import { addressOf } from './route'
 
+const LONGEST_NAME = 60
 const THEME_NAMES: Record<Theme, string> = { freesia: 'Freesia', clementine: 'Clementine' }
 const MODE_NAMES: Record<Mode, string> = { device: 'Same as this device', light: 'Light', dark: 'Dark' }
 
@@ -26,6 +28,7 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
   return (
     <Page name="settings" title="Settings" notices={notices}>
       <h1>Settings</h1>
+      {state.me !== undefined && <YourName household={household} name={state.me.label} />}
       <Choices
         name="Theme"
         options={THEMES}
@@ -63,6 +66,32 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
         Sign out
       </button>
     </Page>
+  )
+}
+
+function YourName({ household, name }: { readonly household: Household; readonly name: string }) {
+  const [isInTrouble, setIsInTrouble] = useState(false)
+  return (
+    <section className="you" aria-label="Your name">
+      <h2 className="apart">Your name</h2>
+      <EditableText
+        label="Your name"
+        value={name}
+        maxChars={LONGEST_NAME}
+        onSave={({ to }) => {
+          household.rename(to).then(
+            () => {
+              setIsInTrouble(false)
+            },
+            () => {
+              setIsInTrouble(true)
+            },
+          )
+        }}
+      />
+      <p>This is what people you share a project with see. Click the name to change it.</p>
+      {isInTrouble && <p role="alert">Your name was not saved. Check your connection and try again.</p>}
+    </section>
   )
 }
 

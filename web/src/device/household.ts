@@ -155,6 +155,11 @@ export class Household {
     return this.#exchanging
   }
 
+  async rename(name: string): Promise<void> {
+    await dataOf(this.#api.PUT('/v1/me/name', { body: { name } }))
+    await this.exchange()
+  }
+
   async forgetRefused(id: string): Promise<void> {
     await this.#device.forgetRefused(id)
     this.#otherTabs.postMessage(null)

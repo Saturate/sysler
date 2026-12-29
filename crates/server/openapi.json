@@ -393,6 +393,42 @@
         }
       }
     },
+    "/v1/me/name": {
+      "put": {
+        "tags": [],
+        "operationId": "pick_name",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/reminders": {
       "get": {
         "tags": [],
@@ -2847,6 +2883,25 @@
         "maximum": 1440,
         "minimum": 5
       },
+      "NameChoice": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "NewAction": {
         "type": "object",
         "required": [
@@ -3027,6 +3082,12 @@
             "type": "string"
           }
         }
+      },
+      "PersonName": {
+        "type": "string",
+        "example": "Allan",
+        "maxLength": 60,
+        "minLength": 1
       },
       "Placement": {
         "type": "object",

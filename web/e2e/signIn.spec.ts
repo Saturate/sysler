@@ -81,7 +81,7 @@ test('signing out leaves nothing behind and the next person has to say who they 
   await page.getByRole('button', { name: 'Sign in' }).click()
   await fillInSignIn(page, 'partner')
   await openSettings(page)
-  await expect(page.getByText('You are signed in as')).toContainText(/partner/i)
+  await expect(page.getByText('You are signed in as')).toContainText('Partner Test', { timeout: 10_000 })
 })
 
 test('an answer to a sign-in that was not started here signs nobody in', async ({ page }) => {
