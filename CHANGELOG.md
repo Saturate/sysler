@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 - 2026-12-29
+
+The freesia keeps its size and place when you go from one screen to another
+
 ## 0.3.0 - 2026-12-29
 
 A new start screen in each theme: a freesia that grows, or a clementine that fills up
