@@ -1,36 +1,8 @@
 import { expect, type Page, test } from '@playwright/test'
-import { bearerOf, boardWith, signIn, submit } from './people'
+import { bearerOf, boardWith, everythingKeptBy, signIn, submit } from './people'
 
 const titlesOn = (page: Page, column: string) =>
   page.getByRole('region', { name: column, exact: true }).locator('.task > .body > .name')
-
-async function everythingKeptBy(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const kept: unknown[] = [Object.entries(localStorage), Object.entries(sessionStorage), location.href, document.documentElement.outerHTML]
-    for (const field of document.querySelectorAll('input')) kept.push(field.value)
-    const whenDone = <Result>(request: IDBRequest<Result>) =>
-      new Promise<Result>((resolve, reject) => {
-        request.onsuccess = () => {
-          resolve(request.result)
-        }
-        request.onerror = () => {
-          reject(new Error('the database could not be read'))
-        }
-      })
-    for (const { name } of await indexedDB.databases()) {
-      if (name === undefined) continue
-      const database = await whenDone(indexedDB.open(name))
-      for (const store of database.objectStoreNames) {
-        kept.push(await whenDone(database.transaction(store).objectStore(store).getAll()))
-      }
-      database.close()
-    }
-    for (const name of await caches.keys()) {
-      for (const { url } of await (await caches.open(name)).keys()) kept.push(url)
-    }
-    return JSON.stringify(kept)
-  })
-}
 
 test('a new project gets columns that can be changed', async ({ page }) => {
   await signIn(page, 'allan')

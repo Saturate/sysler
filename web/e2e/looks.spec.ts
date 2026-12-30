@@ -178,7 +178,10 @@ async function open(page: Page, place: string): Promise<void> {
   await page.goto(`/#/${place}`)
   await expect(page).toHaveTitle(TITLES[place.split('/')[0] ?? ''] ?? '')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  if (place === 'settings') await expect(page.getByText('subscribe to the topic')).toBeVisible()
+  if (place === 'settings') {
+    await expect(page.getByText('subscribe to the topic')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Make a password' })).toBeVisible()
+  }
 }
 
 for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {

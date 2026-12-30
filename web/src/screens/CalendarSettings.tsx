@@ -1,9 +1,9 @@
 import { type SubmitEvent, useCallback, useEffect, useState } from 'react'
-import { RequestRefused } from '../api/client'
 import type { CalendarView, Problem } from '../api/schema'
 import type { CalendarLinks } from '../device/calendarLinks'
 import type { HouseholdState } from '../device/household'
 import { Confirm } from '../parts/Confirm'
+import { reasonOf } from './reasonOf'
 
 const PROBLEMS: Record<Problem, string> = {
   link_unreadable: 'The saved link can no longer be read. Paste it again.',
@@ -22,11 +22,6 @@ const MAX_NAME = 500
 interface Props {
   readonly links: CalendarLinks
   readonly state: HouseholdState
-}
-
-function reasonOf(error: unknown): string {
-  if (error instanceof RequestRefused) return `That was not done: ${error.message}.`
-  return 'That needs a connection. Try again when you are online.'
 }
 
 export function CalendarSettings({ links, state }: Props) {

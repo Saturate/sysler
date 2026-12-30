@@ -63,7 +63,7 @@ Checked on 2026-12-29 by reading documentation, source code and issues. We did n
 | Reminders that nag until it is done | ✅ | 🟡 | 🟡 | 🟡 | ❔ | ❔ | 🟡 |
 | Shows your other calendars | ✅ | ❌ | ✅ | ❌ | 🟡 | ➖ | 🟡 |
 | Two-way calendar sync | ❌ | 🟡 | 🟡 | ❌ | ✅ | ➖ | 🟡 |
-| CalDAV server for calendar apps | ❌ | ✅ | ❌ | ➖ | ➖ | ➖ | ❔ |
+| CalDAV server for calendar apps | 🟡 | ✅ | ❌ | ➖ | ➖ | ➖ | ❔ |
 | Calendar link with your tasks (ICS) | ❌ | ❌ | ➖ | ✅ | ➖ | ➖ | ✅ |
 
 ## Connections and data
@@ -155,7 +155,7 @@ Nothing here is promised. Numbers are 👍 on the linked issue in another projec
 
 **Planned**
 
-- Sysler as a CalDAV server, so your tasks show up in the calendar app you already use ([27 👍](https://github.com/super-productivity/super-productivity/issues/2719) for something similar)
+- Move, rename and add tasks from your calendar app. Today it can only show them ([27 👍](https://github.com/super-productivity/super-productivity/issues/2719) for something similar)
 
 **Ideas**
 

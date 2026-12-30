@@ -47,7 +47,19 @@ The server sends reminders through [ntfy](https://ntfy.sh), to the web app on yo
 - `#label`, and `!high`, `!low` or `!høj`, `!lav`. A label has an `id` when the project has one by that name.
 - Anything else stays in the title, and `understood` lists the words that were used.
 
-## Calendars
+## Calendar apps
+
+Fastmail, Apple Calendar, DAVx⁵ on Android and other apps that support CalDAV can show your tasks. Make a password for the app under Settings, then add a CalDAV account in the app with the address `https://your-sysler/dav/` and the username and password you got.
+
+- Every project is a calendar, and every open task with a date is an event in it. A task with a time lasts half an hour, and one without lasts the whole day.
+- A task that repeats shows its next time only. Finished tasks leave the calendar.
+- The app cannot change anything yet.
+- The password opens the calendars and nothing else. It is shown once, and removing it stops the app at once.
+- After ten wrong passwords in a row, wait a minute.
+
+`GET`, `POST` and `DELETE /v1/app-passwords` do the same as Settings. Making one takes `sysler:read`, `sysler:write` and `sysler:calendar`. Claude has no tool for it, because the password would stay in the conversation.
+
+## Your other calendars
 
 Add the private read-only link that Outlook.com or Fastmail gives you with `POST /v1/calendars`. A calendar is yours alone until you turn on `shared`, and then everyone with an account can see it. Only you can change or remove it.
 

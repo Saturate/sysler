@@ -59,7 +59,8 @@ function appFilesForTheWorker(): Plugin {
 const issuer = process.env['SYSLER_ISSUER'] ?? LOCAL_ISSUER
 const theme = process.env['SYSLER_THEME'] ?? THEMES[0]
 if (themeNamed(theme) === undefined) throw new Error(`SYSLER_THEME must be one of: ${THEMES.join(', ')}`)
-const toServer = { '/v1': process.env['SYSLER_SERVER'] ?? LOCAL_SERVER }
+const server = process.env['SYSLER_SERVER'] ?? LOCAL_SERVER
+const toServer = { '/v1': server, '/dav': server, '/.well-known/caldav': server }
 
 export default defineConfig({
   plugins: [react(), contentSecurityPolicy(issuer), appFilesForTheWorker()],

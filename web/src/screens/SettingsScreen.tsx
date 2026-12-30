@@ -5,6 +5,7 @@ import type { Theme } from '../api/schema'
 import { chooseMode, type Mode, MODES, pickTheme, useLook } from '../look/look'
 import { THEMES } from '../look/themes'
 import { EditableText } from '../parts/EditableText'
+import { CalendarAppSettings } from './CalendarAppSettings'
 import { CalendarSettings } from './CalendarSettings'
 import { Page } from './Page'
 import { ReminderSettings } from './ReminderSettings'
@@ -49,6 +50,7 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
       <p>Your theme is the same on all your devices. Light or dark is for this one.</p>
       <ReminderSettings reminders={reminders} />
       <CalendarSettings links={household.calendars} state={state} />
+      <CalendarAppSettings appPasswords={household.appPasswords} />
       <h2 className="apart">Tasks and projects</h2>
       <ul className="links">
         <li>

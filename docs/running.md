@@ -48,13 +48,15 @@ docker build -f images/Dockerfile --target web -t sysler-web \
 
 The address of the sign-in server is built into the app, so a different one needs a new build. `SYSLER_CLIENT_ID` and `SYSLER_THEME` work the same way.
 
-Both listen on port 8080 and run without root on a read-only disk. The web app needs a writable `/tmp`. Put them on one address over HTTPS: `/v1/`, `/mcp` and `/.well-known/` go to the server, the rest to the app. `images/gateway.conf` does this for the tests.
+Both listen on port 8080 and run without root on a read-only disk. The web app needs a writable `/tmp`. Put them on one address over HTTPS: `/v1/`, `/dav/`, `/mcp` and `/.well-known/` go to the server, the rest to the app. `images/gateway.conf` does this for the tests.
 
 The server changes the database when it starts, and an older version may not work afterwards. Take a backup before you update.
 
+Calendar apps use the methods `PROPFIND`, `PROPPATCH` and `REPORT` on `/dav/`. A firewall in front of Sysler has to let them through there.
+
 ## Sign in
 
-Sysler stores no passwords. Every request needs an access token from a sign-in server listed in `TRUSTED_ISSUERS`, with the permission for what it does:
+People never have a password in Sysler. The only ones it makes are for [calendar apps](api.md#calendar-apps), and it keeps a hash of those. Every other request needs an access token from a sign-in server listed in `TRUSTED_ISSUERS`, with the permission for what it does:
 
 - `sysler:read`: see your projects and tasks
 - `sysler:write`: change projects, boards and tasks

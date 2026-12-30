@@ -4,6 +4,7 @@ import { type Day, type DueNow, Planner, type QuickAddReply, type Visible } from
 import { SignInNeeded } from '../session/session'
 import type { Device, RefusedChange, SavedEvents } from './device'
 import { addDays, dayIn } from '../parts/dates'
+import { AppPasswords } from './appPasswords'
 import { CalendarLinks } from './calendarLinks'
 import { exchange, type PersonalTheme } from './exchange'
 
@@ -58,6 +59,7 @@ function linkAfter(error: unknown): Link {
 export class Household {
   readonly #api: Api
   readonly #device: Device
+  readonly appPasswords: AppPasswords
   readonly calendars: CalendarLinks
   readonly #zone: string
   readonly #themes: PersonalTheme
@@ -76,6 +78,7 @@ export class Household {
     this.#device = device
     this.#zone = zone
     this.#themes = themes
+    this.appPasswords = new AppPasswords(api)
     this.calendars = new CalendarLinks(api, () => this.readCalendars(0))
     this.#otherTabs.onmessage = () => {
       void this.#reload().catch(() => undefined)

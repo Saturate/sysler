@@ -8,7 +8,7 @@ export function longDate(date: string): string {
   )
 }
 
-function shortDate(date: string): string {
+export function shortDate(date: string): string {
   return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
     new Date(`${date}T00:00:00Z`),
   )
