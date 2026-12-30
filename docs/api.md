@@ -59,6 +59,7 @@ Fastmail, Apple Calendar, DAVx⁵ on Android and other apps that support CalDAV 
 
 - Every project is a calendar, in the colour it has in the web app. Choose which ones your apps show under Settings.
 - In a project, every open task with a date is an event. A task with a time lasts half an hour, and one without lasts the whole day.
+- An unfinished task from an earlier day is shown as a whole-day event on today, and follows along until it is done. Its real date stays the same until you move the event to another day or give it a time. Turn this off under Settings to keep such tasks on the day they were due.
 - A task that repeats shows its next time only. Finished tasks leave the calendar.
 - Add an event and it becomes a task in that project. A whole-day event, or one with a time in UTC, takes the time zone most of your dated tasks use.
 - Move an event to change the task's date and time, and edit its title to rename the task. The length is always Sysler's own, so stretching an event does nothing.
@@ -68,7 +69,7 @@ Fastmail, Apple Calendar, DAVx⁵ on Android and other apps that support CalDAV 
 - The password opens the calendars and nothing else. It is shown once, and removing it stops the app at once.
 - After ten wrong passwords in a row, further wrong ones have to wait a minute. The right one always works.
 
-`GET`, `POST` and `DELETE /v1/app-passwords` do the same as Settings, and so do `GET /v1/app-projects` and `PUT /v1/app-projects/{project}` with `{"is_shown": false}`. Making a password takes `sysler:read`, `sysler:write` and `sysler:calendar`. Claude has no tool for it, because the password would stay in the conversation.
+`GET`, `POST` and `DELETE /v1/app-passwords` do the same as Settings, and so do `GET /v1/app-projects` and `PUT /v1/app-projects/{project}` with `{"is_shown": false}`, and `GET` and `PUT /v1/app-settings` with `{"overdue_is_shown_today": false}`. Making a password takes `sysler:read`, `sysler:write` and `sysler:calendar`. Claude has no tool for it, because the password would stay in the conversation.
 
 ## Your other calendars
 

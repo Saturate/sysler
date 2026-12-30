@@ -142,6 +142,10 @@ msgstr "en påmindelse kræver en frist"
 msgid "a repeating task needs a due date"
 msgstr "en opgave, der gentages, kræver en frist"
 
+#: src/screens/CalendarAppSettings.tsx
+msgid "A task from an earlier day follows along until it is done. Its real date stays the same."
+msgstr "En opgave fra en tidligere dag følger med, indtil den er klaret. Dens rigtige dato ændres ikke."
+
 #: src/screens/ProjectScreen.tsx
 msgid "A task is done when it is in"
 msgstr "En opgave er færdig, når den ligger i"
@@ -998,8 +1002,8 @@ msgid "Search titles, notes, checklists and labels"
 msgstr "Søg i titler, noter, tjeklister og etiketter"
 
 #: src/screens/CalendarAppSettings.tsx
-msgid "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a calendar. The app can show your tasks, but not change them."
-msgstr "Se opgaver med en dato i Fastmail, Apple Kalender eller en anden app, der understøtter CalDAV. Hvert projekt er en kalender. Appen kan vise dine opgaver, men ikke ændre dem."
+msgid "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV, and add, move and rename them there. Each project is a calendar."
+msgstr "Se opgaver med en dato i Fastmail, Apple Kalender eller en anden app, der understøtter CalDAV, og tilføj, flyt og omdøb dem der. Hvert projekt er en kalender."
 
 #: src/parts/TaskRow.tsx
 msgid "Select {title}"
@@ -1029,6 +1033,10 @@ msgstr "Delt af en anden"
 #: src/screens/BoardScreen.tsx
 msgid "Show all {count} that are done"
 msgstr "Vis alle {count} færdige"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Show unfinished tasks on today"
+msgstr "Vis uafsluttede opgaver på dagen i dag"
 
 #: src/screens/StartScreen.tsx
 msgid "Sign in"

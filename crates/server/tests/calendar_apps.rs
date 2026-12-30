@@ -61,12 +61,26 @@ fn due(task: u128, seen: Value, date: &str, time: Option<&str>) -> Value {
 }
 
 async fn app_of(api: &Api, user: u128) -> App {
+    show_overdue_today(api, user, false).await;
+    app_with_defaults(api, user).await
+}
+
+async fn app_with_defaults(api: &Api, user: u128) -> App {
     let new = json!({"id": uuid(0x700 + user), "name": "Calendar"});
     let path = "/v1/app-passwords";
     App::of(
         &api.call(user, axum::http::Method::POST, path, Some(new))
             .await,
     )
+}
+
+async fn show_overdue_today(api: &Api, user: u128, is_shown: bool) {
+    let wanted = json!({"overdue_is_shown_today": is_shown});
+    let path = "/v1/app-settings";
+    let put = axum::http::Method::PUT;
+    let reply = api.call(user, put, path, Some(wanted.clone())).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    assert_eq!(api.get(user, path).await.body, wanted);
 }
 
 async fn home_with_a_dated_task(pool: PgPool) -> (Api, App) {
@@ -450,7 +464,7 @@ async fn a_hidden_project_looks_the_same_as_one_that_does_not_exist(pool: PgPool
         ("REPORT", changes_after("")),
         (
             "REPORT",
-            changes_after(&format!("urn:sysler:2:{}:1", uuid(PRIVATE))),
+            changes_after(&format!("urn:sysler:2:{}:0:1", uuid(PRIVATE))),
         ),
         ("PUT", String::new()),
         ("DELETE", String::new()),
@@ -1420,4 +1434,167 @@ async fn an_event_that_could_not_be_shown_again_is_refused(pool: PgPool) {
     let moved = event(PLANTS, &too_late);
     let saved = app.save(&api, &entry(HOME, PLANTS), None, &moved).await;
     assert_eq!(saved.status, StatusCode::FORBIDDEN);
+}
+
+const COPENHAGEN: &str = "Europe/Copenhagen";
+const A_DAY: i64 = 24 * 60 * 60;
+
+fn today() -> jiff::civil::Date {
+    jiff::Timestamp::now().in_tz(COPENHAGEN).unwrap().date()
+}
+
+fn starts_on(day: jiff::civil::Date) -> String {
+    format!("DTSTART;VALUE=DATE:{}\r\n", day.strftime("%Y%m%d"))
+}
+
+async fn home_with_an_overdue_task(pool: PgPool) -> (Api, App) {
+    let api = shared_home(pool).await;
+    let long_ago = due(PLANTS, Value::Null, "2026-12-01", Some("08:30:00"));
+    api.must(ALLAN, 10, long_ago).await;
+    let app = app_with_defaults(&api, ALLAN).await;
+    (api, app)
+}
+
+async fn file_of_plants(api: &Api, app: &App) -> String {
+    let reply = app.get(api, &entry(HOME, PLANTS)).await;
+    reply.body.as_str().unwrap().to_owned()
+}
+
+async fn token_of_home(api: &Api, app: &App) -> String {
+    let place = calendar(HOME);
+    app.found(api, "PROPFIND", &place, 0, WHAT_CALENDARS)
+        .await
+        .of(&place)
+        .text("sync-token")
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_unfinished_task_from_an_earlier_day_is_shown_today_and_keeps_its_date(pool: PgPool) {
+    let (api, app) = home_with_an_overdue_task(pool).await;
+    let file = file_of_plants(&api, &app).await;
+    assert!(file.contains(&starts_on(today())), "{file}");
+    assert_eq!(
+        plants(&api).await["due"],
+        at("2026-12-01", Some("08:30:00"))
+    );
+    let everything = app
+        .found(&api, "REPORT", &calendar(HOME), 1, EVERY_EVENT)
+        .await;
+    let listed = everything.of(&entry(HOME, PLANTS)).text("calendar-data");
+    assert_eq!(listed, file);
+
+    show_overdue_today(&api, ALLAN, false).await;
+    let file = file_of_plants(&api, &app).await;
+    assert!(file.contains("DTSTART:20261201T073000Z\r\n"), "{file}");
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_task_due_today_or_later_stays_where_it_is(pool: PgPool) {
+    let (api, app) = home_with_an_overdue_task(pool).await;
+    let mut seen = at("2026-12-01", Some("08:30:00"));
+    for (action, day) in [(20, today()), (21, today().tomorrow().unwrap())] {
+        let date = day.to_string();
+        api.must(ALLAN, action, due(PLANTS, seen, &date, None))
+            .await;
+        seen = at(&date, None);
+        let file = file_of_plants(&api, &app).await;
+        assert!(file.contains(&starts_on(day)), "{file}");
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn renaming_an_overdue_event_does_not_move_the_due_date(pool: PgPool) {
+    let (api, app) = home_with_an_overdue_task(pool).await;
+    let place = entry(HOME, PLANTS);
+    let file = file_of_plants(&api, &app).await;
+    let renamed = file.replace("Water plants", "Water the ferns");
+    let saved = app.save(&api, &place, None, &renamed).await;
+    assert_eq!(saved.status, StatusCode::NO_CONTENT, "{}", saved.body);
+    let task = plants(&api).await;
+    assert_eq!(task["title"], "Water the ferns");
+    assert_eq!(task["due"], at("2026-12-01", Some("08:30:00")));
+
+    let tomorrow = today().tomorrow().unwrap();
+    let moved = renamed.replace(&starts_on(today()), &starts_on(tomorrow));
+    let saved = app.save(&api, &place, None, &moved).await;
+    assert_eq!(saved.status, StatusCode::NO_CONTENT, "{}", saved.body);
+    assert_eq!(plants(&api).await["due"], at(&tomorrow.to_string(), None));
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_hears_of_overdue_tasks_on_a_new_day_and_only_once(pool: PgPool) {
+    let (api, app) = home_with_an_overdue_task(pool).await;
+    let far = json!({"date": "2099-01-01", "time": null, "zone": COPENHAGEN});
+    api.must(ALLAN, 20, create_task(HOME, 0x201, "Later")).await;
+    let later = json!({
+        "type": "set_due", "task": uuid(0x201), "applies_to": "this_occurrence",
+        "due": {"seen": null, "to": far},
+    });
+    api.must(ALLAN, 21, later).await;
+    let token = token_of_home(&api, &app).await;
+    assert_eq!(token, token_of_home(&api, &app).await);
+
+    let start = format!("urn:sysler:2:{}:", uuid(HOME));
+    let rest = token.strip_prefix(&start).unwrap();
+    let (midnight, sequence) = rest.split_once(':').unwrap();
+    let midnight: i64 = midnight.parse().unwrap();
+    let from_yesterday = format!("{start}{}:{sequence}", midnight - A_DAY);
+    let from_before_it_was_overdue = format!("{start}0:{sequence}");
+    for old in [&from_yesterday, &from_before_it_was_overdue] {
+        let changed = app
+            .found(&api, "REPORT", &calendar(HOME), 0, &changes_after(old))
+            .await;
+        assert_eq!(changed.hrefs(), [entry(HOME, PLANTS)], "{old}");
+        assert_eq!(changed.sync_token(), token);
+    }
+    let nothing_new = app
+        .found(&api, "REPORT", &calendar(HOME), 0, &changes_after(&token))
+        .await;
+    assert!(nothing_new.hrefs().is_empty());
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_hears_when_the_person_changes_where_overdue_tasks_are_shown(pool: PgPool) {
+    let (api, app) = home_with_an_overdue_task(pool).await;
+    for is_shown_today in [false, true] {
+        let token = token_of_home(&api, &app).await;
+        show_overdue_today(&api, ALLAN, is_shown_today).await;
+        assert_ne!(token, token_of_home(&api, &app).await);
+        let changed = app
+            .found(&api, "REPORT", &calendar(HOME), 0, &changes_after(&token))
+            .await;
+        assert_eq!(changed.hrefs(), [entry(HOME, PLANTS)]);
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn where_overdue_tasks_are_shown_is_up_to_each_person(pool: PgPool) {
+    let (api, app) = home_with_an_overdue_task(pool).await;
+    show_overdue_today(&api, PARTNER, false).await;
+    let file = file_of_plants(&api, &app).await;
+    assert!(file.contains(&starts_on(today())), "{file}");
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_that_still_has_the_file_from_an_earlier_day_does_not_move_the_due_date(
+    pool: PgPool,
+) {
+    let (api, app) = home_with_an_overdue_task(pool).await;
+    let place = entry(HOME, PLANTS);
+    let file = file_of_plants(&api, &app).await;
+    let yesterday = today().yesterday().unwrap();
+    let real_start = "DTSTART:20261201T073000Z\r\n";
+    for (start, title) in [
+        (starts_on(yesterday), "Water the ferns"),
+        (real_start.to_owned(), "Water the roses"),
+    ] {
+        let from_before = file
+            .replace("Water plants", title)
+            .replace(&starts_on(today()), &start);
+        let saved = app.save(&api, &place, None, &from_before).await;
+        assert_eq!(saved.status, StatusCode::NO_CONTENT, "{}", saved.body);
+        let task = plants(&api).await;
+        assert_eq!(task["title"], title);
+        assert_eq!(task["due"], at("2026-12-01", Some("08:30:00")));
+    }
 }

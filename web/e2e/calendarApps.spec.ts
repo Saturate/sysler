@@ -53,3 +53,23 @@ test('a calendar app opens with a password that is shown once and stops when it 
   await expect(app).toHaveCount(0)
   expect((await open()).status()).toBe(401)
 })
+
+test('a person chooses whether calendar apps show unfinished tasks on today', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'every browser signs in as the same person, who has one such choice')
+  await signIn(page, 'allan')
+  await page.goto('/#/settings')
+  const name = `Phone ${crypto.randomUUID().slice(0, 4)}`
+  const apps = page.getByRole('region', { name: 'Calendar apps' })
+  await apps.getByLabel('Which app').fill(name)
+  await apps.getByRole('button', { name: 'Make a password' }).click()
+  await apps.getByRole('button', { name: 'I have added it' }).click()
+
+  const overdue = apps.getByRole('checkbox', { name: 'Show unfinished tasks on today' })
+  await expect(overdue).toBeChecked()
+  await overdue.click()
+  await expect(overdue).not.toBeChecked()
+  await page.reload()
+  await expect(overdue).not.toBeChecked()
+  await overdue.click()
+  await expect(overdue).toBeChecked()
+})

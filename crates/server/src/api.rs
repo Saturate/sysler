@@ -80,6 +80,8 @@ const MOST_SEARCH_RESULTS: usize = 100;
         remove_app_password,
         list_app_projects,
         change_app_project,
+        read_app_settings,
+        change_app_settings,
         list_events,
         show_today,
         read_quick_add,
@@ -215,6 +217,12 @@ struct AppProject {
     is_shown: bool,
 }
 
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct AppSettings {
+    overdue_is_shown_today: bool,
+}
+
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct AppProjectChoice {
@@ -308,6 +316,10 @@ pub fn router(
             get(list_app_passwords).post(make_app_password),
         )
         .route("/v1/app-passwords/{app}", delete(remove_app_password))
+        .route(
+            "/v1/app-settings",
+            get(read_app_settings).put(change_app_settings),
+        )
         .route("/v1/app-projects", get(list_app_projects))
         .route("/v1/app-projects/{project}", put(change_app_project))
         .route("/v1/events", get(list_events))
@@ -682,6 +694,36 @@ async fn remove_app_password(
     let Path(app) = app?;
     app_passwords.remove(caller.user, app).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    get, path = "/v1/app-settings",
+    responses((status = 200, body = AppSettings), (status = "4XX", body = ErrorBody))
+)]
+async fn read_app_settings(
+    State(store): State<Store>,
+    caller: CalendarUser,
+) -> Result<Json<AppSettings>, ApiError> {
+    let keeps_its_date = store.overdue_keeps_its_date_in_apps(caller.user).await?;
+    Ok(Json(AppSettings {
+        overdue_is_shown_today: !keeps_its_date,
+    }))
+}
+
+#[utoipa::path(
+    put, path = "/v1/app-settings", request_body = AppSettings,
+    responses((status = 200, body = AppSettings), (status = "4XX", body = ErrorBody))
+)]
+async fn change_app_settings(
+    State(store): State<Store>,
+    caller: CalendarUser,
+    body: Result<Json<AppSettings>, JsonRejection>,
+) -> Result<Json<AppSettings>, ApiError> {
+    let Json(settings) = body?;
+    store
+        .keep_overdue_dates_in_apps(caller.user, !settings.overdue_is_shown_today)
+        .await?;
+    Ok(Json(settings))
 }
 
 #[utoipa::path(

@@ -16,8 +16,9 @@ use jiff::Timestamp;
 use uuid::Uuid;
 
 use super::{
-    Dav, DavError,
+    Dav, DavError, Viewer,
     entry::{Entry, can_be_shown, without_characters_xml_forbids},
+    overdue::Overdue,
     place::Place,
 };
 use crate::{
@@ -41,23 +42,23 @@ struct WhatAppExpects {
 impl Dav {
     pub(super) async fn save(
         &self,
-        user: UserId,
+        viewer: Viewer,
         place: &Place,
         headers: &HeaderMap,
         file: &[u8],
     ) -> Result<Response, DavError> {
         let Place::Entry(project, name) = place else {
-            self.check_may_see(user, place).await?;
+            self.check_may_see(viewer, place).await?;
             return Err(DavError::NotAllowedHere);
         };
-        let calendar = self.calendar(user, *project).await?;
-        if !calendar.project.lets_change_tasks(user) {
+        let calendar = self.calendar(viewer, *project).await?;
+        if !calendar.project.lets_change_tasks(viewer.user) {
             return Err(DavError::ReadOnly);
         }
         let expects = WhatAppExpects::from_headers(headers)?;
         let names = self.store.names_in(*project).await?;
-        let task = self.task_called(user, *project, &names, name).await?;
-        let shown = task.and_then(|task| Some((Entry::of(&task, &names)?, task)));
+        let task = self.task_called(viewer, *project, &names, name).await?;
+        let shown = task.and_then(|task| Some((Entry::of(&task, &names, viewer.overdue)?, task)));
         match &shown {
             Some((entry, _)) => expects.check_against(entry)?,
             None if expects.version.is_some() => return Err(DavError::ChangedSince),
@@ -69,17 +70,18 @@ impl Dav {
         let file = str::from_utf8(file).map_err(|_| NotATask::Unreadable)?;
         let sent = SentEvent::read(file)?;
         match shown {
-            Some((entry, task)) => self.change(user, &entry, &task, &sent).await,
+            Some((entry, task)) => self.change(viewer, &entry, &task, &sent).await,
             None => {
                 let was_called_this = names.task_called(name);
-                self.add(user, *project, name, was_called_this, &sent).await
+                self.add(viewer, *project, name, was_called_this, &sent)
+                    .await
             }
         }
     }
 
     async fn change(
         &self,
-        user: UserId,
+        viewer: Viewer,
         entry: &Entry,
         task: &Task,
         sent: &SentEvent,
@@ -87,7 +89,7 @@ impl Dav {
         if sent.uid != entry.uid {
             return Err(NotATask::NotOneEvent.into());
         }
-        let submissions = submitted_by(user, actions_for(sent, task)?);
+        let submissions = submitted_by(viewer.user, actions_for(sent, task, viewer.overdue)?);
         if !submissions.is_empty() {
             self.store.change_if_still(task, &submissions).await?;
         }
@@ -96,7 +98,7 @@ impl Dav {
 
     async fn add(
         &self,
-        user: UserId,
+        viewer: Viewer,
         project: ProjectId,
         file: &str,
         was_called_this: Option<TaskId>,
@@ -106,7 +108,7 @@ impl Dav {
             return Err(NotATask::Unreadable.into());
         }
         let mut taken_from: Vec<TaskId> = was_called_this.into_iter().collect();
-        match self.use_of_uid(user, &sent.uid).await? {
+        match self.use_of_uid(viewer, &sent.uid).await? {
             UseOfUid::Shown(place) => {
                 let conflict = WebdavPrecondition::CalendarNoUidConflict(place.to_string());
                 return Err(DavError::Unmet(conflict));
@@ -116,7 +118,7 @@ impl Dav {
         let title = sent.title()?;
         let zone = match sent.zone() {
             Some(zone) => zone,
-            None => self.usual_zone(user, project).await?,
+            None => self.usual_zone(viewer, project).await?,
         };
         let due = showable(sent.due_in(&zone)?)?;
         let task = TaskId::from(Uuid::new_v4());
@@ -145,23 +147,23 @@ impl Dav {
             name: &name,
             taken_from: &taken_from,
         };
-        let submissions = submitted_by(user, actions);
+        let submissions = submitted_by(viewer.user, actions);
         self.store.add_named(&new_name, &submissions).await?;
         Ok(StatusCode::CREATED.into_response())
     }
 
-    async fn use_of_uid(&self, user: UserId, uid: &str) -> Result<UseOfUid, DavError> {
-        let calendars = self.calendars(user).await?;
+    async fn use_of_uid(&self, viewer: Viewer, uid: &str) -> Result<UseOfUid, DavError> {
+        let calendars = self.calendars(viewer).await?;
         let shown: BTreeSet<ProjectId> = calendars.iter().map(|one| one.project.id).collect();
         let given = self.store.tasks_given_uid(uid, &shown).await?;
         for id in &given {
             let state = self.store.task_with_project(*id).await?;
-            let task = state.viewed_by(user).task(*id);
+            let task = state.viewed_by(viewer.user).task(*id);
             let Some(task) = task.filter(|task| shown.contains(&task.project)) else {
                 continue;
             };
             let names = self.store.names_in(task.project).await?;
-            if let Some(entry) = Entry::of(task, &names)
+            if let Some(entry) = Entry::of(task, &names, viewer.overdue)
                 && entry.uid == uid
             {
                 return Ok(UseOfUid::Shown(entry.place));
@@ -170,10 +172,10 @@ impl Dav {
         Ok(UseOfUid::Before(given))
     }
 
-    async fn usual_zone(&self, user: UserId, project: ProjectId) -> Result<Zone, DavError> {
-        let state = self.store.everything_for(user).await?;
+    async fn usual_zone(&self, viewer: Viewer, project: ProjectId) -> Result<Zone, DavError> {
+        let state = self.store.everything_for(viewer.user).await?;
         let dated = || {
-            let tasks = state.viewed_by(user).tasks();
+            let tasks = state.viewed_by(viewer.user).tasks();
             tasks.filter_map(|task| Some((task.project, task.due.as_ref()?)))
         };
         let here = dated().filter(|(of, _)| *of == project);
@@ -255,7 +257,7 @@ impl WhatAppExpects {
     }
 }
 
-fn actions_for(sent: &SentEvent, task: &Task) -> Result<Vec<Action>, NotATask> {
+fn actions_for(sent: &SentEvent, task: &Task, overdue: Overdue) -> Result<Vec<Action>, NotATask> {
     let shown_title = without_characters_xml_forbids(task.title.as_str());
     let title = sent.title_unless(&shown_title)?.map(|to| Action::SetTitle {
         task: task.id,
@@ -265,7 +267,11 @@ fn actions_for(sent: &SentEvent, task: &Task) -> Result<Vec<Action>, NotATask> {
         },
     });
     let current = task.due.as_ref().ok_or(NotATask::Unreadable)?;
-    let moved_to = sent.due_unless(current)?.map(showable).transpose()?;
+    let moved_to = sent
+        .due_unless(&overdue.shown(current))?
+        .map(showable)
+        .transpose()?
+        .filter(|to| !overdue.has_shown(current, to));
     let due = moved_to.map(|to| Action::SetDue {
         task: task.id,
         due: Edit {

@@ -1,6 +1,7 @@
 mod colour;
 mod entry;
 mod limits;
+mod overdue;
 mod place;
 mod properties;
 mod reports;
@@ -27,16 +28,19 @@ use io_webdav::server::{
     proppatch::{WebdavPropUpdate, parse_proppatch},
 };
 
+use jiff::Timestamp;
+
 use self::{
-    entry::Entry,
+    entry::{Entry, is_in_the_calendar},
     limits::{Asked, LARGEST_BODY, ModestBody},
+    overdue::Overdue,
     place::Place,
     properties::{Shown, answer_about},
 };
 use crate::{
     app_passwords::{AppPasswords, NotOpened},
     basic_sign_in::typed_in,
-    store::{Names, Store, StoreError},
+    store::{EarliestDue, Names, Store, StoreError},
 };
 
 const WELL_KNOWN: &str = "/.well-known/caldav";
@@ -52,9 +56,16 @@ struct Dav {
     store: Store,
 }
 
+#[derive(Clone, Copy)]
+struct Viewer {
+    user: UserId,
+    overdue: Overdue,
+}
+
 struct Calendar {
     project: Project,
     sequence: i64,
+    overdue: Overdue,
 }
 
 struct WithEntries {
@@ -108,46 +119,52 @@ impl Dav {
         }
         let typed = typed_in(&parts.headers).ok_or(DavError::SignInNeeded)?;
         let user = self.app_passwords.open(&typed).await?;
+        let overdue = if self.store.overdue_keeps_its_date_in_apps(user).await? {
+            Overdue::KeepsItsDate
+        } else {
+            Overdue::IsShownOnTheDayOf(Timestamp::now())
+        };
+        let viewer = Viewer { user, overdue };
         let place = Place::at(parts.uri.path()).ok_or(DavError::NotFound)?;
         let body = to_bytes(body, LARGEST_BODY)
             .await
             .map_err(|_| DavError::TooLarge)?;
         if parts.method == Method::PUT {
-            return self.save(user, &place, &parts.headers, &body).await;
+            return self.save(viewer, &place, &parts.headers, &body).await;
         }
         let body = ModestBody::new(&body)?;
-        self.check_may_see(user, &place).await?;
+        self.check_may_see(viewer, &place).await?;
         match parts.method.as_str() {
-            "GET" | "HEAD" => self.show(user, &place).await,
+            "GET" | "HEAD" => self.show(viewer, &place).await,
             "PROPFIND" => {
                 let looks_inside = looks_inside(&parts.headers);
-                self.properties(user, &place, looks_inside, &body).await
+                self.properties(viewer, &place, looks_inside, &body).await
             }
             "PROPPATCH" => refuse_properties(&place, &body),
-            "REPORT" => self.report(user, &place, &body).await,
+            "REPORT" => self.report(viewer, &place, &body).await,
             "DELETE" => Err(DavError::ReadOnly),
             _ => Err(DavError::NotAllowedHere),
         }
     }
 
-    async fn check_may_see(&self, user: UserId, place: &Place) -> Result<(), DavError> {
+    async fn check_may_see(&self, viewer: Viewer, place: &Place) -> Result<(), DavError> {
         match place {
             Place::Root | Place::Home => Ok(()),
-            Place::Person(person) if *person == user => Ok(()),
+            Place::Person(person) if *person == viewer.user => Ok(()),
             Place::Person(_) => Err(DavError::NotFound),
-            Place::Calendar(project) => self.calendar(user, *project).await.map(|_| ()),
+            Place::Calendar(project) => self.calendar(viewer, *project).await.map(|_| ()),
             Place::Entry(project, name) => {
-                self.calendar(user, *project).await?;
-                self.entry(user, *project, name).await.map(|_| ())
+                self.calendar(viewer, *project).await?;
+                self.entry(viewer, *project, name).await.map(|_| ())
             }
         }
     }
 
-    async fn show(&self, user: UserId, place: &Place) -> Result<Response, DavError> {
+    async fn show(&self, viewer: Viewer, place: &Place) -> Result<Response, DavError> {
         let Place::Entry(project, name) = place else {
             return Ok("This address is for calendar apps.\n".into_response());
         };
-        let entry = self.entry(user, *project, name).await?;
+        let entry = self.entry(viewer, *project, name).await?;
         let headers = [
             (CONTENT_TYPE, "text/calendar; charset=utf-8".to_owned()),
             (ETAG, entry.version),
@@ -157,26 +174,26 @@ impl Dav {
 
     async fn properties(
         &self,
-        user: UserId,
+        viewer: Viewer,
         place: &Place,
         looks_inside: bool,
         body: &ModestBody<'_>,
     ) -> Result<Response, DavError> {
         let wanted = Asked::try_from(parse_propfind(body.bytes())?)?;
-        let about = |shown: Shown<'_>| answer_about(&shown, user, &wanted);
+        let about = |shown: Shown<'_>| answer_about(&shown, viewer.user, &wanted);
         let responses = match place {
             Place::Root => vec![about(Shown::Root)],
             Place::Person(_) => vec![about(Shown::Person)],
             Place::Home => {
                 let mut responses = vec![about(Shown::Home)];
                 if looks_inside {
-                    let calendars = self.calendars(user).await?;
+                    let calendars = self.calendars(viewer).await?;
                     responses.extend(calendars.iter().map(|one| about(Shown::Calendar(one))));
                 }
                 responses
             }
             Place::Calendar(project) if looks_inside => {
-                let WithEntries { calendar, entries } = self.entries(user, *project).await?;
+                let WithEntries { calendar, entries } = self.entries(viewer, *project).await?;
                 let mut responses = vec![about(Shown::Calendar(&calendar))];
                 responses.extend(
                     entries
@@ -187,67 +204,82 @@ impl Dav {
             }
             Place::Calendar(project) => {
                 vec![about(Shown::Calendar(
-                    &self.calendar(user, *project).await?,
+                    &self.calendar(viewer, *project).await?,
                 ))]
             }
             Place::Entry(project, name) => {
-                let calendar = self.calendar(user, *project).await?;
-                let entry = self.entry(user, *project, name).await?;
+                let calendar = self.calendar(viewer, *project).await?;
+                let entry = self.entry(viewer, *project, name).await?;
                 vec![about(Shown::Entry(&calendar.project, &entry))]
             }
         };
         Ok(multistatus(responses, None))
     }
 
-    async fn calendars(&self, user: UserId) -> Result<Vec<Calendar>, DavError> {
-        let (state, sequences) = self.store.projects_of(user).await?;
-        let left_out = self.store.left_out_of_apps(user).await?;
-        let projects = state.viewed_by(user).projects();
-        Ok(projects
+    async fn calendars(&self, viewer: Viewer) -> Result<Vec<Calendar>, DavError> {
+        let (state, sequences) = self.store.projects_of(viewer.user).await?;
+        let left_out = self.store.left_out_of_apps(viewer.user).await?;
+        let projects = state.viewed_by(viewer.user).projects();
+        let projects: Vec<_> = projects
             .filter(|project| !project.archived && !left_out.contains(&project.id))
+            .collect();
+        let ids = projects.iter().map(|project| project.id).collect();
+        let dues = self.store.earliest_dues_in(&ids).await?;
+        Ok(projects
+            .into_iter()
             .map(|project| Calendar {
                 sequence: sequences.get(&project.id).copied().unwrap_or_default(),
+                overdue: viewer
+                    .overdue
+                    .since_the_last_move(dues.get(&project.id).into_iter().flatten()),
                 project: project.clone(),
             })
             .collect())
     }
 
-    async fn calendar(&self, user: UserId, id: ProjectId) -> Result<Calendar, DavError> {
-        let calendars = self.calendars(user).await?;
+    async fn calendar(&self, viewer: Viewer, id: ProjectId) -> Result<Calendar, DavError> {
+        let calendars = self.calendars(viewer).await?;
         let mut calendars = calendars.into_iter();
         calendars
             .find(|calendar| calendar.project.id == id)
             .ok_or(DavError::NotFound)
     }
 
-    async fn entries(&self, user: UserId, id: ProjectId) -> Result<WithEntries, DavError> {
+    async fn entries(&self, viewer: Viewer, id: ProjectId) -> Result<WithEntries, DavError> {
         let everything = self.store.changes_since(id, None).await?;
         let names = self.store.names_in(id).await?;
-        let view = everything.state.viewed_by(user);
+        let view = everything.state.viewed_by(viewer.user);
         let project = view.project(id).filter(|project| !project.archived);
+        let dues: Vec<_> = view.tasks().filter_map(earliest_due_of).collect();
         let calendar = Calendar {
             project: project.cloned().ok_or(DavError::NotFound)?,
             sequence: everything.sequence,
+            overdue: viewer.overdue.since_the_last_move(&dues),
         };
         Ok(WithEntries {
             calendar,
             entries: view
                 .tasks()
-                .filter_map(|task| Entry::of(task, &names))
+                .filter_map(|task| Entry::of(task, &names, viewer.overdue))
                 .collect(),
         })
     }
 
-    async fn entry(&self, user: UserId, project: ProjectId, name: &str) -> Result<Entry, DavError> {
+    async fn entry(
+        &self,
+        viewer: Viewer,
+        project: ProjectId,
+        name: &str,
+    ) -> Result<Entry, DavError> {
         let names = self.store.names_in(project).await?;
-        let task = self.task_called(user, project, &names, name).await?;
-        task.and_then(|task| Entry::of(&task, &names))
+        let task = self.task_called(viewer, project, &names, name).await?;
+        task.and_then(|task| Entry::of(&task, &names, viewer.overdue))
             .ok_or(DavError::NotFound)
     }
 
     async fn task_called(
         &self,
-        user: UserId,
+        viewer: Viewer,
         project: ProjectId,
         names: &Names,
         name: &str,
@@ -256,9 +288,17 @@ impl Dav {
             return Ok(None);
         };
         let state = self.store.task_with_project(id).await?;
-        let task = state.viewed_by(user).task(id);
+        let task = state.viewed_by(viewer.user).task(id);
         Ok(task.filter(|task| task.project == project).cloned())
     }
+}
+
+fn earliest_due_of(task: &Task) -> Option<EarliestDue> {
+    let due = task.due.as_ref().filter(|_| is_in_the_calendar(task))?;
+    Some(EarliestDue {
+        zone: due.zone.clone(),
+        date: due.date,
+    })
 }
 
 fn looks_inside(headers: &HeaderMap) -> bool {

@@ -1,7 +1,7 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use axum::{http::StatusCode, response::Response};
-use domain::{ProjectId, UserId};
+use domain::ProjectId;
 use io_webdav::server::{
     multistatus::WebdavResponseBody,
     precondition::WebdavPrecondition,
@@ -13,10 +13,11 @@ use io_webdav::server::{
 use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 
 use super::{
-    Calendar, Dav, DavError, WithEntries,
+    Calendar, Dav, DavError, Viewer, WithEntries,
     entry::{Entry, Period},
     limits::{Asked, ModestBody},
     multistatus,
+    overdue::Overdue,
     place::Place,
     properties::{Shown, answer_about},
 };
@@ -26,7 +27,7 @@ const TOKEN_FOR_THIS_WAY_OF_WRITING: &str = "urn:sysler:2:";
 impl Dav {
     pub(super) async fn report(
         &self,
-        user: UserId,
+        viewer: Viewer,
         place: &Place,
         body: &ModestBody<'_>,
     ) -> Result<Response, DavError> {
@@ -36,22 +37,22 @@ impl Dav {
         };
         match report {
             WebdavReportParams::CalendarMultiget(wanted) => {
-                self.several(user, project, wanted).await
+                self.several(viewer, project, wanted).await
             }
-            WebdavReportParams::CalendarQuery(query) => self.query(user, project, query).await,
-            WebdavReportParams::SyncCollection(sync) => self.changes(user, project, sync).await,
+            WebdavReportParams::CalendarQuery(query) => self.query(viewer, project, query).await,
+            WebdavReportParams::SyncCollection(sync) => self.changes(viewer, project, sync).await,
             _ => Err(DavError::Unmet(WebdavPrecondition::SupportedReport)),
         }
     }
 
     async fn several(
         &self,
-        user: UserId,
+        viewer: Viewer,
         project: ProjectId,
         wanted: WebdavMultigetParams,
     ) -> Result<Response, DavError> {
         let asked = Asked::try_from(wanted.props)?;
-        let WithEntries { calendar, entries } = self.entries(user, project).await?;
+        let WithEntries { calendar, entries } = self.entries(viewer, project).await?;
         let entries: HashMap<Place, &Entry> = entries
             .iter()
             .map(|entry| (entry.place.clone(), entry))
@@ -61,7 +62,9 @@ impl Dav {
             let entry = Place::meant_by(&href).and_then(|place| entries.get(&place));
             let address = entry.map_or(href, |entry| entry.place.to_string());
             answered.insert(address.clone()).then(|| match entry {
-                Some(entry) => answer_about(&Shown::Entry(&calendar.project, entry), user, &asked),
+                Some(entry) => {
+                    answer_about(&Shown::Entry(&calendar.project, entry), viewer.user, &asked)
+                }
                 None => gone(address),
             })
         });
@@ -70,23 +73,25 @@ impl Dav {
 
     async fn query(
         &self,
-        user: UserId,
+        viewer: Viewer,
         project: ProjectId,
         query: CaldavCalendarQueryParams,
     ) -> Result<Response, DavError> {
         let wanted = Wanted::from_filter(&query.filter)?;
         let asked = Asked::try_from(query.props)?;
-        let WithEntries { calendar, entries } = self.entries(user, project).await?;
+        let WithEntries { calendar, entries } = self.entries(viewer, project).await?;
         let responses = entries
             .iter()
             .filter(|entry| wanted.has(entry))
-            .map(|entry| answer_about(&Shown::Entry(&calendar.project, entry), user, &asked));
+            .map(|entry| {
+                answer_about(&Shown::Entry(&calendar.project, entry), viewer.user, &asked)
+            });
         Ok(multistatus(responses.collect(), None))
     }
 
     async fn changes(
         &self,
-        user: UserId,
+        viewer: Viewer,
         project: ProjectId,
         sync: WebdavSyncCollectionParams,
     ) -> Result<Response, DavError> {
@@ -94,32 +99,57 @@ impl Dav {
         let asked = Asked::try_from(sync.props)?;
         let (responses, sync_token) = match &sync.sync_token {
             None => {
-                let WithEntries { calendar, entries } = self.entries(user, project).await?;
+                let WithEntries { calendar, entries } = self.entries(viewer, project).await?;
                 let responses = entries.iter().map(|entry| {
-                    answer_about(&Shown::Entry(&calendar.project, entry), user, &asked)
+                    answer_about(&Shown::Entry(&calendar.project, entry), viewer.user, &asked)
                 });
                 (responses.collect::<Vec<_>>(), calendar.sync_token())
             }
             Some(token) => {
-                let after = sequence_in(token, project).ok_or_else(start_over)?;
+                let (then, after) = read_token(token, project).ok_or_else(start_over)?;
                 let changes = self.store.changes_since(project, Some(after)).await?;
                 if changes.is_snapshot {
                     return Err(start_over());
                 }
-                let view = changes.state.viewed_by(user);
+                let view = changes.state.viewed_by(viewer.user);
                 let shown = view.project(project).ok_or(DavError::NotFound)?;
+                let ids = BTreeSet::from([project]);
+                let dues = self.store.earliest_dues_in(&ids).await?;
                 let calendar = Calendar {
                     project: shown.clone(),
                     sequence: changes.sequence,
+                    overdue: viewer
+                        .overdue
+                        .since_the_last_move(dues.get(&project).into_iter().flatten()),
                 };
                 let names = self.store.names_in(project).await?;
-                let responses = changes.changed.iter().map(|task| {
-                    match view.task(*task).and_then(|task| Entry::of(task, &names)) {
-                        Some(entry) => answer_about(&Shown::Entry(shown, &entry), user, &asked),
+                let changed = changes.changed.iter().map(|task| {
+                    let entry = view
+                        .task(*task)
+                        .and_then(|task| Entry::of(task, &names, viewer.overdue));
+                    match entry {
+                        Some(entry) => {
+                            answer_about(&Shown::Entry(shown, &entry), viewer.user, &asked)
+                        }
                         None => gone(Place::Entry(project, names.of(*task).file).to_string()),
                     }
                 });
-                (responses.collect(), calendar.sync_token())
+                let mut responses: Vec<_> = changed.collect();
+                if then != calendar.overdue {
+                    let everything = self.store.project_with_tasks(project).await?;
+                    let moved = everything.viewed_by(viewer.user).tasks().filter(|task| {
+                        !changes.changed.contains(&task.id)
+                            && task
+                                .due
+                                .as_ref()
+                                .is_some_and(|due| then.shown(due) != viewer.overdue.shown(due))
+                    });
+                    let moved = moved.filter_map(|task| Entry::of(task, &names, viewer.overdue));
+                    responses.extend(moved.map(|entry| {
+                        answer_about(&Shown::Entry(shown, &entry), viewer.user, &asked)
+                    }));
+                }
+                (responses, calendar.sync_token())
             }
         };
         let is_too_much = sync
@@ -137,16 +167,18 @@ impl Dav {
 impl Calendar {
     pub(super) fn sync_token(&self) -> String {
         let (project, sequence) = (self.project.id.as_uuid(), self.sequence);
-        format!("{TOKEN_FOR_THIS_WAY_OF_WRITING}{project}:{sequence}")
+        let overdue = self.overdue.written();
+        format!("{TOKEN_FOR_THIS_WAY_OF_WRITING}{project}:{overdue}:{sequence}")
     }
 }
 
-fn sequence_in(token: &str, project: ProjectId) -> Option<i64> {
+fn read_token(token: &str, project: ProjectId) -> Option<(Overdue, i64)> {
     let rest = token.strip_prefix(TOKEN_FOR_THIS_WAY_OF_WRITING)?;
-    let sequence = rest
+    let (overdue, sequence) = rest
         .strip_prefix(&project.as_uuid().to_string())?
-        .strip_prefix(':')?;
-    sequence.parse().ok()
+        .strip_prefix(':')?
+        .split_once(':')?;
+    Some((Overdue::read(overdue)?, sequence.parse().ok()?))
 }
 
 fn gone(href: String) -> WebdavResponseBody {

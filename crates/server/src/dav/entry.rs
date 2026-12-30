@@ -2,7 +2,7 @@ use aws_lc_rs::digest::{SHA256, digest};
 use domain::{Due, Status, Task};
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 
-use super::place::Place;
+use super::{overdue::Overdue, place::Place};
 use crate::store::Names;
 
 const HOW_LONG_A_TASK_LASTS: SignedDuration = SignedDuration::from_mins(30);
@@ -30,11 +30,11 @@ struct When {
 }
 
 impl Entry {
-    pub fn of(task: &Task, names: &Names) -> Option<Self> {
-        if task.status != Status::Open || task.trashed_at.is_some() {
+    pub fn of(task: &Task, names: &Names, overdue: Overdue) -> Option<Self> {
+        if !is_in_the_calendar(task) {
             return None;
         }
-        let When { lines, period } = When::of(task.due.as_ref()?)?;
+        let When { lines, period } = When::of(&overdue.shown(task.due.as_ref()?))?;
         let [starts, ends] = lines;
         let name = names.of(task.id);
         let file = [
@@ -62,6 +62,10 @@ impl Entry {
             repeats: task.repeat.is_some(),
         })
     }
+}
+
+pub fn is_in_the_calendar(task: &Task) -> bool {
+    task.status == Status::Open && task.trashed_at.is_none()
 }
 
 pub fn can_be_shown(due: &Due) -> bool {

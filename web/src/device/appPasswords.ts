@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { type Api, dataOf, RequestRefused } from '../api/client'
-import type { AppPasswordView, AppProject, MadeAppPassword, NewAppPassword } from '../api/schema'
+import type { AppPasswordView, AppProject, AppSettings, MadeAppPassword, NewAppPassword } from '../api/schema'
 
 export class AppPasswords {
   readonly #api: Api
@@ -25,6 +25,14 @@ export class AppPasswords {
     return dataOf(
       this.#api.PUT('/v1/app-projects/{project}', { params: { path: { project } }, body: { is_shown: isShown } }),
     )
+  }
+
+  settings(): Promise<AppSettings> {
+    return dataOf(this.#api.GET('/v1/app-settings'))
+  }
+
+  showOverdueToday(isShown: boolean): Promise<AppSettings> {
+    return dataOf(this.#api.PUT('/v1/app-settings', { body: { overdue_is_shown_today: isShown } }))
   }
 
   async remove(app: string): Promise<void> {

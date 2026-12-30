@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { type SubmitEvent, useCallback, useEffect, useState } from 'react'
-import type { AppPasswordView, AppProject, MadeAppPassword, Project } from '../api/schema'
+import type { AppPasswordView, AppProject, AppSettings, MadeAppPassword, Project } from '../api/schema'
 import type { AppPasswords } from '../device/appPasswords'
 import { dotColour } from '../look/colours'
 import { Confirm } from '../parts/Confirm'
@@ -20,15 +20,17 @@ interface Props {
 export function CalendarAppSettings({ appPasswords, projects }: Props) {
   const [apps, setApps] = useState<readonly AppPasswordView[]>()
   const [choices, setChoices] = useState<readonly AppProject[]>([])
+  const [settings, setSettings] = useState<AppSettings>()
   const [made, setMade] = useState<MadeAppPassword>()
   const [trouble, setTrouble] = useState<string>()
 
   const load = useCallback(
     () =>
-      Promise.all([appPasswords.all(), appPasswords.projects()]).then(
-        ([allApps, allChoices]) => {
+      Promise.all([appPasswords.all(), appPasswords.projects(), appPasswords.settings()]).then(
+        ([allApps, allChoices, allSettings]) => {
           setApps(allApps)
           setChoices(allChoices)
+          setSettings(allSettings)
         },
         () => {
           setTrouble(t`Calendar apps can only be changed with a connection.`)
@@ -58,8 +60,8 @@ export function CalendarAppSettings({ appPasswords, projects }: Props) {
     <section aria-label={t`Calendar apps`}>
       <h2 className="apart"><Trans>Your tasks in a calendar app</Trans></h2>
       <p>
-        <Trans>See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a
-        calendar. The app can show your tasks, but not change them.</Trans>
+        <Trans>See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV, and add, move and
+        rename them there. Each project is a calendar.</Trans>
       </p>
       {trouble !== undefined && <p role="alert">{trouble}</p>}
       <ul className="rows">
@@ -91,6 +93,24 @@ export function CalendarAppSettings({ appPasswords, projects }: Props) {
             })
           }}
         />
+      )}
+      {apps !== undefined && apps.length > 0 && settings !== undefined && (
+        <label className="option">
+          <input
+            type="checkbox"
+            checked={settings.overdue_is_shown_today}
+            onChange={({ target }) => {
+              const isShown = target.checked
+              void attempt(async () => {
+                await appPasswords.showOverdueToday(isShown)
+              })
+            }}
+          />
+          <span>
+            <Trans>Show unfinished tasks on today</Trans>
+            <small><Trans>A task from an earlier day follows along until it is done. Its real date stays the same.</Trans></small>
+          </span>
+        </label>
       )}
       {made !== undefined && (
         <HowToConnect

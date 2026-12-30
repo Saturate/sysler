@@ -142,6 +142,10 @@ msgstr "a reminder needs a due date"
 msgid "a repeating task needs a due date"
 msgstr "a repeating task needs a due date"
 
+#: src/screens/CalendarAppSettings.tsx
+msgid "A task from an earlier day follows along until it is done. Its real date stays the same."
+msgstr "A task from an earlier day follows along until it is done. Its real date stays the same."
+
 #: src/screens/ProjectScreen.tsx
 msgid "A task is done when it is in"
 msgstr "A task is done when it is in"
@@ -998,8 +1002,8 @@ msgid "Search titles, notes, checklists and labels"
 msgstr "Search titles, notes, checklists and labels"
 
 #: src/screens/CalendarAppSettings.tsx
-msgid "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a calendar. The app can show your tasks, but not change them."
-msgstr "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a calendar. The app can show your tasks, but not change them."
+msgid "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV, and add, move and rename them there. Each project is a calendar."
+msgstr "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV, and add, move and rename them there. Each project is a calendar."
 
 #: src/parts/TaskRow.tsx
 msgid "Select {title}"
@@ -1029,6 +1033,10 @@ msgstr "Shared by somebody else"
 #: src/screens/BoardScreen.tsx
 msgid "Show all {count} that are done"
 msgstr "Show all {count} that are done"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Show unfinished tasks on today"
+msgstr "Show unfinished tasks on today"
 
 #: src/screens/StartScreen.tsx
 msgid "Sign in"

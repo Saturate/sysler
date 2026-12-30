@@ -220,6 +220,66 @@
         }
       }
     },
+    "/v1/app-settings": {
+      "get": {
+        "tags": [],
+        "operationId": "read_app_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [],
+        "operationId": "change_app_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/calendars": {
       "get": {
         "tags": [],
@@ -1975,6 +2035,18 @@
         ],
         "properties": {
           "is_shown": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AppSettings": {
+        "type": "object",
+        "required": [
+          "overdue_is_shown_today"
+        ],
+        "properties": {
+          "overdue_is_shown_today": {
             "type": "boolean"
           }
         },

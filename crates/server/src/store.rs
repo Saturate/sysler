@@ -9,8 +9,9 @@ use std::{
 
 use domain::{
     Action, ActionId, Applied, Board, Outcome, Project, ProjectId, Refusal, ReminderSettings, Role,
-    State, Submission, Task, TaskId, Title, UserId, Write,
+    State, Submission, Task, TaskId, Title, UserId, Write, Zone,
 };
+use jiff::civil::Date;
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool, types::Json};
 use utoipa::ToSchema;
@@ -98,6 +99,11 @@ pub struct Me {
 pub struct Preferences {
     pub theme: Option<Option<Theme>>,
     pub language: Option<Option<Language>>,
+}
+
+pub struct EarliestDue {
+    pub zone: Zone,
+    pub date: Date,
 }
 
 pub struct Changes {
@@ -366,6 +372,64 @@ impl Store {
         .fetch_all(&self.pool)
         .await?;
         Ok(projects.into_iter().map(ProjectId::from).collect())
+    }
+
+    pub async fn overdue_keeps_its_date_in_apps(&self, user: UserId) -> Result<bool, StoreError> {
+        Ok(sqlx::query_scalar!(
+            "SELECT overdue_keeps_its_date_in_apps FROM users WHERE id = $1",
+            user.as_uuid()
+        )
+        .fetch_one(&self.pool)
+        .await?)
+    }
+
+    pub async fn keep_overdue_dates_in_apps(
+        &self,
+        user: UserId,
+        keeps: bool,
+    ) -> Result<(), StoreError> {
+        sqlx::query!(
+            "UPDATE users SET overdue_keeps_its_date_in_apps = $2 WHERE id = $1",
+            user.as_uuid(),
+            keeps
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn earliest_dues_in(
+        &self,
+        projects: &BTreeSet<ProjectId>,
+    ) -> Result<BTreeMap<ProjectId, Vec<EarliestDue>>, StoreError> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT project_id AS "project!", body -> 'due' ->> 'zone' AS "zone!",
+                min(body -> 'due' ->> 'date') AS "date!"
+            FROM tasks
+            WHERE project_id = ANY($1) AND body -> 'status' ->> 'state' = 'open'
+                AND body ->> 'trashed_at' IS NULL AND body ->> 'due' IS NOT NULL
+            GROUP BY 1, 2
+            "#,
+            &uuids(projects.iter().map(|project| project.as_uuid()))
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let mut dues: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for row in rows {
+            let damaged = |error: Box<dyn std::error::Error + Send + Sync>| {
+                StoreError::Database(sqlx::Error::Decode(error))
+            };
+            let due = EarliestDue {
+                zone: Zone::named(&row.zone).map_err(|error| damaged(error.into()))?,
+                date: row
+                    .date
+                    .parse()
+                    .map_err(|error: jiff::Error| damaged(error.into()))?,
+            };
+            dues.entry(row.project.into()).or_default().push(due);
+        }
+        Ok(dues)
     }
 
     pub async fn show_in_apps(
