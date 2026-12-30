@@ -23,9 +23,13 @@ use sqlx::PgPool;
 use utoipa::{IntoParams, OpenApi, ToSchema};
 
 use crate::{
+    app_passwords::{
+        AppPasswordId, AppPasswordView, AppPasswords, MadeAppPassword, NewAppPassword,
+    },
     auth::{Authenticator, SignIn},
     calendar_link::CalendarKey,
     calendars::{CalendarChange, CalendarView, Calendars, EventList, NewCalendar},
+    dav,
     error::{ApiError, ErrorBody},
     events::Period,
     identity::{CalendarUser, Reader, Viewer, Writer},
@@ -70,6 +74,9 @@ const MOST_SEARCH_RESULTS: usize = 100;
         add_calendar,
         change_calendar,
         remove_calendar,
+        list_app_passwords,
+        make_app_password,
+        remove_app_password,
         list_events,
         show_today,
         read_quick_add,
@@ -198,10 +205,17 @@ struct ProjectSync {
 
 #[derive(Clone)]
 struct AppState {
+    app_passwords: AppPasswords,
     calendars: Calendars,
     reminder_channels: ReminderChannels,
     store: Store,
     authenticator: Authenticator,
+}
+
+impl FromRef<AppState> for AppPasswords {
+    fn from_ref(state: &AppState) -> Self {
+        state.app_passwords.clone()
+    }
 }
 
 impl FromRef<AppState> for Store {
@@ -235,6 +249,7 @@ pub fn router(
     calendar_key: CalendarKey,
 ) -> Router {
     let calendars = Calendars::new(pool.clone(), calendar_key);
+    let app_passwords = AppPasswords::new(pool.clone());
     let store = Store::new(pool);
     let reminder_channels = ReminderChannels::new(store.clone(), channels);
     let tools = Tools {
@@ -269,6 +284,11 @@ pub fn router(
             "/v1/calendars/{calendar}",
             patch(change_calendar).delete(remove_calendar),
         )
+        .route(
+            "/v1/app-passwords",
+            get(list_app_passwords).post(make_app_password),
+        )
+        .route("/v1/app-passwords/{app}", delete(remove_app_password))
         .route("/v1/events", get(list_events))
         .route("/v1/today", get(show_today))
         .route("/v1/export", get(download))
@@ -276,12 +296,14 @@ pub fn router(
         .route("/healthz", get(async || "ok"))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(AppState {
+            app_passwords: app_passwords.clone(),
             calendars,
             reminder_channels,
             store,
             authenticator: sign_in.web,
         })
         .merge(mcp)
+        .merge(dav::routes(app_passwords))
 }
 
 #[utoipa::path(
@@ -587,6 +609,45 @@ async fn remove_calendar(
 ) -> Result<StatusCode, ApiError> {
     let Path(id) = calendar?;
     calendars.remove(&caller, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    get, path = "/v1/app-passwords",
+    responses((status = 200, body = Vec<AppPasswordView>), (status = "4XX", body = ErrorBody))
+)]
+async fn list_app_passwords(
+    State(app_passwords): State<AppPasswords>,
+    caller: CalendarUser,
+) -> Result<Json<Vec<AppPasswordView>>, ApiError> {
+    Ok(Json(app_passwords.of(caller.user).await?))
+}
+
+#[utoipa::path(
+    post, path = "/v1/app-passwords", request_body = NewAppPassword,
+    responses((status = 200, body = MadeAppPassword), (status = "4XX", body = ErrorBody))
+)]
+async fn make_app_password(
+    State(app_passwords): State<AppPasswords>,
+    Viewer(caller): Viewer,
+    body: Result<Json<NewAppPassword>, JsonRejection>,
+) -> Result<Json<MadeAppPassword>, ApiError> {
+    caller.check_may_make_app_passwords()?;
+    let Json(new) = body?;
+    Ok(Json(app_passwords.make(caller.user, new).await?))
+}
+
+#[utoipa::path(
+    delete, path = "/v1/app-passwords/{app}", params(("app" = AppPasswordId, Path)),
+    responses((status = 204), (status = "4XX", body = ErrorBody))
+)]
+async fn remove_app_password(
+    State(app_passwords): State<AppPasswords>,
+    caller: CalendarUser,
+    app: Result<Path<AppPasswordId>, PathRejection>,
+) -> Result<StatusCode, ApiError> {
+    let Path(app) = app?;
+    app_passwords.remove(caller.user, app).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

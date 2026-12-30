@@ -54,6 +54,97 @@
         }
       }
     },
+    "/v1/app-passwords": {
+      "get": {
+        "tags": [],
+        "operationId": "list_app_passwords",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppPasswordView"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "make_app_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAppPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeAppPassword"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app-passwords/{app}": {
+      "delete": {
+        "tags": [],
+        "operationId": "remove_app_password",
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AppPasswordId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/calendars": {
       "get": {
         "tags": [],
@@ -1752,6 +1843,41 @@
           }
         }
       },
+      "AppPasswordId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "AppPasswordView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "username",
+          "made_on"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AppPasswordId"
+          },
+          "last_used_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "made_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "name": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "AppliesTo": {
         "type": "string",
         "enum": [
@@ -2866,6 +2992,24 @@
         "type": "string",
         "format": "uuid"
       },
+      "MadeAppPassword": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AppPasswordView"
+          },
+          {
+            "type": "object",
+            "required": [
+              "password"
+            ],
+            "properties": {
+              "password": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
       "Me": {
         "allOf": [
           {
@@ -2955,6 +3099,22 @@
           },
           "id": {
             "$ref": "#/components/schemas/ActionId"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewAppPassword": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AppPasswordId"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Title"
           }
         },
         "additionalProperties": false

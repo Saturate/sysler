@@ -82,6 +82,7 @@ where
 #[derive(Debug, Clone, Copy)]
 pub struct SignedIn {
     pub user: UserId,
+    may_read: bool,
     may_write: bool,
     may_share: bool,
     may_use_calendars: bool,
@@ -96,6 +97,12 @@ impl CalendarUser {
 impl SignedIn {
     pub fn check_may_share(&self) -> Result<(), ApiError> {
         require(self.may_share, SHARE)
+    }
+
+    pub fn check_may_make_app_passwords(&self) -> Result<(), ApiError> {
+        require(self.may_read, READ)?;
+        require(self.may_write, WRITE)?;
+        require(self.may_use_calendars, CALENDAR)
     }
 
     pub fn check_may_write(&self) -> Result<(), ApiError> {
@@ -164,6 +171,7 @@ pub async fn sign_in(
     }
     Ok(SignedIn {
         user,
+        may_read: identity.may(READ),
         may_write: identity.may(WRITE),
         may_share: identity.may(SHARE),
         may_use_calendars: identity.may(CALENDAR),

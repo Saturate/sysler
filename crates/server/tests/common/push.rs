@@ -213,6 +213,14 @@ pub fn base64url(bytes: &[u8]) -> String {
         .collect()
 }
 
+pub fn base64(bytes: &[u8]) -> String {
+    let mut text = base64url(bytes).replace('-', "+").replace('_', "/");
+    while !text.len().is_multiple_of(4) {
+        text.push('=');
+    }
+    text
+}
+
 fn unbase64url(text: &str) -> Vec<u8> {
     let bits: Vec<u8> = text
         .bytes()

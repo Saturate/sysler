@@ -1,9 +1,12 @@
 mod api;
+mod app_passwords;
 mod auth;
+mod basic_sign_in;
 mod calendar_client;
 mod calendar_fetcher;
 mod calendar_link;
 mod calendars;
+mod dav;
 mod error;
 mod events;
 mod identity;
