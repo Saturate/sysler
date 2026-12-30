@@ -1,13 +1,14 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { CSSProperties, ReactNode, Ref } from 'react'
-import type { Action, Task } from '../api/schema'
+import type { Action, Project, Task } from '../api/schema'
 import type { HouseholdState } from '../device/household'
 import { dotColour } from '../look/colours'
 import { addressOf } from '../screens/route'
 import { describeRepeat, listed } from './describe'
 import { dueLabel, lateBy } from './dates'
 import { Faces } from './Faces'
+import { canChange, nameInText, nextInTurn } from './people'
 import type { Selection } from './selection'
 import { withVariables } from './style'
 import { Tick } from './Tick'
@@ -32,14 +33,18 @@ interface Props {
 }
 
 export function mayEdit(state: HouseholdState, project: string): boolean {
-  const role = state.projects.find(({ id }) => id === project)?.members[state.me?.id ?? '']
-  return role === 'owner' || role === 'editor'
+  const found = state.projects.find(({ id }) => id === project)
+  return found !== undefined && canChange(found, state.me?.id ?? '')
 }
 
-function peopleOf(task: Task, state: HouseholdState): string | undefined {
+function peopleOf(task: Task, project: Project | undefined, state: HouseholdState): string | undefined {
   if (task.assignees.length === 0) return undefined
-  const names = listed(task.assignees.map((id) => (id === state.me?.id ? t`you` : (state.people.get(id) ?? t`someone`))))
-  return t`for ${names}`
+  const names = listed(task.assignees.map((id) => nameInText(id, state)))
+  const turns = task.repeat?.turns
+  const next = turns == null || project === undefined ? undefined : nextInTurn(turns, project)
+  if (next === undefined) return t`for ${names}`
+  const then = nameInText(next, state)
+  return t`for ${names}, then ${then}`
 }
 
 export function TaskRow(props: Props) {
@@ -48,7 +53,7 @@ export function TaskRow(props: Props) {
   const { title } = task
   const isDone = task.status.state === 'done'
   const late = task.due == null || isDone ? undefined : lateBy(task.due.date, day)
-  const people = peopleOf(task, state)
+  const people = peopleOf(task, project, state)
   const isDisabled = !mayEdit(state, task.project)
   const when = (
     <span className={late === undefined ? 'when' : 'when late'}>

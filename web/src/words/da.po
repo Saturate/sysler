@@ -164,6 +164,11 @@ msgstr "Konto"
 msgid "Add"
 msgstr "Tilføj"
 
+#. placeholder {0}: nameInText(user, state)
+#: src/screens/task/TurnFields.tsx
+msgid "Add {0}"
+msgstr "Tilføj {0}"
+
 #: src/parts/BulkBar.tsx
 msgid "Add {name}"
 msgstr "Tilføj {name}"
@@ -462,6 +467,10 @@ msgstr "hvert år den {date}"
 msgid "Every year, on this date"
 msgstr "Hvert år på denne dato"
 
+#: src/device/explain.ts
+msgid "everybody who takes turns must be able to change the project"
+msgstr "alle der skiftes, skal kunne ændre projektet"
+
 #: src/screens/ProjectScreen.tsx
 msgid "Everyone in the project"
 msgstr "Alle i projektet"
@@ -482,9 +491,17 @@ msgstr "Fastmail"
 msgid "for {names}"
 msgstr "til {names}"
 
+#: src/parts/TaskRow.tsx
+msgid "for {names}, then {then}"
+msgstr "til {names}, så {then}"
+
 #: src/parts/dates.ts
 msgid "From {from}"
 msgstr "Fra {from}"
+
+#: src/screens/task/TurnFields.tsx
+msgid "Give this one to {name}"
+msgstr "Giv den til {name} denne gang"
 
 #: src/screens/task/TaskScreen.tsx
 msgid "High"
@@ -501,6 +518,10 @@ msgstr "Sådan gentages den"
 #: src/screens/CalendarAppSettings.tsx
 msgid "I have added it"
 msgstr "Jeg har tilføjet den"
+
+#: src/screens/task/TurnFields.tsx
+msgid "I’ll take this one"
+msgstr "Jeg tager den denne gang"
 
 #: src/parts/TaskRow.tsx
 msgid "Important"
@@ -560,6 +581,14 @@ msgstr "Senere"
 msgid "Leave"
 msgstr "Forlad"
 
+#: src/screens/task/TurnFields.tsx
+msgid "Leave {name} out"
+msgstr "Udelad {name}"
+
+#: src/screens/task/TurnFields.tsx
+msgid "Leave out"
+msgstr "Udelad"
+
 #: src/device/RemindersStopped.tsx
 msgid "Leave them off"
 msgstr "Lad dem være slået fra"
@@ -618,6 +647,10 @@ msgstr "Flyt {name} tidligere"
 msgid "Move {name} later"
 msgstr "Flyt {name} senere"
 
+#: src/screens/task/TurnFields.tsx
+msgid "Move {name} up"
+msgstr "Flyt {name} op"
+
 #: src/parts/MovableTask.tsx
 msgid "Move to"
 msgstr "Flyt til"
@@ -638,6 +671,10 @@ msgstr "Læg i papirkurven"
 #: src/parts/BulkBar.tsx
 msgid "Move to this date"
 msgstr "Flyt til datoen"
+
+#: src/screens/task/TurnFields.tsx
+msgid "Move up"
+msgstr "Flyt op"
 
 #: src/device/whatWasDone.ts
 msgid "Moved {task} to the trash"
@@ -686,6 +723,10 @@ msgstr "Nyt projekt"
 #: src/parts/Turner.tsx
 msgid "Next month"
 msgstr "Næste måned"
+
+#: src/screens/task/TurnFields.tsx
+msgid "next time"
+msgstr "næste gang"
 
 #: src/parts/Turner.tsx
 msgid "Next week"
@@ -789,6 +830,10 @@ msgstr "På iPhone og iPad virker påmindelser først, når Sysler ligger på hj
 #: src/screens/ReminderSettings.tsx
 msgid "On this device"
 msgstr "På denne enhed"
+
+#: src/device/explain.ts
+msgid "only a repeating task can have people taking turns"
+msgstr "man kan kun skiftes til en opgave, der gentages"
 
 #: src/screens/ProjectScreen.tsx
 msgid "Only an owner can change the name, people and reminders."
@@ -1074,18 +1119,22 @@ msgstr "nogen har ændret den i mellemtiden"
 msgid "Somebody new has to sign in to Sysler once. Then you can add them here."
 msgstr "En ny person skal logge ind på Sysler én gang. Så kan du tilføje personen her."
 
-#: src/parts/TaskRow.tsx
+#: src/parts/people.ts
 msgid "someone"
 msgstr "en anden"
 
+#: src/parts/people.ts
 #: src/screens/ProjectScreen.tsx
-#: src/screens/task/TaskScreen.tsx
 msgid "Someone"
 msgstr "En anden"
 
 #: src/App.tsx
 msgid "Stay signed in"
 msgstr "Bliv logget ind"
+
+#: src/screens/task/TurnFields.tsx
+msgid "Stop taking turns"
+msgstr "Stop med at skiftes"
 
 #: src/screens/CalendarAppSettings.tsx
 msgid "Sysler makes a password that works for this app only. You can remove it at any time."
@@ -1098,6 +1147,14 @@ msgstr "Sysler viser begivenheder fra dine kalendere. De bliver aldrig ændret."
 #: src/device/DeviceStatus.tsx
 msgid "Sysler was not allowed to do this. Sign in again and allow sysler:read and sysler:write."
 msgstr "Sysler fik ikke lov til det. Log ind igen, og tillad sysler:read og sysler:write."
+
+#: src/screens/task/TurnFields.tsx
+msgid "Take turns"
+msgstr "Skiftes til det"
+
+#: src/screens/task/TurnFields.tsx
+msgid "Taking turns"
+msgstr "Skiftes"
 
 #: src/screens/task/TaskScreen.tsx
 msgid "Task"
@@ -1338,6 +1395,10 @@ msgstr "Opgaven ligger i papirkurven"
 msgid "This task is not here"
 msgstr "Opgaven er her ikke"
 
+#: src/screens/task/TurnFields.tsx
+msgid "this time"
+msgstr "denne gang"
+
 #: src/screens/task/NotesField.tsx
 msgid "This version is empty."
 msgstr "Denne version er tom."
@@ -1447,6 +1508,10 @@ msgstr "Hvad personen kan"
 msgid "What you can do"
 msgstr "Hvad du kan"
 
+#: src/screens/task/TurnFields.tsx
+msgid "When it is done, the next one goes to the next person."
+msgstr "Når opgaven er klaret, går den næste gang til den næste person."
+
 #: src/screens/ProjectScreen.tsx
 msgid "When nobody is chosen for a task, remind"
 msgstr "Når ingen er valgt til en opgave, så mind"
@@ -1479,12 +1544,12 @@ msgstr "Skriv en note"
 msgid "Yes, {answer}"
 msgstr "Ja, {answer}"
 
-#: src/parts/TaskRow.tsx
+#: src/parts/people.ts
 msgid "you"
 msgstr "dig"
 
+#: src/parts/people.ts
 #: src/screens/ProjectScreen.tsx
-#: src/screens/task/TaskScreen.tsx
 msgid "You"
 msgstr "Dig"
 

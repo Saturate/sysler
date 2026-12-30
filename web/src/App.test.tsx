@@ -422,6 +422,66 @@ it('changes everything about a task from its own page', async () => {
   expect(onServer()?.labels).toHaveLength(1)
 })
 
+it('lets people take turns, and somebody take one over', async () => {
+  const robin = { id: crypto.randomUUID(), kind: 'person', label: 'Robin', picture: null } as const
+  server.others = [robin]
+  const me = server.me.id
+  const turns = () => onServer()?.repeat?.turns
+  await sendToServer({ type: 'set_member', project, user: robin.id, role: 'editor' })
+  await show()
+  await openTask()
+  expect(screen.queryByRole('button', { name: 'Take turns' })).toBeNull()
+  fireEvent.change(screen.getByLabelText('How it repeats'), { target: { value: 'after_done' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Take turns' }))
+  await vi.waitFor(() => {
+    expect(turns()).toEqual({ order: [me, robin.id], now: me })
+  })
+  expect(onServer()?.assignees).toEqual([me])
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Give this one to Robin' }))
+  await vi.waitFor(() => {
+    expect(onServer()?.assignees).toEqual([robin.id])
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'I’ll take this one' }))
+  await vi.waitFor(() => {
+    expect(turns()?.now).toBe(me)
+  })
+  fireEvent.click(screen.getByRole('link', { name: 'Back to Today' }))
+  location.hash = '#/'
+  dispatchEvent(new HashChangeEvent('hashchange'))
+  expect(await screen.findByText('for you, then Robin')).toBeTruthy()
+
+  await openTask()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop taking turns' }))
+  await vi.waitFor(() => {
+    expect(turns()).toBeNull()
+  })
+})
+
+it('changes the order of three people and leaves somebody out', async () => {
+  const [robin, kim] = ['Robin', 'Kim'].map((label) => ({ id: crypto.randomUUID(), kind: 'person', label, picture: null }) as const)
+  if (robin === undefined || kim === undefined) throw new Error('two people were made')
+  server.others = [robin, kim]
+  const me = server.me.id
+  for (const { id } of server.others) await sendToServer({ type: 'set_member', project, user: id, role: 'editor' })
+  const daily = { from: 'due', every: 1, cadence: { type: 'daily' } } as const
+  await sendToServer({ type: 'set_repeat', task, repeat: { seen: null, to: daily } })
+  await sendToServer({ type: 'set_turns', task, turns: { seen: null, to: { order: [me, robin.id], now: me } } })
+  const order = () => onServer()?.repeat?.turns?.order
+  await show()
+  await openTask()
+  fireEvent.click(screen.getByRole('button', { name: 'Add Kim' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Move Kim up' }))
+  await vi.waitFor(() => {
+    expect(order()).toEqual([me, kim.id, robin.id])
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave Robin out' }))
+  await vi.waitFor(() => {
+    expect(order()).toEqual([me, kim.id])
+  })
+})
+
 it('shows both versions of a note that was changed in two places, and loses neither', async () => {
   const basedOn = onServer()?.notes.current.written_by[0]
   if (basedOn === undefined) throw new Error('a note always has a first version')

@@ -13,6 +13,10 @@ export function explain(why: RefusedChange['why']): string {
       return t`a repeating task needs a due date`
     case 'reminder_needs_due_date':
       return t`a reminder needs a due date`
+    case 'turns_need_repeat':
+      return t`only a repeating task can have people taking turns`
+    case 'cannot_take_turns':
+      return t`everybody who takes turns must be able to change the project`
     case 'task_is_done':
       return t`the task is already done`
     case 'task_in_trash':
