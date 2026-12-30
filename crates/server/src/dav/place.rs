@@ -3,7 +3,7 @@ use std::fmt;
 use domain::{ProjectId, TaskId, UserId};
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Place {
     Root,
     Person(UserId),

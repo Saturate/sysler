@@ -4,7 +4,6 @@ use io_webdav::{
     rfc4791::calendar::{CALENDAR, CALENDAR_MULTIGET, CALENDAR_QUERY},
     rfc4918::{DAV, WebdavProperty},
     server::{
-        body::WebdavPropSelection,
         multistatus::{WebdavDataType, WebdavPropBody, WebdavPropContent, WebdavResponseBody},
         name::WebdavPropName,
     },
@@ -13,6 +12,7 @@ use io_webdav::{
 use super::{
     Calendar,
     entry::{Entry, without_characters_xml_forbids},
+    limits::Asked,
     place::Place,
 };
 
@@ -53,31 +53,27 @@ pub enum Shown<'a> {
     Entry(&'a Entry),
 }
 
-pub fn answer_about(
-    shown: &Shown<'_>,
-    user: UserId,
-    wanted: &WebdavPropSelection,
-) -> WebdavResponseBody {
+pub fn answer_about(shown: &Shown<'_>, user: UserId, wanted: &Asked) -> WebdavResponseBody {
     let mut response = WebdavResponseBody {
         href: shown.place(user).to_string(),
         ..WebdavResponseBody::default()
     };
-    let (names, is_asked_by_name): (Vec<_>, bool) = match wanted {
-        WebdavPropSelection::Prop(names) => (names.clone(), true),
-        WebdavPropSelection::PropName => (ALL.to_vec(), false),
-        WebdavPropSelection::AllProp(more) => {
-            (ALL.into_iter().chain(more.iter().cloned()).collect(), false)
+    let names: Vec<&WebdavPropName> = match wanted {
+        Asked::ByName(names) => names.iter().collect(),
+        Asked::NamesOnly => ALL.iter().collect(),
+        Asked::Everything(more) => {
+            let more = more.iter().filter(|name| !ALL.contains(name));
+            ALL.iter().chain(more).collect()
         }
     };
     for name in names {
-        let (status, content) = match shown.property(user, &name) {
-            Some(_) if *wanted == WebdavPropSelection::PropName => {
-                (StatusCode::OK, WebdavPropContent::Empty)
-            }
-            Some(content) => (StatusCode::OK, content),
-            None if is_asked_by_name => (StatusCode::NOT_FOUND, WebdavPropContent::Empty),
-            None => continue,
+        let (status, content) = match (shown.property(user, name), wanted) {
+            (Some(_), Asked::NamesOnly) => (StatusCode::OK, WebdavPropContent::Empty),
+            (Some(content), _) => (StatusCode::OK, content),
+            (None, Asked::ByName(_)) => (StatusCode::NOT_FOUND, WebdavPropContent::Empty),
+            (None, _) => continue,
         };
+        let name = name.clone();
         response.push(status.as_u16(), WebdavPropBody { name, content });
     }
     response

@@ -1,3 +1,5 @@
+use std::collections::{HashMap, HashSet};
+
 use axum::{http::StatusCode, response::Response};
 use domain::{ProjectId, UserId};
 use io_webdav::server::{
@@ -13,6 +15,7 @@ use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 use super::{
     Calendar, Dav, DavError, WithEntries,
     entry::{Entry, Period},
+    limits::{Asked, ModestBody},
     multistatus,
     place::Place,
     properties::{Shown, answer_about},
@@ -25,18 +28,18 @@ impl Dav {
         &self,
         user: UserId,
         place: &Place,
-        body: &[u8],
+        body: &ModestBody<'_>,
     ) -> Result<Response, DavError> {
-        let report = parse_report(body)?;
+        let report = parse_report(body.bytes())?;
         let Place::Calendar(project) = *place else {
             return Err(DavError::Unmet(WebdavPrecondition::SupportedReport));
         };
         match report {
             WebdavReportParams::CalendarMultiget(wanted) => {
-                self.several(user, project, &wanted).await
+                self.several(user, project, wanted).await
             }
-            WebdavReportParams::CalendarQuery(query) => self.query(user, project, &query).await,
-            WebdavReportParams::SyncCollection(sync) => self.changes(user, project, &sync).await,
+            WebdavReportParams::CalendarQuery(query) => self.query(user, project, query).await,
+            WebdavReportParams::SyncCollection(sync) => self.changes(user, project, sync).await,
             _ => Err(DavError::Unmet(WebdavPrecondition::SupportedReport)),
         }
     }
@@ -45,15 +48,20 @@ impl Dav {
         &self,
         user: UserId,
         project: ProjectId,
-        wanted: &WebdavMultigetParams,
+        wanted: WebdavMultigetParams,
     ) -> Result<Response, DavError> {
+        let asked = Asked::try_from(wanted.props)?;
         let WithEntries { entries, .. } = self.entries(user, project).await?;
-        let responses = wanted.hrefs.iter().map(|href| {
-            let place = Place::meant_by(href);
-            match entries.iter().find(|entry| Some(entry.place) == place) {
-                Some(entry) => answer_about(&Shown::Entry(entry), user, &wanted.props),
-                None => gone(href.clone()),
-            }
+        let entries: HashMap<Place, &Entry> =
+            entries.iter().map(|entry| (entry.place, entry)).collect();
+        let mut answered = HashSet::new();
+        let responses = wanted.hrefs.into_iter().filter_map(|href| {
+            let entry = Place::meant_by(&href).and_then(|place| entries.get(&place));
+            let address = entry.map_or(href, |entry| entry.place.to_string());
+            answered.insert(address.clone()).then(|| match entry {
+                Some(entry) => answer_about(&Shown::Entry(entry), user, &asked),
+                None => gone(address),
+            })
         });
         Ok(multistatus(responses.collect(), None))
     }
@@ -62,14 +70,15 @@ impl Dav {
         &self,
         user: UserId,
         project: ProjectId,
-        query: &CaldavCalendarQueryParams,
+        query: CaldavCalendarQueryParams,
     ) -> Result<Response, DavError> {
         let wanted = Wanted::from_filter(&query.filter)?;
+        let asked = Asked::try_from(query.props)?;
         let WithEntries { entries, .. } = self.entries(user, project).await?;
         let responses = entries
             .iter()
             .filter(|entry| wanted.has(entry))
-            .map(|entry| answer_about(&Shown::Entry(entry), user, &query.props));
+            .map(|entry| answer_about(&Shown::Entry(entry), user, &asked));
         Ok(multistatus(responses.collect(), None))
     }
 
@@ -77,39 +86,40 @@ impl Dav {
         &self,
         user: UserId,
         project: ProjectId,
-        sync: &WebdavSyncCollectionParams,
+        sync: WebdavSyncCollectionParams,
     ) -> Result<Response, DavError> {
         let start_over = || DavError::Unmet(WebdavPrecondition::ValidSyncToken);
-        let (responses, sync_token) = match &sync.sync_token {
-            None => {
-                let WithEntries { calendar, entries } = self.entries(user, project).await?;
-                let responses = entries
-                    .iter()
-                    .map(|entry| answer_about(&Shown::Entry(entry), user, &sync.props));
-                (responses.collect::<Vec<_>>(), calendar.sync_token())
-            }
-            Some(token) => {
-                let after = sequence_in(token, project).ok_or_else(start_over)?;
-                let changes = self.store.changes_since(project, Some(after)).await?;
-                if changes.is_snapshot {
-                    return Err(start_over());
+        let asked = Asked::try_from(sync.props)?;
+        let (responses, sync_token) =
+            match &sync.sync_token {
+                None => {
+                    let WithEntries { calendar, entries } = self.entries(user, project).await?;
+                    let responses = entries
+                        .iter()
+                        .map(|entry| answer_about(&Shown::Entry(entry), user, &asked));
+                    (responses.collect::<Vec<_>>(), calendar.sync_token())
                 }
-                let view = changes.state.viewed_by(user);
-                let shown = view.project(project).ok_or(DavError::NotFound)?;
-                let calendar = Calendar {
-                    project: shown.clone(),
-                    sequence: changes.sequence,
-                };
-                let responses = changes.changed.iter().map(|task| {
-                    let entry = view.tasks().find(|seen| seen.id == *task);
-                    match entry.and_then(Entry::of) {
-                        Some(entry) => answer_about(&Shown::Entry(&entry), user, &sync.props),
-                        None => gone(Place::Entry(project, *task).to_string()),
+                Some(token) => {
+                    let after = sequence_in(token, project).ok_or_else(start_over)?;
+                    let changes = self.store.changes_since(project, Some(after)).await?;
+                    if changes.is_snapshot {
+                        return Err(start_over());
                     }
-                });
-                (responses.collect(), calendar.sync_token())
-            }
-        };
+                    let view = changes.state.viewed_by(user);
+                    let shown = view.project(project).ok_or(DavError::NotFound)?;
+                    let calendar = Calendar {
+                        project: shown.clone(),
+                        sequence: changes.sequence,
+                    };
+                    let responses = changes.changed.iter().map(|task| {
+                        match view.task(*task).and_then(Entry::of) {
+                            Some(entry) => answer_about(&Shown::Entry(&entry), user, &asked),
+                            None => gone(Place::Entry(project, *task).to_string()),
+                        }
+                    });
+                    (responses.collect(), calendar.sync_token())
+                }
+            };
         let is_too_much = sync
             .limit
             .and_then(|limit| usize::try_from(limit.get()).ok())

@@ -528,7 +528,7 @@ async fn unreadable_requests_are_refused(pool: PgPool) {
         let reply = app.dav(&api, method, &place, 0, body).await;
         assert_eq!(reply.status, expected, "{method} {body}");
     }
-    let nested = "<a>".repeat(100_000);
+    let nested = "<a>".repeat(1_000);
     let reply = app.dav(&api, "PROPFIND", &place, 0, &nested).await;
     assert_eq!(reply.status, StatusCode::BAD_REQUEST);
     let huge = " ".repeat(2 * 1024 * 1024);
@@ -543,4 +543,76 @@ async fn unreadable_requests_are_refused(pool: PgPool) {
         let reply = app.dav(&api, "PROPFIND", path, 0, WHO_AM_I).await;
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{path}");
     }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_small_request_cannot_ask_for_an_enormous_amount_of_work(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let asking_for = |declared: &str, names: &str| {
+        format!(r#"<propfind xmlns="DAV:"{declared}><prop>{names}</prop></propfind>"#)
+    };
+    let numbered = |count: usize, write: fn(usize) -> String| (0..count).map(write).collect();
+    let long_namespace = format!(r#" xmlns:x="{}""#, "x".repeat(1_000));
+    let spaced_out = format!(" xmlns:x\n =\n '{}'", "x".repeat(1_000));
+    let many_namespaces: String = numbered(300, |at| format!(r#" xmlns:n{at}="urn:{at}""#));
+    let some_namespaces: String = numbered(100, |at| format!(r#" xmlns:n{at}="urn:{at}""#));
+    let many_names: String = numbered(500, |at| format!("<p{at}/>"));
+    let long_name = format!("<{}/>", "x".repeat(20_000));
+    let many_tags = "<getetag/>".repeat(5_000);
+    for (what, body) in [
+        ("a long namespace", asking_for(&long_namespace, "<x:a/>")),
+        ("a hidden long namespace", asking_for(&spaced_out, "<x:a/>")),
+        (
+            "many namespaces",
+            asking_for(&many_namespaces, "<getetag/>"),
+        ),
+        (
+            "many tags in many namespaces",
+            asking_for(&some_namespaces, &"<getetag/>".repeat(1_000)),
+        ),
+        ("many names", asking_for("", &many_names)),
+        ("a long name", asking_for("", &long_name)),
+        ("many tags", asking_for("", &many_tags)),
+    ] {
+        let reply = app.dav(&api, "PROPFIND", &calendar(HOME), 1, &body).await;
+        assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE, "{what}");
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn asking_twice_for_the_same_gives_it_once(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let there = entry(HOME, PLANTS);
+    let with_host = format!("https://sysler.example.test{there}");
+    let gone = entry(HOME, LIBRARY);
+    let body = fetch(&[&there, &gone, &there, &with_host, &gone]);
+    let found = app.found(&api, "REPORT", &calendar(HOME), 1, &body).await;
+    assert_eq!(found.hrefs(), [there, gone]);
+    let twice = r#"<propfind xmlns="DAV:"><prop><getetag/><getetag/></prop></propfind>"#;
+    let reply = app.dav(&api, "PROPFIND", &calendar(HOME), 1, twice).await;
+    let body = reply.body.as_str().unwrap();
+    assert_eq!(body.matches("<D:getetag").count(), 2, "{body}");
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_can_fetch_a_thousand_entries_in_one_go(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let hrefs: Vec<String> = (0..1_000).map(|task| entry(HOME, 0x9000 + task)).collect();
+    let hrefs: Vec<&str> = hrefs.iter().map(String::as_str).collect();
+    let body = fetch(&hrefs);
+    let found = app.found(&api, "REPORT", &calendar(HOME), 1, &body).await;
+    assert_eq!(found.gone().len(), 1_000);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_may_declare_a_namespace_on_every_property_as_apple_does(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let names: String = (0..60)
+        .map(|at| format!(r#"<C:p{at} xmlns:C="http://calendarserver.org/ns/"/>"#))
+        .collect();
+    let body = format!(
+        r#"<A:propfind xmlns:A="DAV:"><A:prop><A:displayname/>{names}</A:prop></A:propfind>"#
+    );
+    let found = app.found(&api, "PROPFIND", HOME_SET, 1, &body).await;
+    assert_eq!(found.of(&calendar(HOME)).text("displayname"), "Home");
 }

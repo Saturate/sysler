@@ -150,7 +150,7 @@ async fn the_list_says_when_each_app_was_last_used(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
-async fn ten_wrong_tries_in_a_row_make_that_app_wait_and_no_other(pool: PgPool) {
+async fn ten_wrong_tries_in_a_row_must_wait_but_the_right_password_always_opens(pool: PgPool) {
     let api = Api::new(pool).await;
     let app = App::of(&make(&api, ALLAN, FASTMAIL, "Fastmail").await);
     let phone = App::of(&make(&api, ALLAN, PHONE, "Phone").await);
@@ -165,12 +165,11 @@ async fn ten_wrong_tries_in_a_row_make_that_app_wait_and_no_other(pool: PgPool) 
     for _ in 0..10 {
         assert_eq!(opens(&api, &wrong).await, StatusCode::UNAUTHORIZED);
     }
-    for tried in [&wrong, &app] {
-        let reply = tried.get(&api, "/dav/").await;
-        assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
-        assert!(reply.headers.contains_key("retry-after"));
-    }
+    let reply = wrong.get(&api, "/dav/").await;
+    assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(reply.headers.contains_key("retry-after"));
     assert_eq!(opens(&api, &phone).await, StatusCode::OK);
+    assert_eq!(opens(&api, &app).await, StatusCode::OK);
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
@@ -200,6 +199,8 @@ async fn unreadable_sign_ins_are_refused(pool: PgPool) {
         "Basic YWJj",
         "Basic /////w==",
         "Basic Og==",
+        "Basic ADp4",
+        "Basic c3lzbGVyLQA6eA==",
     ] {
         let request = Request::get("/dav/")
             .header("authorization", header)

@@ -1,4 +1,5 @@
 mod entry;
+mod limits;
 mod place;
 mod properties;
 mod reports;
@@ -26,11 +27,11 @@ use io_webdav::server::{
 
 use self::{
     entry::Entry,
+    limits::{Asked, LARGEST_BODY, ModestBody},
     place::Place,
     properties::{Shown, answer_about},
 };
 use crate::{
-    api::LARGEST_REQUEST,
     app_passwords::{AppPasswords, NotOpened},
     basic_sign_in::typed_in,
     store::{Store, StoreError},
@@ -60,7 +61,7 @@ struct WithEntries {
 }
 
 #[derive(Debug)]
-enum DavError {
+pub enum DavError {
     SignInNeeded,
     Wait(u64),
     NotFound,
@@ -105,9 +106,10 @@ impl Dav {
         let typed = typed_in(&parts.headers).ok_or(DavError::SignInNeeded)?;
         let user = self.app_passwords.open(&typed).await?;
         let place = Place::at(parts.uri.path()).ok_or(DavError::NotFound)?;
-        let body = to_bytes(body, LARGEST_REQUEST)
+        let body = to_bytes(body, LARGEST_BODY)
             .await
             .map_err(|_| DavError::TooLarge)?;
+        let body = ModestBody::new(&body)?;
         self.check_may_see(user, &place).await?;
         match parts.method.as_str() {
             "GET" | "HEAD" => self.show(user, &place).await,
@@ -149,9 +151,9 @@ impl Dav {
         user: UserId,
         place: &Place,
         looks_inside: bool,
-        body: &[u8],
+        body: &ModestBody<'_>,
     ) -> Result<Response, DavError> {
-        let wanted = parse_propfind(body)?;
+        let wanted = Asked::try_from(parse_propfind(body.bytes())?)?;
         let about = |shown: Shown<'_>| answer_about(&shown, user, &wanted);
         let responses = match *place {
             Place::Root => vec![about(Shown::Root)],
@@ -237,12 +239,12 @@ fn looks_inside(headers: &HeaderMap) -> bool {
     depth.and_then(parse_depth) != Some(WebdavDepth::Zero)
 }
 
-fn refuse_properties(place: &Place, body: &[u8]) -> Result<Response, DavError> {
+fn refuse_properties(place: &Place, body: &ModestBody<'_>) -> Result<Response, DavError> {
     let mut response = WebdavResponseBody {
         href: place.to_string(),
         ..WebdavResponseBody::default()
     };
-    for update in parse_proppatch(body)? {
+    for update in parse_proppatch(body.bytes())? {
         let name = match update {
             WebdavPropUpdate::Set(property) => property.name,
             WebdavPropUpdate::Remove(name) => name,

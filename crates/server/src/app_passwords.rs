@@ -25,6 +25,7 @@ const EASY_TO_READ: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 const GROUP: usize = 5;
 const PASSWORD_LENGTH: usize = 5 * GROUP;
 const USERNAME_LENGTH: usize = 8;
+const USERNAME_START: &str = "sysler-";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(transparent)]
@@ -115,7 +116,7 @@ impl AppPasswords {
         user: UserId,
         NewAppPassword { id, name }: NewAppPassword,
     ) -> Result<MadeAppPassword, ApiError> {
-        let username = format!("sysler-{}", random_text::<USERNAME_LENGTH>()?);
+        let username = format!("{USERNAME_START}{}", random_text::<USERNAME_LENGTH>()?);
         let password = in_groups(&random_text::<PASSWORD_LENGTH>()?);
         let mut transaction = self.pool.begin().await?;
         sqlx::query!("SELECT FROM users WHERE id = $1 FOR UPDATE", user.as_uuid())
@@ -167,14 +168,17 @@ impl AppPasswords {
         )
         .execute(&self.pool)
         .await?;
-        self.wrong_tries.lock().await.remove(&id);
         if removed.rows_affected() == 0 {
             return Err(ApiError::Refused(Refusal::NotFound));
         }
+        self.wrong_tries.lock().await.remove(&id);
         Ok(())
     }
 
     pub async fn open(&self, typed: &Typed) -> Result<UserId, NotOpened> {
+        if !could_be_a_username(&typed.username) {
+            return Err(NotOpened::Wrong);
+        }
         let known = sqlx::query!(
             "SELECT id, user_id, hash FROM app_passwords WHERE username = $1",
             typed.username
@@ -205,12 +209,12 @@ impl AppPasswords {
         password: &str,
     ) -> Result<(), NotOpened> {
         let mut wrong_tries = self.wrong_tries.lock().await;
-        if let Some(wait) = wrong_tries.get(&id).and_then(WrongTries::wait) {
-            return Err(NotOpened::Wait(wait));
-        }
         if verify_slices_are_equal(&hash_of(password), hash).is_ok() {
             wrong_tries.remove(&id);
             return Ok(());
+        }
+        if let Some(wait) = wrong_tries.get(&id).and_then(WrongTries::wait) {
+            return Err(NotOpened::Wait(wait));
         }
         let last = Instant::now();
         let tries = wrong_tries
@@ -243,6 +247,12 @@ fn random_text<const LENGTH: usize>() -> Result<String, ApiError> {
         .iter()
         .map(|byte| char::from(EASY_TO_READ[usize::from(byte % 32)]))
         .collect())
+}
+
+fn could_be_a_username(text: &str) -> bool {
+    text.strip_prefix(USERNAME_START).is_some_and(|rest| {
+        rest.len() == USERNAME_LENGTH && rest.bytes().all(|byte| EASY_TO_READ.contains(&byte))
+    })
 }
 
 fn in_groups(text: &str) -> String {

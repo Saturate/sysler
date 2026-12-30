@@ -78,6 +78,10 @@ Only Rauthy has been tried. Another OpenID Connect server needs:
 - For the web app: a public client with PKCE that gets a refresh token without asking for `offline_access`, and that may be called from the app's address (CORS).
 - For Claude: see [below](#claude-and-other-assistants).
 
+### When somebody leaves
+
+Blocking a person at the sign-in server ends their access through the app, the API and assistants. Sysler is not told, so a calendar app they set up and their reminders keep working. Remove them from the projects you share as well: that ends both for those projects at once.
+
 ### Names and pictures
 
 People are called what the sign-in server calls them. Anyone can pick another name with `PUT /v1/me/name` or under Settings.
