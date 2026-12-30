@@ -32,3 +32,18 @@ test('an address the app does not have is not found, and nothing keeps that answ
     expect(reply.headers()['cache-control'] ?? 'none').not.toContain('immutable')
   }
 })
+
+test('calendar apps reach the server and not the web app', async ({ request }) => {
+  const found = await request.fetch('/.well-known/caldav', { method: 'PROPFIND', maxRedirects: 0 })
+  expect(found.status()).toBe(301)
+  expect(found.headers()['location']).toBe('/dav/')
+  for (const path of ['/dav', '/dav/', '/dav/calendars/']) {
+    const options = await request.fetch(path, { method: 'OPTIONS' })
+    expect(options.headers()['dav']).toContain('calendar-access')
+    for (const method of ['PROPFIND', 'REPORT']) {
+      const refused = await request.fetch(path, { method })
+      expect(refused.status()).toBe(401)
+      expect(refused.headers()['www-authenticate']).toContain('Basic')
+    }
+  }
+})
