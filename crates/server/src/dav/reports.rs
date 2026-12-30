@@ -1,0 +1,211 @@
+use axum::{http::StatusCode, response::Response};
+use domain::{ProjectId, UserId};
+use io_webdav::server::{
+    multistatus::WebdavResponseBody,
+    precondition::WebdavPrecondition,
+    report::{
+        CaldavCalendarQueryParams, CaldavCompCond, CaldavCompFilter, CaldavTimeRange,
+        WebdavMultigetParams, WebdavReportParams, WebdavSyncCollectionParams, parse_report,
+    },
+};
+use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
+
+use super::{
+    Calendar, Dav, DavError, WithEntries,
+    entry::{Entry, Period},
+    multistatus,
+    place::Place,
+    properties::{Shown, answer_about},
+};
+
+const TOKEN_FOR_THIS_WAY_OF_WRITING: &str = "urn:sysler:1:";
+
+impl Dav {
+    pub(super) async fn report(
+        &self,
+        user: UserId,
+        place: &Place,
+        body: &[u8],
+    ) -> Result<Response, DavError> {
+        let report = parse_report(body)?;
+        let Place::Calendar(project) = *place else {
+            return Err(DavError::Unmet(WebdavPrecondition::SupportedReport));
+        };
+        match report {
+            WebdavReportParams::CalendarMultiget(wanted) => {
+                self.several(user, project, &wanted).await
+            }
+            WebdavReportParams::CalendarQuery(query) => self.query(user, project, &query).await,
+            WebdavReportParams::SyncCollection(sync) => self.changes(user, project, &sync).await,
+            _ => Err(DavError::Unmet(WebdavPrecondition::SupportedReport)),
+        }
+    }
+
+    async fn several(
+        &self,
+        user: UserId,
+        project: ProjectId,
+        wanted: &WebdavMultigetParams,
+    ) -> Result<Response, DavError> {
+        let WithEntries { entries, .. } = self.entries(user, project).await?;
+        let responses = wanted.hrefs.iter().map(|href| {
+            let place = Place::meant_by(href);
+            match entries.iter().find(|entry| Some(entry.place) == place) {
+                Some(entry) => answer_about(&Shown::Entry(entry), user, &wanted.props),
+                None => gone(href.clone()),
+            }
+        });
+        Ok(multistatus(responses.collect(), None))
+    }
+
+    async fn query(
+        &self,
+        user: UserId,
+        project: ProjectId,
+        query: &CaldavCalendarQueryParams,
+    ) -> Result<Response, DavError> {
+        let wanted = Wanted::from_filter(&query.filter)?;
+        let WithEntries { entries, .. } = self.entries(user, project).await?;
+        let responses = entries
+            .iter()
+            .filter(|entry| wanted.has(entry))
+            .map(|entry| answer_about(&Shown::Entry(entry), user, &query.props));
+        Ok(multistatus(responses.collect(), None))
+    }
+
+    async fn changes(
+        &self,
+        user: UserId,
+        project: ProjectId,
+        sync: &WebdavSyncCollectionParams,
+    ) -> Result<Response, DavError> {
+        let start_over = || DavError::Unmet(WebdavPrecondition::ValidSyncToken);
+        let (responses, sync_token) = match &sync.sync_token {
+            None => {
+                let WithEntries { calendar, entries } = self.entries(user, project).await?;
+                let responses = entries
+                    .iter()
+                    .map(|entry| answer_about(&Shown::Entry(entry), user, &sync.props));
+                (responses.collect::<Vec<_>>(), calendar.sync_token())
+            }
+            Some(token) => {
+                let after = sequence_in(token, project).ok_or_else(start_over)?;
+                let changes = self.store.changes_since(project, Some(after)).await?;
+                if changes.is_snapshot {
+                    return Err(start_over());
+                }
+                let view = changes.state.viewed_by(user);
+                let shown = view.project(project).ok_or(DavError::NotFound)?;
+                let calendar = Calendar {
+                    project: shown.clone(),
+                    sequence: changes.sequence,
+                };
+                let responses = changes.changed.iter().map(|task| {
+                    let entry = view.tasks().find(|seen| seen.id == *task);
+                    match entry.and_then(Entry::of) {
+                        Some(entry) => answer_about(&Shown::Entry(&entry), user, &sync.props),
+                        None => gone(Place::Entry(project, *task).to_string()),
+                    }
+                });
+                (responses.collect(), calendar.sync_token())
+            }
+        };
+        let is_too_much = sync
+            .limit
+            .and_then(|limit| usize::try_from(limit.get()).ok())
+            .is_some_and(|limit| responses.len() > limit);
+        if is_too_much {
+            let limit = WebdavPrecondition::NumberOfMatchesWithinLimits;
+            return Err(DavError::Unmet(limit));
+        }
+        Ok(multistatus(responses, Some(sync_token)))
+    }
+}
+
+impl Calendar {
+    pub(super) fn sync_token(&self) -> String {
+        let (project, sequence) = (self.project.id.as_uuid(), self.sequence);
+        format!("{TOKEN_FOR_THIS_WAY_OF_WRITING}{project}:{sequence}")
+    }
+}
+
+fn sequence_in(token: &str, project: ProjectId) -> Option<i64> {
+    let rest = token.strip_prefix(TOKEN_FOR_THIS_WAY_OF_WRITING)?;
+    let sequence = rest
+        .strip_prefix(&project.as_uuid().to_string())?
+        .strip_prefix(':')?;
+    sequence.parse().ok()
+}
+
+fn gone(href: String) -> WebdavResponseBody {
+    WebdavResponseBody {
+        href,
+        status: Some(StatusCode::NOT_FOUND.as_u16()),
+        ..WebdavResponseBody::default()
+    }
+}
+
+enum Wanted {
+    Nothing,
+    Within {
+        after: Option<Timestamp>,
+        before: Option<Timestamp>,
+    },
+}
+
+impl Wanted {
+    const EVERYTHING: Self = Self::Within {
+        after: None,
+        before: None,
+    };
+
+    fn from_filter(filter: &CaldavCompFilter) -> Result<Self, DavError> {
+        let not_supported = || DavError::Unmet(WebdavPrecondition::CalendarSupportedFilter);
+        let CaldavCompCond::Match {
+            time_range,
+            props,
+            comps,
+        } = &filter.cond
+        else {
+            return Ok(Self::Nothing);
+        };
+        if !props.is_empty() {
+            return Err(not_supported());
+        }
+        match (filter.name.to_ascii_uppercase().as_str(), comps.as_slice()) {
+            ("VCALENDAR", []) => Ok(Self::EVERYTHING),
+            ("VCALENDAR", [inner]) => Self::from_filter(inner),
+            ("VEVENT", []) => match time_range {
+                Some(range) => Self::from_range(range),
+                None => Ok(Self::EVERYTHING),
+            },
+            ("VCALENDAR" | "VEVENT", _) => Err(not_supported()),
+            _ => Ok(Self::Nothing),
+        }
+    }
+
+    fn from_range(range: &CaldavTimeRange) -> Result<Self, DavError> {
+        let read = |moment: &Option<String>| moment.as_deref().map(moment_in).transpose();
+        Ok(Self::Within {
+            after: read(&range.start)?,
+            before: read(&range.end)?,
+        })
+    }
+
+    fn has(&self, entry: &Entry) -> bool {
+        let Period { starts, ends } = entry.period;
+        match self {
+            Self::Nothing => false,
+            Self::Within { after, before } => {
+                after.is_none_or(|after| ends > after)
+                    && before.is_none_or(|before| starts < before)
+            }
+        }
+    }
+}
+
+fn moment_in(text: &str) -> Result<Timestamp, DavError> {
+    DateTime::strptime("%Y%m%dT%H%M%SZ", text)
+        .and_then(|moment| TimeZone::UTC.to_timestamp(moment))
+        .map_err(|_| DavError::Unmet(WebdavPrecondition::CalendarValidFilter))
+}

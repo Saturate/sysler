@@ -1254,6 +1254,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "io-webdav"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d22a84654879a8d8f7dea688fd08a42bb85251f88d2f0f44089981e7869e30a"
+dependencies = [
+ "log",
+ "memchr",
+ "serde",
+ "thiserror",
+ "url",
+]
+
+[[package]]
 name = "ipnet"
 version = "2.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2353,6 +2366,7 @@ dependencies = [
  "axum",
  "calcard",
  "domain",
+ "io-webdav",
  "jiff",
  "jsonwebtoken",
  "reqwest",
@@ -3097,6 +3111,7 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+ "serde_derive",
 ]
 
 [[package]]

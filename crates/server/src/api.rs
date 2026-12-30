@@ -251,6 +251,7 @@ pub fn router(
     let calendars = Calendars::new(pool.clone(), calendar_key);
     let app_passwords = AppPasswords::new(pool.clone());
     let store = Store::new(pool);
+    let dav_store = store.clone();
     let reminder_channels = ReminderChannels::new(store.clone(), channels);
     let tools = Tools {
         store: store.clone(),
@@ -303,7 +304,7 @@ pub fn router(
             authenticator: sign_in.web,
         })
         .merge(mcp)
-        .merge(dav::routes(app_passwords))
+        .merge(dav::routes(app_passwords, dav_store))
 }
 
 #[utoipa::path(

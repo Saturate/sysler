@@ -1,0 +1,546 @@
+#![allow(clippy::unwrap_used, reason = "a broken fixture should fail the test")]
+
+mod common;
+
+use axum::http::StatusCode;
+use common::{app::App, *};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+const LIBRARY: u128 = 0x201;
+const PRIVATE: u128 = 0x101;
+const HOME_SET: &str = "/dav/calendars/";
+const CALENDAR_NAMESPACE: &str = "urn:ietf:params:xml:ns:caldav";
+
+const WHO_AM_I: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<A:propfind xmlns:A="DAV:"><A:prop><A:current-user-principal/><A:principal-URL/><A:resourcetype/></A:prop></A:propfind>"#;
+const WHERE_ARE_MY_CALENDARS: &str = r#"<propfind xmlns="DAV:" xmlns:CAL="urn:ietf:params:xml:ns:caldav">
+<prop><CAL:calendar-home-set/><displayname/></prop></propfind>"#;
+const WHAT_CALENDARS: &str = r#"<propfind xmlns="DAV:" xmlns:CAL="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/">
+<prop><resourcetype/><displayname/><current-user-privilege-set/><CAL:supported-calendar-component-set/>
+<supported-report-set/><CS:getctag/><sync-token/><CS:source/></prop></propfind>"#;
+const VERSIONS: &str =
+    r#"<propfind xmlns="DAV:"><prop><getetag/><getcontenttype/></prop></propfind>"#;
+const EVERY_EVENT: &str = r#"<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+<D:prop><D:getetag/><C:calendar-data/></D:prop>
+<C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"/></C:comp-filter></C:filter></C:calendar-query>"#;
+
+fn calendar(project: u128) -> String {
+    format!("{HOME_SET}{}/", uuid(project))
+}
+
+fn entry(project: u128, task: u128) -> String {
+    format!("{}{}.ics", calendar(project), uuid(task))
+}
+
+fn changes_after(token: &str) -> String {
+    format!(
+        r#"<sync-collection xmlns="DAV:"><sync-token>{token}</sync-token><sync-level>1</sync-level><prop><getetag/></prop></sync-collection>"#
+    )
+}
+
+fn fetch(hrefs: &[&str]) -> String {
+    let hrefs: String = hrefs
+        .iter()
+        .map(|href| format!("<D:href>{href}</D:href>"))
+        .collect();
+    format!(
+        r#"<C:calendar-multiget xmlns:D="DAV:" xmlns:C="{CALENDAR_NAMESPACE}"><D:prop><D:getetag/><C:calendar-data/></D:prop>{hrefs}</C:calendar-multiget>"#
+    )
+}
+
+fn due(task: u128, seen: Value, date: &str, time: Option<&str>) -> Value {
+    json!({
+        "type": "set_due", "task": uuid(task), "applies_to": "this_occurrence",
+        "due": {"seen": seen, "to": {"date": date, "time": time, "zone": "Europe/Copenhagen"}},
+    })
+}
+
+async fn app_of(api: &Api, user: u128) -> App {
+    let new = json!({"id": uuid(0x700 + user), "name": "Calendar"});
+    let path = "/v1/app-passwords";
+    App::of(
+        &api.call(user, axum::http::Method::POST, path, Some(new))
+            .await,
+    )
+}
+
+async fn home_with_a_dated_task(pool: PgPool) -> (Api, App) {
+    let api = shared_home(pool).await;
+    api.must(ALLAN, 10, set_due(PLANTS, "2027-01-15")).await;
+    let app = app_of(&api, ALLAN).await;
+    (api, app)
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_finds_the_calendars_from_the_address_alone(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let well_known = app
+        .dav(&api, "PROPFIND", "/.well-known/caldav", 0, WHO_AM_I)
+        .await;
+    assert_eq!(well_known.status, StatusCode::MOVED_PERMANENTLY);
+    assert_eq!(well_known.headers["location"], "/dav/");
+
+    let options = app.dav(&api, "OPTIONS", "/dav/", 0, "").await;
+    assert_eq!(options.status, StatusCode::OK);
+    assert!(
+        options.headers["dav"]
+            .to_str()
+            .unwrap()
+            .contains("calendar-access")
+    );
+
+    let root = app.found(&api, "PROPFIND", "/dav/", 0, WHO_AM_I).await;
+    let person = root.of("/dav/").text("current-user-principal");
+    assert_eq!(person, format!("/dav/people/{}/", uuid(ALLAN)));
+    let person_page = app
+        .found(&api, "PROPFIND", &person, 0, WHERE_ARE_MY_CALENDARS)
+        .await;
+    assert_eq!(person_page.of(&person).text("calendar-home-set"), HOME_SET);
+
+    let home = app
+        .found(&api, "PROPFIND", HOME_SET, 1, WHAT_CALENDARS)
+        .await;
+    assert_eq!(home.hrefs(), [HOME_SET, &calendar(HOME)]);
+    assert_eq!(home.of(HOME_SET).children("resourcetype"), ["collection"]);
+    let shown = home.of(&calendar(HOME));
+    assert_eq!(shown.text("displayname"), "Home");
+    assert_eq!(shown.children("resourcetype"), ["collection", "calendar"]);
+    assert_eq!(shown.names("supported-calendar-component-set"), ["VEVENT"]);
+    assert_eq!(shown.missing(), ["source"]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_calendar_says_that_it_is_read_only_and_refuses_changes(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = calendar(HOME);
+    let shown = app.found(&api, "PROPFIND", &place, 0, WHAT_CALENDARS).await;
+    let rights = shown.of(&place).grandchildren("current-user-privilege-set");
+    assert!(rights.contains(&"read".to_owned()));
+    assert!(
+        !rights
+            .iter()
+            .any(|right| right.starts_with("write") || right == "all")
+    );
+
+    let task = entry(HOME, PLANTS);
+    for method in ["PUT", "DELETE"] {
+        let reply = app.dav(&api, method, &task, 0, "BEGIN:VCALENDAR").await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN, "{method}");
+    }
+    assert_eq!(api.tasks(ALLAN, HOME).await.len(), 1);
+    let colour = r#"<A:propertyupdate xmlns:A="DAV:"><A:set><A:prop><D:calendar-color xmlns:D="http://apple.com/ns/ical/">#FF0000</D:calendar-color></A:prop></A:set></A:propertyupdate>"#;
+    let coloured = app.found(&api, "PROPPATCH", &place, 0, colour).await;
+    assert_eq!(coloured.of(&place).missing(), ["calendar-color"]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_whole_day_task_is_a_whole_day_event(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let reply = app.get(&api, &entry(HOME, PLANTS)).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert_eq!(
+        reply.headers["content-type"],
+        "text/calendar; charset=utf-8"
+    );
+    let expected = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Sysler//Tasks//EN",
+        "BEGIN:VEVENT",
+        &format!("UID:{}", uuid(PLANTS)),
+        "DTSTAMP:20200101T000000Z",
+        "DTSTART;VALUE=DATE:20270115",
+        "DTEND;VALUE=DATE:20270116",
+        "SUMMARY:Water plants",
+        "TRANSP:TRANSPARENT",
+        "END:VEVENT",
+        "END:VCALENDAR",
+        "",
+    ]
+    .join("\r\n");
+    assert_eq!(reply.body, expected);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_task_with_a_time_lasts_half_an_hour_at_the_right_moment(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let seen = json!({"date": "2027-01-15", "time": null, "zone": "Europe/Copenhagen"});
+    for (id, date, time, starts, ends) in [
+        (
+            20,
+            "2027-01-15",
+            "18:00:00",
+            "20270115T170000Z",
+            "20270115T173000Z",
+        ),
+        (
+            21,
+            "2027-07-15",
+            "18:00:00",
+            "20270715T160000Z",
+            "20270715T163000Z",
+        ),
+        (
+            22,
+            "2027-12-31",
+            "23:45:00",
+            "20271231T224500Z",
+            "20271231T231500Z",
+        ),
+    ] {
+        let seen = match id {
+            20 => seen.clone(),
+            21 => json!({"date": "2027-01-15", "time": "18:00:00", "zone": "Europe/Copenhagen"}),
+            _ => json!({"date": "2027-07-15", "time": "18:00:00", "zone": "Europe/Copenhagen"}),
+        };
+        api.must(ALLAN, id, due(PLANTS, seen, date, Some(time)))
+            .await;
+        let shown = app.get(&api, &entry(HOME, PLANTS)).await.body;
+        let shown = shown.as_str().unwrap();
+        assert!(
+            shown.contains(&format!("DTSTART:{starts}\r\nDTEND:{ends}\r\n")),
+            "{shown}"
+        );
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn only_open_tasks_with_a_date_are_shown(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    api.must(ALLAN, 20, create_task(HOME, LIBRARY, "Return books"))
+        .await;
+    let shown = app
+        .found(&api, "PROPFIND", &calendar(HOME), 1, VERSIONS)
+        .await;
+    assert_eq!(shown.hrefs(), [calendar(HOME), entry(HOME, PLANTS)]);
+    api.must(ALLAN, 21, set_due(LIBRARY, "2027-01-16")).await;
+    api.must(ALLAN, 22, complete(PLANTS)).await;
+    let shown = app
+        .found(&api, "PROPFIND", &calendar(HOME), 1, VERSIONS)
+        .await;
+    assert_eq!(shown.hrefs(), [calendar(HOME), entry(HOME, LIBRARY)]);
+    let gone = app.get(&api, &entry(HOME, PLANTS)).await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
+    api.must(
+        ALLAN,
+        23,
+        json!({"type": "delete_task", "task": uuid(LIBRARY)}),
+    )
+    .await;
+    let shown = app
+        .found(&api, "PROPFIND", &calendar(HOME), 1, VERSIONS)
+        .await;
+    assert_eq!(shown.hrefs(), [calendar(HOME)]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_repeating_task_shows_only_its_next_time(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    api.must(ALLAN, 20, repeat_daily(PLANTS)).await;
+    let before = app
+        .found(&api, "REPORT", &calendar(HOME), 1, EVERY_EVENT)
+        .await;
+    assert_eq!(before.hrefs(), [entry(HOME, PLANTS)]);
+    api.must(ALLAN, 21, complete(PLANTS)).await;
+    let after = app
+        .found(&api, "REPORT", &calendar(HOME), 1, EVERY_EVENT)
+        .await;
+    let [next] = after.hrefs().try_into().unwrap();
+    assert_ne!(next, entry(HOME, PLANTS));
+    assert!(!after.of(&next).text("calendar-data").contains("RRULE"));
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_fetches_only_what_changed(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    api.must(ALLAN, 20, create_task(HOME, LIBRARY, "Return books"))
+        .await;
+    api.must(ALLAN, 21, set_due(LIBRARY, "2027-01-16")).await;
+    let place = calendar(HOME);
+    let first = app
+        .found(&api, "REPORT", &place, 1, &changes_after(""))
+        .await;
+    assert_eq!(first.hrefs(), [entry(HOME, PLANTS), entry(HOME, LIBRARY)]);
+    let token = first.sync_token();
+    let shown = app.found(&api, "PROPFIND", &place, 0, WHAT_CALENDARS).await;
+    assert_eq!(shown.of(&place).text("sync-token"), token);
+    assert_eq!(shown.of(&place).text("getctag"), token);
+
+    let nothing = app
+        .found(&api, "REPORT", &place, 1, &changes_after(&token))
+        .await;
+    assert_eq!(nothing.hrefs(), [""; 0]);
+    assert_eq!(nothing.sync_token(), token);
+
+    api.must(
+        ALLAN,
+        22,
+        rename(LIBRARY, "Return books", "Return all books"),
+    )
+    .await;
+    api.must(ALLAN, 23, complete(PLANTS)).await;
+    let changes = app
+        .found(&api, "REPORT", &place, 1, &changes_after(&token))
+        .await;
+    assert_eq!(changes.gone(), [entry(HOME, PLANTS)]);
+    assert_ne!(
+        changes.of(&entry(HOME, LIBRARY)).text("getetag"),
+        first.of(&entry(HOME, LIBRARY)).text("getetag")
+    );
+    assert_ne!(changes.sync_token(), token);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_unknown_sync_token_makes_the_app_start_over(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = calendar(HOME);
+    let token = app
+        .found(&api, "REPORT", &place, 1, &changes_after(""))
+        .await
+        .sync_token();
+    let from_the_future = format!("{token}999");
+    let of_another = token.replace(&uuid(HOME), &uuid(PRIVATE));
+    for token in [
+        "nonsense",
+        "http://example.test/1",
+        &from_the_future,
+        &of_another,
+    ] {
+        let reply = app
+            .dav(&api, "REPORT", &place, 1, &changes_after(token))
+            .await;
+        assert_eq!(reply.status, StatusCode::FORBIDDEN, "{token}");
+        assert!(reply.body.to_string().contains("valid-sync-token"));
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn the_same_task_gives_the_same_bytes_and_version_every_time(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let href = entry(HOME, PLANTS);
+    let once = app.get(&api, &href).await;
+    let version = once.headers["etag"].to_str().unwrap().to_owned();
+    api.must(ALLAN, 20, json!({"type": "set_priority", "task": uuid(PLANTS), "priority": {"seen": "normal", "to": "high"}})).await;
+    let twice = app.get(&api, &href).await;
+    assert_eq!(once.body, twice.body);
+    assert_eq!(twice.headers["etag"], version.as_str());
+
+    let place = calendar(HOME);
+    for (method, body) in [
+        ("REPORT", fetch(&[&href])),
+        ("REPORT", EVERY_EVENT.to_owned()),
+    ] {
+        let found = app.found(&api, method, &place, 1, &body).await;
+        assert_eq!(found.of(&href).text("getetag"), version);
+        assert_eq!(
+            found.of(&href).text("calendar-data"),
+            once.body.as_str().unwrap()
+        );
+    }
+    let partner = app_of(&api, PARTNER).await;
+    assert_eq!(
+        partner.get(&api, &href).await.headers["etag"],
+        version.as_str()
+    );
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn fetching_several_says_which_are_gone(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let there = entry(HOME, PLANTS);
+    let with_host = format!("https://sysler.example.test{there}");
+    let gone = entry(HOME, LIBRARY);
+    let elsewhere = entry(PRIVATE, PLANTS);
+    let nonsense = "/dav/%2e%2e/secrets";
+    let body = fetch(&[&there, &with_host, &gone, &elsewhere, nonsense]);
+    let found = app.found(&api, "REPORT", &calendar(HOME), 1, &body).await;
+    assert_eq!(found.gone(), [&gone, &elsewhere, nonsense]);
+    assert!(
+        found
+            .of(&there)
+            .text("calendar-data")
+            .contains("Water plants")
+    );
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_period_shows_only_what_is_in_it(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    api.must(ALLAN, 20, create_task(HOME, LIBRARY, "Return books"))
+        .await;
+    api.must(
+        ALLAN,
+        21,
+        due(LIBRARY, Value::Null, "2027-01-20", Some("18:00:00")),
+    )
+    .await;
+    let in_period = async |range: &str| {
+        let body = EVERY_EVENT.replace(
+            r#"name="VEVENT"/>"#,
+            &format!(r#"name="VEVENT"><C:time-range {range}/></C:comp-filter>"#),
+        );
+        app.found(&api, "REPORT", &calendar(HOME), 1, &body)
+            .await
+            .hrefs()
+    };
+    let (plants, library) = (entry(HOME, PLANTS), entry(HOME, LIBRARY));
+    for (range, expected) in [
+        (
+            r#"start="20270101T000000Z" end="20270201T000000Z""#,
+            vec![&plants, &library],
+        ),
+        (r#"start="20270115T225959Z""#, vec![&plants, &library]),
+        (r#"start="20270115T230000Z""#, vec![&library]),
+        (r#"end="20270114T230000Z""#, vec![]),
+        (
+            r#"start="20270120T172959Z" end="20270121T000000Z""#,
+            vec![&library],
+        ),
+        (r#"start="20270120T173000Z" end="20270121T000000Z""#, vec![]),
+    ] {
+        assert_eq!(
+            in_period(range).await.iter().collect::<Vec<_>>(),
+            expected,
+            "{range}"
+        );
+    }
+    let tasks = EVERY_EVENT.replace("VEVENT", "VTODO");
+    let found = app.found(&api, "REPORT", &calendar(HOME), 1, &tasks).await;
+    assert_eq!(found.hrefs(), [""; 0]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_hidden_project_looks_the_same_as_one_that_does_not_exist(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    api.must(PARTNER, 20, create_project(PRIVATE, "Surprise"))
+        .await;
+    api.must(PARTNER, 21, create_task(PRIVATE, LIBRARY, "Buy a present"))
+        .await;
+    api.must(PARTNER, 22, set_due(LIBRARY, "2027-01-16")).await;
+    let home = app
+        .found(&api, "PROPFIND", HOME_SET, 1, WHAT_CALENDARS)
+        .await;
+    assert_eq!(home.hrefs(), [HOME_SET, &calendar(HOME)]);
+    let (hidden, missing) = (PRIVATE, 0x999);
+    for (method, body) in [
+        ("GET", String::new()),
+        ("PROPFIND", WHAT_CALENDARS.to_owned()),
+        ("REPORT", EVERY_EVENT.to_owned()),
+        ("REPORT", changes_after("")),
+        (
+            "REPORT",
+            changes_after(&format!("urn:sysler:1:{}:1", uuid(PRIVATE))),
+        ),
+        ("PUT", String::new()),
+        ("DELETE", String::new()),
+        ("PROPPATCH", String::new()),
+    ] {
+        for place in [calendar, |project| entry(project, LIBRARY)] {
+            let [one, other] = [hidden, missing].map(place);
+            let one = app.dav(&api, method, &one, 1, &body).await;
+            let other = app.dav(&api, method, &other, 1, &body).await;
+            assert_eq!(one.status, StatusCode::NOT_FOUND, "{method}");
+            assert_eq!((one.status, one.body), (other.status, other.body));
+        }
+    }
+    let theirs = format!("/dav/people/{}/", uuid(PARTNER));
+    let reply = app
+        .dav(&api, "PROPFIND", &theirs, 0, WHERE_ARE_MY_CALENDARS)
+        .await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn losing_access_or_archiving_takes_the_calendar_away(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let partner = app_of(&api, PARTNER).await;
+    assert_eq!(
+        partner.get(&api, &entry(HOME, PLANTS)).await.status,
+        StatusCode::OK
+    );
+    api.must(
+        ALLAN,
+        20,
+        json!({"type": "remove_member", "project": uuid(HOME), "user": uuid(PARTNER)}),
+    )
+    .await;
+    assert_eq!(
+        partner.get(&api, &entry(HOME, PLANTS)).await.status,
+        StatusCode::NOT_FOUND
+    );
+    api.must(
+        ALLAN,
+        21,
+        json!({"type": "archive_project", "project": uuid(HOME), "archived": true}),
+    )
+    .await;
+    let home = app
+        .found(&api, "PROPFIND", HOME_SET, 1, WHAT_CALENDARS)
+        .await;
+    assert_eq!(home.hrefs(), [HOME_SET]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn odd_characters_in_a_title_do_not_break_the_calendar(pool: PgPool) {
+    let api = shared_home(pool).await;
+    let title = format!(
+        "Buy; eggs, <b>&amp;</b> \\ \u{b}\u{1}\u{ffff}\nBEGIN:VEVENT\r\n{}",
+        "æ😀".repeat(40)
+    );
+    api.must(ALLAN, 20, create_task(HOME, LIBRARY, &title))
+        .await;
+    api.must(ALLAN, 21, set_due(LIBRARY, "2027-01-16")).await;
+    let app = app_of(&api, ALLAN).await;
+    let found = app
+        .found(&api, "REPORT", &calendar(HOME), 1, EVERY_EVENT)
+        .await;
+    let data = found.of(&entry(HOME, LIBRARY)).text("calendar-data");
+    assert!(data.split("\r\n").all(|line| line.len() <= 75), "{data}");
+    let unfolded = data.replace("\r\n ", "");
+    let summary = unfolded
+        .split("\r\n")
+        .find(|line| line.starts_with("SUMMARY"))
+        .unwrap();
+    let expected = format!(
+        r"SUMMARY:Buy\; eggs\, <b>&amp\;</b> \\ \nBEGIN:VEVENT\n{}",
+        "æ😀".repeat(40)
+    );
+    assert_eq!(summary, expected);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn unreadable_requests_are_refused(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = calendar(HOME);
+    for (method, body, expected) in [
+        ("PROPFIND", "<propfind", StatusCode::BAD_REQUEST),
+        ("PROPFIND", "<other xmlns='DAV:'/>", StatusCode::BAD_REQUEST),
+        ("REPORT", "", StatusCode::BAD_REQUEST),
+        (
+            "REPORT",
+            "<D:expand-property xmlns:D='DAV:'/>",
+            StatusCode::FORBIDDEN,
+        ),
+        ("MKCALENDAR", "", StatusCode::METHOD_NOT_ALLOWED),
+        ("LOCK", "", StatusCode::METHOD_NOT_ALLOWED),
+    ] {
+        let reply = app.dav(&api, method, &place, 0, body).await;
+        assert_eq!(reply.status, expected, "{method} {body}");
+    }
+    let nested = "<a>".repeat(100_000);
+    let reply = app.dav(&api, "PROPFIND", &place, 0, &nested).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+    let huge = " ".repeat(2 * 1024 * 1024);
+    let reply = app.dav(&api, "PROPFIND", &place, 0, &huge).await;
+    assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE);
+    for path in [
+        "/dav/x/",
+        "/dav/calendars/x/",
+        "/dav/people/x/",
+        "/dav/calendars/../../v1/me",
+    ] {
+        let reply = app.dav(&api, "PROPFIND", path, 0, WHO_AM_I).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{path}");
+    }
+}
