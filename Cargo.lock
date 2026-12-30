@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "browser"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "domain",
  "jiff",
@@ -583,7 +583,7 @@ dependencies = [
 
 [[package]]
 name = "domain"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "jiff",
  "proptest",
@@ -2360,7 +2360,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aws-lc-rs",
  "axum",

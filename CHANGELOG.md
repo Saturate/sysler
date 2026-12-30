@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 - 2026-12-30
+
+Choose which projects your calendar apps show. Each calendar has the colour of its project
+
 ## 0.4.0 - 2026-12-30
 
 Sysler speaks Danish. The app uses the language of your device until you pick one under Settings, and reminders come in it too
