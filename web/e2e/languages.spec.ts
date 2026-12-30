@@ -29,4 +29,5 @@ test('a Danish phone gets Sysler in Danish, on every screen', async ({ page }) =
   await page.getByRole('radio', { name: 'English' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect.poll(() => language).toBe('en')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
