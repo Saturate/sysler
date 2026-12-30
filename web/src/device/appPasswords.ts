@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { type Api, dataOf, RequestRefused } from '../api/client'
 import type { AppPasswordView, MadeAppPassword, NewAppPassword } from '../api/schema'
 
@@ -18,6 +19,6 @@ export class AppPasswords {
 
   async remove(app: string): Promise<void> {
     const { error, response } = await this.#api.DELETE('/v1/app-passwords/{app}', { params: { path: { app } } })
-    if (!response.ok) throw new RequestRefused(error?.error, error?.message ?? 'the server did not answer')
+    if (!response.ok) throw new RequestRefused(error?.error, error?.message ?? t`the server did not answer`)
   }
 }

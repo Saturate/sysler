@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import type { HouseholdState } from '../device/household'
 import { mayEdit, type Submit } from '../parts/TaskRow'
@@ -14,9 +16,9 @@ export function TrashScreen({ state, submit, notices }: Props) {
     (other.trashed_at ?? '').localeCompare(one.trashed_at ?? ''),
   )
   return (
-    <Page name="settings" title="Trash" notices={notices}>
-      <h1>Trash</h1>
-      <p>{newestFirst.length === 0 ? 'The trash is empty.' : 'Tasks stay here for 30 days.'}</p>
+    <Page name="settings" title={t`Trash`} notices={notices}>
+      <h1><Trans>Trash</Trans></h1>
+      <p>{newestFirst.length === 0 ? t`The trash is empty.` : t`Tasks stay here for 30 days.`}</p>
       <ul className="rows">
         {newestFirst.map((task) => (
           <li key={task.id}>
@@ -28,12 +30,12 @@ export function TrashScreen({ state, submit, notices }: Props) {
               <button
                 type="button"
                 className="button"
-                aria-label={`Put back ${task.title}`}
+                aria-label={t`Put back ${task.title}`}
                 onClick={() => {
                   submit({ type: 'restore_task', task: task.id })
                 }}
               >
-                Put back
+                <Trans>Put back</Trans>
               </button>
             )}
           </li>

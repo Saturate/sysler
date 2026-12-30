@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type SubmitEvent, useId, useState } from 'react'
 import type { Action, Due, Project } from '../api/schema'
 import type { Household } from '../device/household'
@@ -44,17 +46,19 @@ export function actionsFor(proposal: Proposal, project: string, task: string): r
 function preview({ due, repeat, priority, labels }: Proposal, day: string, zone: string): string {
   const [known, created] = [labels.filter(({ id }) => id != null), labels.filter(({ id }) => id == null)]
   const names = (some: Proposal['labels']) => listed(some.map(({ name }) => name))
+  const [knownNames, newNames] = [names(known), names(created)]
   return [
     ...(due == null ? [] : [describeDue(due, day, zone)]),
     ...(repeat == null ? [] : [describeRepeat(repeat)]),
-    ...(priority == null || priority === 'normal' ? [] : [`${priority} priority`]),
-    ...(known.length === 0 ? [] : [`label ${names(known)}`]),
-    ...(created.length === 0 ? [] : [`new label ${names(created)}`]),
+    ...(priority === 'high' ? [t`high priority`] : []),
+    ...(priority === 'low' ? [t`low priority`] : []),
+    ...(known.length === 0 ? [] : [t`label ${knownNames}`]),
+    ...(created.length === 0 ? [] : [t`new label ${newNames}`]),
   ].join(', ')
 }
 
 export function QuickAdd(props: Props) {
-  const { household, projects, today, dueWithoutDate, alsoFor, label = 'Add a task', zone, submit } = props
+  const { household, projects, today, dueWithoutDate, alsoFor, label, zone, submit } = props
   const [text, setText] = useState('')
   const [isPlain, setIsPlain] = useState(false)
   const [chosen, setChosen] = useState(() => localStorage.getItem(LAST_PROJECT))
@@ -82,9 +86,9 @@ export function QuickAdd(props: Props) {
     <form className="adding" onSubmit={add}>
       <input
         className="add"
-        aria-label={label}
+        aria-label={label ?? t`Add a task`}
         aria-describedby={about}
-        placeholder={label === 'Add a task' ? 'Add a task, like “call Mum friday at 18”' : 'Add a task'}
+        placeholder={label === undefined ? t`Add a task, like “call Mum friday at 18”` : t`Add a task`}
         maxLength={500}
         autoComplete="off"
         enterKeyHint="done"
@@ -103,7 +107,7 @@ export function QuickAdd(props: Props) {
       {text.trim() !== '' && (
         <div className="choice">
           {projects.length > 1 && <select
-            aria-label="Project"
+            aria-label={t`Project`}
             value={project.id}
             onChange={({ target }) => {
               setChosen(target.value)
@@ -125,11 +129,11 @@ export function QuickAdd(props: Props) {
                   setIsPlain(target.checked)
                 }}
               />
-              Use the text as written
+              <Trans>Use the text as written</Trans>
             </label>
           )}
           <button type="submit" className="button main">
-            Add
+            <Trans>Add</Trans>
           </button>
         </div>
       )}

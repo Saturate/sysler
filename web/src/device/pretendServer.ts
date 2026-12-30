@@ -1,4 +1,4 @@
-import type { EventList, NewAction, Person, Project, Task, Theme } from '../api/schema'
+import type { EventList, Language, NewAction, Person, Project, Task, Theme } from '../api/schema'
 import { themeNamed } from '../look/themes'
 import { Planner } from '../rules/rules'
 
@@ -14,6 +14,7 @@ function isNewAction(value: unknown): value is NewAction {
 export class PretendServer {
   me: Person
   theme: Theme | null = null
+  language: Language | null = null
   events: EventList = { calendars: [], events: [], incomplete: [] }
   readonly picturesAsked: string[] = []
   readonly accepted = new Set<string>()
@@ -41,11 +42,11 @@ export class PretendServer {
     if (picture !== undefined) return this.#picture(picture)
     switch (pathname) {
       case '/v1/me':
-        if (request.method === 'PATCH') this.#pickTheme(await request.json())
-        return Response.json({ ...this.me, theme: this.theme })
+        if (request.method === 'PATCH') this.#choose(await request.json())
+        return Response.json({ ...this.me, theme: this.theme, language: this.language })
       case '/v1/me/name':
         this.#pickName(await request.json())
-        return Response.json({ ...this.me, theme: this.theme })
+        return Response.json({ ...this.me, theme: this.theme, language: this.language })
       case '/v1/people':
         return Response.json([this.me])
       case '/v1/projects':
@@ -72,9 +73,10 @@ export class PretendServer {
     this.me = { ...this.me, label: String(body.name) }
   }
 
-  #pickTheme(body: unknown): void {
-    if (typeof body !== 'object' || body === null || !('theme' in body)) throw new Error('no theme was sent')
-    this.theme = themeNamed(String(body.theme)) ?? null
+  #choose(body: unknown): void {
+    if (typeof body !== 'object' || body === null) throw new Error('nothing was picked')
+    if ('theme' in body) this.theme = themeNamed(String(body.theme)) ?? null
+    if ('language' in body) this.language = body.language === 'da' ? 'da' : 'en'
   }
 
   #submit(body: unknown): Response {

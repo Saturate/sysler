@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { lingui } from '@lingui/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { THEMES, themeNamed } from './src/look/themes.ts'
@@ -63,7 +64,7 @@ const server = process.env['SYSLER_SERVER'] ?? LOCAL_SERVER
 const toServer = { '/v1': server, '/dav': server, '/.well-known/caldav': server }
 
 export default defineConfig({
-  plugins: [react(), contentSecurityPolicy(issuer), appFilesForTheWorker()],
+  plugins: [react(), lingui({ macroTransform: true, failOnMissing: true }), contentSecurityPolicy(issuer), appFilesForTheWorker()],
   define: {
     __ISSUER__: JSON.stringify(issuer),
     __CLIENT_ID__: JSON.stringify(process.env['SYSLER_CLIENT_ID'] ?? 'sysler-web'),

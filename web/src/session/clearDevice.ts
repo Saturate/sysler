@@ -1,4 +1,5 @@
 import { deleteDB } from 'idb'
+import { forgetLanguage } from '../look/language'
 import { forgetLook } from '../look/look'
 
 export async function clearDevice(): Promise<void> {
@@ -7,4 +8,5 @@ export async function clearDevice(): Promise<void> {
   localStorage.clear()
   sessionStorage.clear()
   forgetLook()
+  forgetLanguage()
 }

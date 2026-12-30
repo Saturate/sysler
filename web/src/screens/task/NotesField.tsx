@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { Task } from '../../api/schema'
 import { Markdown } from '../../parts/Markdown'
 import type { Submit } from '../../parts/TaskRow'
@@ -22,6 +24,7 @@ interface Props {
 export function NotesField({ task, isDisabled, submit }: Props) {
   const { current, others } = task.notes
   const versions = [current, ...others]
+  const count = versions.length
   const everything = versions.flatMap(({ written_by }) => written_by)
   const { draft, change, finish, drop } = useDraft<Draft>(({ seen, text, basedOn, isMerge }) => {
     if (isMerge) {
@@ -34,11 +37,11 @@ export function NotesField({ task, isDisabled, submit }: Props) {
 
   if (draft !== undefined) {
     return (
-      <section aria-label="Notes">
-        <h2 className="apart">Notes</h2>
+      <section aria-label={t`Notes`}>
+        <h2 className="apart"><Trans>Notes</Trans></h2>
         <textarea
           className="notes"
-          aria-label="Text of the note"
+          aria-label={t`Text of the note`}
           rows={10}
           maxLength={MAX_CHARS}
           autoFocus
@@ -49,10 +52,10 @@ export function NotesField({ task, isDisabled, submit }: Props) {
         />
         <div className="choice">
           <button type="button" className="button main" onClick={finish}>
-            Save
+            <Trans>Save</Trans>
           </button>
           <button type="button" className="button" onClick={drop}>
-            Cancel
+            <Trans>Cancel</Trans>
           </button>
         </div>
       </section>
@@ -60,8 +63,8 @@ export function NotesField({ task, isDisabled, submit }: Props) {
   }
 
   return (
-    <section aria-label="Notes">
-      <h2 className="apart">Notes</h2>
+    <section aria-label={t`Notes`}>
+      <h2 className="apart"><Trans>Notes</Trans></h2>
       {others.length === 0 ? (
         <>
           {current.text.trim() !== '' && <Markdown text={current.text} />}
@@ -73,16 +76,18 @@ export function NotesField({ task, isDisabled, submit }: Props) {
                 change({ seen: current.text, text: current.text, basedOn: current.written_by, isMerge: false })
               }}
             >
-              {current.text.trim() === '' ? 'Write a note' : 'Edit the note'}
+              {current.text.trim() === '' ? t`Write a note` : t`Edit the note`}
             </button>
           )}
         </>
       ) : (
         <>
-          <p>This note was changed in {versions.length} places at the same time. Nothing is lost: here is each version.</p>
-          {versions.map(({ text, written_by }, position) => (
-            <article key={written_by.join()} className="version" aria-label={`Version ${position + 1}`}>
-              {text.trim() === '' ? <p>This version is empty.</p> : <Markdown text={text} />}
+          <p><Trans>This note was changed in {count} places at the same time. Nothing is lost: here is each version.</Trans></p>
+          {versions.map(({ text, written_by }, position) => {
+            const number = position + 1
+            return (
+            <article key={written_by.join()} className="version" aria-label={t`Version ${number}`}>
+              {text.trim() === '' ? <p><Trans>This version is empty.</Trans></p> : <Markdown text={text} />}
               {!isDisabled && (
                 <button
                   type="button"
@@ -91,11 +96,12 @@ export function NotesField({ task, isDisabled, submit }: Props) {
                     submit({ type: 'resolve_notes', task: task.id, resolves: everything, text })
                   }}
                 >
-                  Keep only version {position + 1}
+                  <Trans>Keep only version {number}</Trans>
                 </button>
               )}
             </article>
-          ))}
+            )
+          })}
           {!isDisabled && (
             <button
               type="button"
@@ -105,7 +111,7 @@ export function NotesField({ task, isDisabled, submit }: Props) {
                 change({ seen: '', text, basedOn: everything, isMerge: true })
               }}
             >
-              Combine them
+              <Trans>Combine them</Trans>
             </button>
           )}
         </>

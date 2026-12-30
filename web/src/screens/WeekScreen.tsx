@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import type { Event } from '../api/schema'
 import type { Household, HouseholdState } from '../device/household'
@@ -5,6 +7,7 @@ import { calendarColours } from '../look/colours'
 import { useLook } from '../look/look'
 import { BulkBar } from '../parts/BulkBar'
 import { daysBetween, eventLabel, isOnDay, weekdayAndDate } from '../parts/dates'
+import { capitalised } from '../parts/describe'
 import { Dragging, DropPlace } from '../parts/dragging'
 import { MovableTask } from '../parts/MovableTask'
 import { moveDue } from '../parts/moveDue'
@@ -48,7 +51,7 @@ export function WeekScreen({ startsOn, household, state, zone, submit, save, not
       date,
       isToday,
       dayAndMonth,
-      name: ['Today', 'Tomorrow'][daysBetween(today, date)] ?? weekday,
+      name: [t`Today`, t`Tomorrow`][daysBetween(today, date)] ?? capitalised(weekday),
       late: isToday ? lateFromBefore : [],
       due: tasks[date]?.due ?? [],
       done: tasks[date]?.done ?? [],
@@ -80,7 +83,7 @@ export function WeekScreen({ startsOn, household, state, zone, submit, save, not
     >
       <h1 aria-live="polite">{period.title}</h1>
       <Turner screen="week" period={period} today={today} day={first} />
-      {isInTrouble && <p>The calendar could not be read just now.</p>}
+      {isInTrouble && <p><Trans>The calendar could not be read just now.</Trans></p>}
       <BulkBar selection={selection} state={state} zone={zone} submit={submit} />
       <Dragging
         onDrop={(id, { place }) => move(id, place)}
@@ -102,7 +105,7 @@ export function WeekScreen({ startsOn, household, state, zone, submit, save, not
                 projects={state.projects.filter(({ id, archived }) => !archived && mayEdit(state, id))}
                 today={today}
                 dueWithoutDate={date}
-                label={`Add a task to ${name}`}
+                label={t`Add a task to ${name}`}
                 zone={zone}
                 submit={submit}
               />
@@ -139,9 +142,9 @@ function WeekEvent({ event, day, mode }: { readonly event: Event; readonly day: 
   const { fill, edge } = calendarColours(event.calendar, mode)
   return (
     <li className="event" style={withVariables({ '--c': fill, '--ce': edge })}>
-      <span className="name">{event.is_private ? 'Busy' : (event.title ?? 'No title')}</span>
+      <span className="name">{event.is_private ? t`Busy` : (event.title ?? t`No title`)}</span>
       <span className="meta">
-        <span>{eventLabel(event.starts, event.ends, day)}</span>
+        <span>{eventLabel(event, day)}</span>
       </span>
     </li>
   )

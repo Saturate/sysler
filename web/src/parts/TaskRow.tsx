@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { CSSProperties, ReactNode, Ref } from 'react'
 import type { Action, Task } from '../api/schema'
 import type { HouseholdState } from '../device/household'
@@ -36,12 +38,14 @@ export function mayEdit(state: HouseholdState, project: string): boolean {
 
 function peopleOf(task: Task, state: HouseholdState): string | undefined {
   if (task.assignees.length === 0) return undefined
-  return `for ${listed(task.assignees.map((id) => (id === state.me?.id ? 'you' : (state.people.get(id) ?? 'someone'))))}`
+  const names = listed(task.assignees.map((id) => (id === state.me?.id ? t`you` : (state.people.get(id) ?? t`someone`))))
+  return t`for ${names}`
 }
 
 export function TaskRow(props: Props) {
   const { task, state, day, zone, submit, selection, isProjectShown = true, isCard = false, rowRef, rowClass = '', rowStyle, lands = false, children } = props
   const project = state.projects.find(({ id }) => id === task.project)
+  const { title } = task
   const isDone = task.status.state === 'done'
   const late = task.due == null || isDone ? undefined : lateBy(task.due.date, day)
   const people = peopleOf(task, state)
@@ -64,7 +68,7 @@ export function TaskRow(props: Props) {
         <input
           type="checkbox"
           className="select"
-          aria-label={`Select ${task.title}`}
+          aria-label={t`Select ${title}`}
           checked={selection.ids.has(task.id)}
           disabled={isDisabled}
           onChange={() => {
@@ -108,7 +112,7 @@ export function TaskRow(props: Props) {
           {task.labels.map((label) => (
             <span key={label}>{project?.board.labels[label]}</span>
           ))}
-          {task.priority === 'high' && <span className="high">Important</span>}
+          {task.priority === 'high' && <span className="high"><Trans>Important</Trans></span>}
         </div>
         {task.checklist.length > 0 && (
           <ul className="steps">

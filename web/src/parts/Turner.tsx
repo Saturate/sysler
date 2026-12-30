@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { addressOf } from '../screens/route'
 import type { Period } from './period'
 
@@ -11,14 +13,14 @@ interface Props {
 export function Turner({ screen, period, today, day }: Props) {
   const isToday = day === today
   return (
-    <nav className="turner" aria-label="Other days">
-      <a className="button" href={addressOf({ screen, day: period.previous })} aria-label={`Previous ${screen}`}>
+    <nav className="turner" aria-label={t`Other days`}>
+      <a className="button" href={addressOf({ screen, day: period.previous })} aria-label={screen === 'week' ? t`Previous week` : t`Previous month`}>
         <Arrow points="7,2 3,6 7,10" />
       </a>
       <a className="button" href={addressOf({ screen, day: undefined })} aria-current={isToday ? 'date' : undefined}>
-        Today
+        <Trans>Today</Trans>
       </a>
-      <a className="button" href={addressOf({ screen, day: period.next })} aria-label={`Next ${screen}`}>
+      <a className="button" href={addressOf({ screen, day: period.next })} aria-label={screen === 'week' ? t`Next week` : t`Next month`}>
         <Arrow points="5,2 9,6 5,10" />
       </a>
       <span className="zoom">
@@ -28,7 +30,7 @@ export function Turner({ screen, period, today, day }: Props) {
             href={addressOf({ screen: one, day: isToday ? undefined : day })}
             aria-current={one === screen ? 'page' : undefined}
           >
-            {one === 'week' ? 'Week' : 'Month'}
+            {one === 'week' ? t`Week` : t`Month`}
           </a>
         ))}
       </span>

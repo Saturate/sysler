@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { type Api, dataOf, RequestRefused } from '../api/client'
 import type { CalendarChange, CalendarView, NewCalendar } from '../api/schema'
 
@@ -26,7 +27,7 @@ export class CalendarLinks {
 
   async remove(calendar: string): Promise<void> {
     const { error, response } = await this.#api.DELETE('/v1/calendars/{calendar}', { params: { path: { calendar } } })
-    if (!response.ok) throw new RequestRefused(error?.error, error?.message ?? 'the server did not answer')
+    if (!response.ok) throw new RequestRefused(error?.error, error?.message ?? t`the server did not answer`)
     await this.#onChange()
   }
 }

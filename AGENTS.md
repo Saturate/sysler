@@ -15,7 +15,7 @@
 
 ## Design rules
 
-- Data changes only through actions. REST, MCP and offline clients submit the same ones. Calendars, and a person's own settings (name, theme, where they get reminders), are the exception: actions are kept forever, and a calendar link or the address of a device must be removable. A theme belongs to no project.
+- Data changes only through actions. REST, MCP and offline clients submit the same ones. Calendars, and a person's own settings (name, theme, language, where they get reminders), are the exception: actions are kept forever, and a calendar link or the address of a device must be removable. A theme belongs to no project.
 - The client creates action IDs and item IDs. An action ID is applied once, and a repeat returns the first result.
 - Permissions are checked in `domain`, so REST and MCP cannot differ.
 - A project the caller cannot see looks the same as one that does not exist.
@@ -28,6 +28,7 @@
 - No code comments. Use types, names and tests. A hack gets a ticket and a one-line TODO naming it.
 - IDs are newtypes. No `unwrap`, `expect` or `panic!` outside tests; clippy enforces it.
 - TypeScript is strict, with no casts and no `any`.
+- Text people see in `web/` is marked for translation, and `web/src/words/da.po` has it in Danish.
 - Write the test first for repeats, sync and permissions. Name a test after the behaviour it protects.
 
 ## Before each commit

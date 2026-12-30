@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { ComponentProps } from 'react'
 import { Pick } from './BulkBar'
 import { Handle, useMovable } from './dragging'
@@ -24,7 +25,7 @@ function Movable({ place, index, places, onMove, ...row }: Props) {
   return (
     <TaskRow {...row} rowRef={ref} rowClass={className} rowStyle={style} lands>
       <div className="moving">
-        <Handle handleRef={handleRef} label={`Drag ${task.title}`} />
+        <Handle handleRef={handleRef} label={t`Drag ${task.title}`} />
         <span className="mover">
           <svg viewBox="0 0 16 10" aria-hidden="true">
             {[3, 8, 13].map((x) => (
@@ -32,8 +33,8 @@ function Movable({ place, index, places, onMove, ...row }: Props) {
             ))}
           </svg>
           <Pick
-            name="Move to"
-            label={`Move ${task.title} to`}
+            name={t`Move to`}
+            label={t`Move ${task.title} to`}
             options={places.filter(({ value }) => value !== place)}
             onPick={onMove}
           />

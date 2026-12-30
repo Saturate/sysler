@@ -1,3 +1,6 @@
+import { i18n } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useState } from 'react'
 import type { Project, Task } from '../api/schema'
 import type { Household, HouseholdState } from '../device/household'
@@ -17,7 +20,7 @@ import { addressOf } from './route'
 const DONE_SHOWN = 10
 const NO_COLUMN = 'none'
 const COLUMNS = 'columns'
-const NO_ROOM = 'There is no room left between those cards. Move one of them first.'
+const NO_ROOM = msg`There is no room left between those cards. Move one of them first.`
 
 interface Props {
   readonly id: string | undefined
@@ -36,15 +39,15 @@ export function BoardScreen({ id, ...rest }: Props) {
   const project = id === undefined ? projects[0] : state.projects.find((one) => one.id === id)
   if (project === undefined) {
     return (
-      <Page name="boards" title="Boards" notices={notices}>
-        <h1>{id === undefined ? 'No projects yet' : 'This project is not here'}</h1>
+      <Page name="boards" title={t`Boards`} notices={notices}>
+        <h1>{id === undefined ? t`No projects yet` : t`This project is not here`}</h1>
         <p>
           {id === undefined
-            ? 'A project holds tasks that belong together, like home, work or a trip.'
-            : 'It was removed, or it is not shared with you.'}
+            ? t`A project holds tasks that belong together, like home, work or a trip.`
+            : t`It was removed, or it is not shared with you.`}
         </p>
         <p>
-          <a href={addressOf({ screen: 'new-project' })}>Create a project</a>
+          <a href={addressOf({ screen: 'new-project' })}><Trans>Create a project</Trans></a>
         </p>
       </Page>
     )
@@ -53,7 +56,7 @@ export function BoardScreen({ id, ...rest }: Props) {
     <Page name="boards" title={project.name} notices={notices}>
       <h1>{project.name}</h1>
       {projects.length > 1 && (
-        <nav className="switch" aria-label="Projects">
+        <nav className="switch" aria-label={t`Projects`}>
           {projects.map((one) => (
             <a
               key={one.id}
@@ -66,9 +69,9 @@ export function BoardScreen({ id, ...rest }: Props) {
         </nav>
       )}
       <p className="links">
-        <a href={addressOf({ screen: 'project', project: project.id })}>Project settings</a>
+        <a href={addressOf({ screen: 'project', project: project.id })}><Trans>Project settings</Trans></a>
         <a className="narrow" href={addressOf({ screen: 'new-project' })}>
-          New project
+          <Trans>New project</Trans>
         </a>
       </p>
       <ProjectBoard key={project.id} project={project} {...rest} />
@@ -94,7 +97,7 @@ function ProjectBoard({ project, household, state, zone, submit, save, explain }
     const tasks = lanes.flatMap(({ open, done }) => [...open, ...done]).filter((task) => chosen.includes(task))
     const { others, position } = spotIn(lane.open, tasks, before)
     const actions = placeCards(tasks, lane.column, others, position, new Date().toISOString())
-    if (actions === undefined) explain(NO_ROOM)
+    if (actions === undefined) explain(i18n._(NO_ROOM))
     else await save(...actions)
   }
 
@@ -149,7 +152,7 @@ function ProjectBoard({ project, household, state, zone, submit, save, explain }
                 projects={[project]}
                 today={day}
                 dueWithoutDate={null}
-                label={`Add a task to ${lane.name}`}
+                label={t`Add a task to ${lane.name}`}
                 alsoFor={atTheEndOf(lane)}
                 zone={zone}
                 submit={submit}
@@ -181,7 +184,7 @@ function ProjectBoard({ project, household, state, zone, submit, save, explain }
                   setIsAllDoneShown(true)
                 }}
               >
-                Show all {lane.done.length} that are done
+                <ShowAllDone count={lane.done.length} />
               </button>
             )}
           </Column>
@@ -189,6 +192,10 @@ function ProjectBoard({ project, household, state, zone, submit, save, explain }
       </div>
     </Dragging>
   )
+}
+
+function ShowAllDone({ count }: { readonly count: number }) {
+  return <Trans>Show all {count} that are done</Trans>
 }
 
 interface ColumnProps {
@@ -219,7 +226,7 @@ function MovableColumn({ lane, index, children }: Omit<ColumnProps, 'isMovable'>
     <DropPlace place={id} name={name} className={`column ${className}`} sectionRef={ref} style={style} slides={id} lands>
       <h2 className="grip">
         <ColumnName lane={lane} />
-        <Handle handleRef={handleRef} label={`Drag the column ${name}`} />
+        <Handle handleRef={handleRef} label={t`Drag the column ${name}`} />
       </h2>
       {children}
     </DropPlace>

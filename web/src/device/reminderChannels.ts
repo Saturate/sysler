@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { type Api, dataOf, RequestRefused } from '../api/client'
 import type { ReminderChannelsView } from '../api/schema'
 import type { PushBrowser, PushSupport } from './pushBrowser'
@@ -123,7 +124,7 @@ export class ReminderChannels {
   async #remove(device: string): Promise<void> {
     const { error, response } = await this.#api.DELETE('/v1/me/devices/{device}', { params: { path: { device } } })
     if (response.ok || response.status === 404) return
-    throw new RequestRefused(error?.error, error?.message ?? 'the server did not answer')
+    throw new RequestRefused(error?.error, error?.message ?? t`the server did not answer`)
   }
 
   #say(hasStopped: boolean): void {

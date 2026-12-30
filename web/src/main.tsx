@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { connect } from './api/client'
@@ -6,6 +7,7 @@ import { Device } from './device/device'
 import { Household } from './device/household'
 import { pushBrowser } from './device/pushBrowser'
 import { ReminderChannels } from './device/reminderChannels'
+import { personalLanguage, showLanguage } from './look/language'
 import { personalTheme } from './look/look'
 import { loadRules } from './rules/rules'
 import { go } from './screens/route'
@@ -39,7 +41,7 @@ async function arrive(): Promise<Arrival> {
     await session.finishSignIn(returnedTo)
     return { signedIn: true, justNow: true }
   } catch {
-    const problem = 'The sign-in did not finish. Try again.'
+    const problem = t`The sign-in did not finish. Try again.`
     return { signedIn: await session.isSignedIn(), justNow: false, problem }
   }
 }
@@ -53,7 +55,7 @@ async function openHousehold(justNow: boolean): Promise<Household> {
     }),
     loadRules(),
   ])
-  const household = new Household(api, device, zone, personalTheme)
+  const household = new Household(api, device, zone, { theme: personalTheme, language: personalLanguage })
   if (!justNow) await household.showSaved()
   void navigator.storage.persist()
   return household
@@ -71,6 +73,7 @@ const reminders = new ReminderChannels(api, pushBrowser(worker))
 const root = document.getElementById('root')
 if (root === null) throw new Error('index.html has no root element')
 
+await showLanguage()
 const { signedIn, justNow, problem } = await arrive()
 const household = signedIn ? await openHousehold(justNow) : undefined
 

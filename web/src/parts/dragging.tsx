@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { Accessibility, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom'
 import { DragDropProvider, useDraggable, useDragOperation, useDroppable } from '@dnd-kit/react'
 import { createContext, type CSSProperties, type ReactNode, type Ref, useContext, useMemo, useState } from 'react'
@@ -49,22 +50,32 @@ function isBelowSource(source: Data, target: Data): boolean {
 function spotName(source: Data, target: Data): string | undefined {
   const name = textIn(target, 'name')
   if (textIn(target, 'before') === undefined) return name
-  return `the place ${isBelowSource(source, target) ? 'after' : 'before'} ${name ?? 'this task'}`
+  if (isBelowSource(source, target)) return name === undefined ? t`the place after this task` : t`the place after ${name}`
+  return name === undefined ? t`the place before this task` : t`the place before ${name}`
 }
 
-const spoken: NonNullable<ConstructorParameters<typeof Accessibility>[1]> = {
-  screenReaderInstructions: {
-    draggable: 'Press space to pick it up, move it with the arrow keys, press space to drop it, or escape to cancel.',
+type Spoken = NonNullable<ConstructorParameters<typeof Accessibility>[1]>
+
+const announcements: NonNullable<Spoken['announcements']> = {
+  dragstart: ({ operation: { source } }) => {
+    const name = textIn(source?.data, 'name') ?? t`the task`
+    return t`Picked up ${name}.`
   },
-  announcements: {
-    dragstart: ({ operation: { source } }) => `Picked up ${textIn(source?.data, 'name') ?? 'the task'}.`,
-    dragover: ({ operation: { source, target, transform } }) =>
-      transform.x === 0 && transform.y === 0
-        ? undefined
-        : `Over ${spotName(source?.data, target?.data) ?? 'nothing'}.`,
-    dragend: ({ operation: { source, target }, canceled }) =>
-      canceled || target === null ? 'Not moved.' : `Dropped on ${spotName(source?.data, target.data) ?? 'the page'}.`,
+  dragover: ({ operation: { source, target, transform } }) => {
+    if (transform.x === 0 && transform.y === 0) return undefined
+    const place = spotName(source?.data, target?.data) ?? t`nothing`
+    return t`Over ${place}.`
   },
+  dragend: ({ operation: { source, target }, canceled }) => {
+    if (canceled || target === null) return t`Not moved.`
+    const place = spotName(source?.data, target.data) ?? t`the page`
+    return t`Dropped on ${place}.`
+  },
+}
+
+function spoken(): Spoken {
+  const draggable = t`Press space to pick it up, move it with the arrow keys, press space to drop it, or escape to cancel.`
+  return { screenReaderInstructions: { draggable }, announcements }
 }
 
 interface Size {
@@ -109,7 +120,7 @@ export function Dragging({ order = UNORDERED, onDrop, children }: ProviderProps)
   return (
     <DragDropProvider
       sensors={sensors}
-      plugins={(defaults) => [...defaults, Accessibility.configure(spoken)]}
+      plugins={(defaults) => [...defaults, Accessibility.configure(spoken())]}
       onDragStart={({ operation: { source } }) => {
         setLetGo(undefined)
         const { width, height } = source?.element?.getBoundingClientRect() ?? NO_SIZE

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 
 interface Props {
@@ -26,6 +27,7 @@ export function Confirm({ label, name = label, question, onConfirm }: Props) {
       </button>
     )
   }
+  const answer = label.toLowerCase()
   return (
     <div role="group" aria-label={question} className="confirm">
       <span role="alert">{question}</span>
@@ -37,7 +39,7 @@ export function Confirm({ label, name = label, question, onConfirm }: Props) {
           onConfirm()
         }}
       >
-        Yes, {label.toLowerCase()}
+        <Trans>Yes, {answer}</Trans>
       </button>
       <button
         type="button"
@@ -47,7 +49,7 @@ export function Confirm({ label, name = label, question, onConfirm }: Props) {
           setIsAsking(false)
         }}
       >
-        No
+        <Trans>No</Trans>
       </button>
     </div>
   )

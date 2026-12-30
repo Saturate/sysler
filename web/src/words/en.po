@@ -1,0 +1,1526 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-30 06:40+0100\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#: src/device/whatWasDone.ts
+msgid "“{title}”"
+msgstr "“{title}”"
+
+#. placeholder {0}: tasks.length
+#: src/parts/BulkBar.tsx
+msgid "{0, plural, one {# task selected} other {# tasks selected}}"
+msgstr "{0, plural, one {# task selected} other {# tasks selected}}"
+
+#. placeholder {0}: choice.others
+#: src/screens/ReminderSettings.tsx
+msgid "{0, plural, one {On # other device} other {On # other devices}}"
+msgstr "{0, plural, one {On # other device} other {On # other devices}}"
+
+#: src/device/DeviceStatus.tsx
+msgid "{changes, plural, one {# change} other {# changes}}"
+msgstr "{changes, plural, one {# change} other {# changes}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {# day before} other {# days before}}"
+msgstr "{count, plural, one {# day before} other {# days before}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {# hour before} other {# hours before}}"
+msgstr "{count, plural, one {# hour before} other {# hours before}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {# minute before} other {# minutes before}}"
+msgstr "{count, plural, one {# minute before} other {# minutes before}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {Again every # day until it is done} other {Again every # days until it is done}}"
+msgstr "{count, plural, one {Again every # day until it is done} other {Again every # days until it is done}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {Again every # hour until it is done} other {Again every # hours until it is done}}"
+msgstr "{count, plural, one {Again every # hour until it is done} other {Again every # hours until it is done}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {Again every # minute until it is done} other {Again every # minutes until it is done}}"
+msgstr "{count, plural, one {Again every # minute until it is done} other {Again every # minutes until it is done}}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "{count, plural, one {day} other {days}}"
+msgstr "{count, plural, one {day} other {days}}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "{count, plural, one {month} other {months}}"
+msgstr "{count, plural, one {month} other {months}}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "{count, plural, one {week} other {weeks}}"
+msgstr "{count, plural, one {week} other {weeks}}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "{count, plural, one {year} other {years}}"
+msgstr "{count, plural, one {year} other {years}}"
+
+#: src/parts/dates.ts
+msgid "{day} at {time}"
+msgstr "{day} at {time}"
+
+#: src/parts/dates.ts
+msgid "{days, plural, one {# day late} other {# days late}}"
+msgstr "{days, plural, one {# day late} other {# days late}}"
+
+#: src/screens/TodayScreen.tsx
+msgid "{done} of {all} done"
+msgstr "{done} of {all} done"
+
+#: src/parts/describe.ts
+msgid "{every, plural, one {# day after it is done} other {# days after it is done}}"
+msgstr "{every, plural, one {# day after it is done} other {# days after it is done}}"
+
+#: src/parts/describe.ts
+msgid "{every, plural, one {# month after it is done} other {# months after it is done}}"
+msgstr "{every, plural, one {# month after it is done} other {# months after it is done}}"
+
+#: src/parts/describe.ts
+msgid "{every, plural, one {# week after it is done} other {# weeks after it is done}}"
+msgstr "{every, plural, one {# week after it is done} other {# weeks after it is done}}"
+
+#: src/parts/describe.ts
+msgid "{every, plural, one {# year after it is done} other {# years after it is done}}"
+msgstr "{every, plural, one {# year after it is done} other {# years after it is done}}"
+
+#: src/screens/SearchScreen.tsx
+msgid "{found, plural, one {# task} other {# tasks}}"
+msgstr "{found, plural, one {# task} other {# tasks}}"
+
+#: src/parts/dates.ts
+#: src/parts/period.ts
+msgid "{from} to {to}"
+msgstr "{from} to {to}"
+
+#: src/screens/CalendarPanel.tsx
+msgid "{name} may be missing events, because it could not be read completely."
+msgstr "{name} may be missing events, because it could not be read completely."
+
+#: src/screens/SettingsScreen.tsx
+msgid "{name}, archived"
+msgstr "{name}, archived"
+
+#: src/screens/ProjectScreen.tsx
+msgid "{name}, settings"
+msgstr "{name}, settings"
+
+#: src/App.tsx
+msgid "{unsentAtSignOut, plural, one {# of your changes has not been sent. Signing out now loses it.} other {# of your changes have not been sent. Signing out now loses them.}}"
+msgstr "{unsentAtSignOut, plural, one {# of your changes has not been sent. Signing out now loses it.} other {# of your changes have not been sent. Signing out now loses them.}}"
+
+#: src/device/DeviceStatus.tsx
+msgid "A change to “{title}” was not made: {reason}."
+msgstr "A change to “{title}” was not made: {reason}."
+
+#: src/device/DeviceStatus.tsx
+msgid "A change was not made: {reason}."
+msgstr "A change was not made: {reason}."
+
+#: src/screens/BoardScreen.tsx
+msgid "A project holds tasks that belong together, like home, work or a trip."
+msgstr "A project holds tasks that belong together, like home, work or a trip."
+
+#: src/device/explain.ts
+msgid "a project needs at least one owner"
+msgstr "a project needs at least one owner"
+
+#: src/device/explain.ts
+msgid "a reminder needs a due date"
+msgstr "a reminder needs a due date"
+
+#: src/device/explain.ts
+msgid "a repeating task needs a due date"
+msgstr "a repeating task needs a due date"
+
+#: src/screens/ProjectScreen.tsx
+msgid "A task is done when it is in"
+msgstr "A task is done when it is in"
+
+#: src/screens/ProjectScreen.tsx
+msgid "A task without a time counts as due at"
+msgstr "A task without a time counts as due at"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Account"
+msgstr "Account"
+
+#: src/parts/AddLine.tsx
+#: src/parts/QuickAdd.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "Add"
+msgstr "Add"
+
+#: src/parts/BulkBar.tsx
+msgid "Add {name}"
+msgstr "Add {name}"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Add a CalDAV account in {name} with these three. The password is shown only now."
+msgstr "Add a CalDAV account in {name} with these three. The password is shown only now."
+
+#: src/parts/QuickAdd.tsx
+msgid "Add a task"
+msgstr "Add a task"
+
+#. placeholder {0}: lane.name
+#: src/screens/BoardScreen.tsx
+msgid "Add a task to {0}"
+msgstr "Add a task to {0}"
+
+#: src/screens/MonthScreen.tsx
+msgid "Add a task to {dayName}"
+msgstr "Add a task to {dayName}"
+
+#: src/screens/WeekScreen.tsx
+msgid "Add a task to {name}"
+msgstr "Add a task to {name}"
+
+#: src/parts/QuickAdd.tsx
+msgid "Add a task, like “call Mum friday at 18”"
+msgstr "Add a task, like “call Mum friday at 18”"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Add somebody"
+msgstr "Add somebody"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Add the calendar"
+msgstr "Add the calendar"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Add to the checklist"
+msgstr "Add to the checklist"
+
+#: src/device/whatWasDone.ts
+msgid "Added “{title}”"
+msgstr "Added “{title}”"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Adding"
+msgstr "Adding"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Address"
+msgstr "Address"
+
+#: src/screens/task/WhenFields.tsx
+msgid "After"
+msgstr "After"
+
+#: src/parts/dates.ts
+#: src/screens/CalendarPanel.tsx
+msgid "All day"
+msgstr "All day"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Archive this project"
+msgstr "Archive this project"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Back to Today"
+msgstr "Back to Today"
+
+#: src/screens/BoardScreen.tsx
+#: src/screens/Shell.tsx
+msgid "Boards"
+msgstr "Boards"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Bring it back"
+msgstr "Bring it back"
+
+#: src/screens/CalendarPanel.tsx
+#: src/screens/MonthScreen.tsx
+#: src/screens/TodayScreen.tsx
+#: src/screens/WeekScreen.tsx
+msgid "Busy"
+msgstr "Busy"
+
+#: src/screens/CalendarPanel.tsx
+msgid "Calendar"
+msgstr "Calendar"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Calendar apps"
+msgstr "Calendar apps"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Calendar apps can only be changed with a connection."
+msgstr "Calendar apps can only be changed with a connection."
+
+#: src/screens/CalendarSettings.tsx
+msgid "Calendars"
+msgstr "Calendars"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Can change everything"
+msgstr "Can change everything"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Can change tasks"
+msgstr "Can change tasks"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Can look"
+msgstr "Can look"
+
+#: src/parts/BulkBar.tsx
+#: src/screens/task/NotesField.tsx
+#: src/screens/task/WhenFields.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Change “{text}”"
+msgstr "Change “{text}”"
+
+#: src/parts/BulkBar.tsx
+msgid "Change label"
+msgstr "Change label"
+
+#: src/parts/BulkBar.tsx
+msgid "Change the selected tasks"
+msgstr "Change the selected tasks"
+
+#: src/device/whatWasDone.ts
+msgid "Changed {task}"
+msgstr "Changed {task}"
+
+#: src/App.tsx
+msgid "Changes not sent"
+msgstr "Changes not sent"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Checklist"
+msgstr "Checklist"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Columns"
+msgstr "Columns"
+
+#: src/screens/task/NotesField.tsx
+msgid "Combine them"
+msgstr "Combine them"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Connect {name}"
+msgstr "Connect {name}"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Copied"
+msgstr "Copied"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Copy"
+msgstr "Copy"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Copy: {label}"
+msgstr "Copy: {label}"
+
+#: src/screens/BoardScreen.tsx
+msgid "Create a project"
+msgstr "Create a project"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Dark"
+msgstr "Dark"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Does not repeat"
+msgstr "Does not repeat"
+
+#: src/screens/NewProjectScreen.tsx
+msgid "Doing"
+msgstr "Doing"
+
+#: src/parts/BulkBar.tsx
+#: src/screens/NewProjectScreen.tsx
+msgid "Done"
+msgstr "Done"
+
+#: src/device/whatWasDone.ts
+msgid "Done: {task}"
+msgstr "Done: {task}"
+
+#. placeholder {0}: task.title
+#: src/parts/MovableTask.tsx
+msgid "Drag {0}"
+msgstr "Drag {0}"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Drag {text}"
+msgstr "Drag {text}"
+
+#: src/screens/MonthScreen.tsx
+msgid "Drag {title}"
+msgstr "Drag {title}"
+
+#: src/screens/BoardScreen.tsx
+msgid "Drag the column {name}"
+msgstr "Drag the column {name}"
+
+#: src/parts/dragging.tsx
+msgid "Dropped on {place}."
+msgstr "Dropped on {place}."
+
+#: src/screens/task/WhenFields.tsx
+msgid "Due"
+msgstr "Due"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Due date"
+msgstr "Due date"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Due time"
+msgstr "Due time"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Earlier"
+msgstr "Earlier"
+
+#: src/screens/task/NotesField.tsx
+msgid "Edit the note"
+msgstr "Edit the note"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every"
+msgstr "Every"
+
+#: src/parts/describe.ts
+msgid "every {days}"
+msgstr "every {days}"
+
+#: src/parts/describe.ts
+msgid "every {every} days"
+msgstr "every {every} days"
+
+#: src/parts/describe.ts
+msgid "every {every} months on day {day}"
+msgstr "every {every} months on day {day}"
+
+#: src/parts/describe.ts
+msgid "every {every} months on the last day"
+msgstr "every {every} months on the last day"
+
+#: src/parts/describe.ts
+msgid "every {every} weeks on {days}"
+msgstr "every {every} weeks on {days}"
+
+#: src/parts/describe.ts
+msgid "every {every} years on {date}"
+msgstr "every {every} years on {date}"
+
+#: src/parts/describe.ts
+msgid "every day"
+msgstr "every day"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every day"
+msgstr "Every day"
+
+#: src/parts/describe.ts
+msgid "every month on day {day}"
+msgstr "every month on day {day}"
+
+#: src/parts/describe.ts
+msgid "every month on the last day"
+msgstr "every month on the last day"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every month, on the last day"
+msgstr "Every month, on the last day"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every month, on this date"
+msgstr "Every month, on this date"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every week"
+msgstr "Every week"
+
+#: src/parts/describe.ts
+msgid "every year on {date}"
+msgstr "every year on {date}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every year, on this date"
+msgstr "Every year, on this date"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Everyone in the project"
+msgstr "Everyone in the project"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Everyone sees it"
+msgstr "Everyone sees it"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Everyone who uses Sysler here sees its events"
+msgstr "Everyone who uses Sysler here sees its events"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Fastmail"
+msgstr "Fastmail"
+
+#: src/parts/TaskRow.tsx
+msgid "for {names}"
+msgstr "for {names}"
+
+#: src/parts/dates.ts
+msgid "From {from}"
+msgstr "From {from}"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "High"
+msgstr "High"
+
+#: src/parts/QuickAdd.tsx
+msgid "high priority"
+msgstr "high priority"
+
+#: src/screens/task/WhenFields.tsx
+msgid "How it repeats"
+msgstr "How it repeats"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "I have added it"
+msgstr "I have added it"
+
+#: src/parts/TaskRow.tsx
+msgid "Important"
+msgstr "Important"
+
+#: src/screens/ReminderSettings.tsx
+msgid "In ntfy, subscribe to the topic <0>{topic}</0> on the server <1>{server}</1>. Anyone who knows the topic can read your reminders, so keep it to yourself."
+msgstr "In ntfy, subscribe to the topic <0>{topic}</0> on the server <1>{server}</1>. Anyone who knows the topic can read your reminders, so keep it to yourself."
+
+#: src/screens/CalendarPanel.tsx
+msgid "In the calendar"
+msgstr "In the calendar"
+
+#: src/screens/ReminderSettings.tsx
+msgid "In the ntfy app"
+msgstr "In the ntfy app"
+
+#: src/device/explain.ts
+msgid "it is no longer there, or you can no longer see it"
+msgstr "it is no longer there, or you can no longer see it"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "It was removed, or it is in a project you cannot see."
+msgstr "It was removed, or it is in a project you cannot see."
+
+#: src/screens/BoardScreen.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "It was removed, or it is not shared with you."
+msgstr "It was removed, or it is not shared with you."
+
+#: src/screens/task/NotesField.tsx
+msgid "Keep only version {number}"
+msgstr "Keep only version {number}"
+
+#: src/parts/QuickAdd.tsx
+msgid "label {knownNames}"
+msgstr "label {knownNames}"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Labels"
+msgstr "Labels"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Language"
+msgstr "Language"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Last used {date}"
+msgstr "Last used {date}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Later"
+msgstr "Later"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Leave"
+msgstr "Leave"
+
+#: src/device/RemindersStopped.tsx
+msgid "Leave them off"
+msgstr "Leave them off"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Leave this project? An owner has to add you again."
+msgstr "Leave this project? An owner has to add you again."
+
+#: src/screens/SettingsScreen.tsx
+msgid "Light"
+msgstr "Light"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Light or dark"
+msgstr "Light or dark"
+
+#: src/screens/TodayScreen.tsx
+msgid "Loading your tasks"
+msgstr "Loading your tasks"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Low"
+msgstr "Low"
+
+#: src/parts/QuickAdd.tsx
+msgid "low priority"
+msgstr "low priority"
+
+#: src/screens/Shell.tsx
+msgid "Main"
+msgstr "Main"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Make a password"
+msgstr "Make a password"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Making it"
+msgstr "Making it"
+
+#: src/parts/Turner.tsx
+#: src/screens/Shell.tsx
+msgid "Month"
+msgstr "Month"
+
+#. placeholder {0}: task.title
+#: src/parts/MovableTask.tsx
+msgid "Move {0} to"
+msgstr "Move {0} to"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Move {name} earlier"
+msgstr "Move {name} earlier"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Move {name} later"
+msgstr "Move {name} later"
+
+#: src/parts/MovableTask.tsx
+msgid "Move to"
+msgstr "Move to"
+
+#: src/parts/BulkBar.tsx
+msgid "Move to column"
+msgstr "Move to column"
+
+#: src/parts/BulkBar.tsx
+msgid "Move to project"
+msgstr "Move to project"
+
+#: src/parts/BulkBar.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Move to the trash"
+msgstr "Move to the trash"
+
+#: src/parts/BulkBar.tsx
+msgid "Move to this date"
+msgstr "Move to this date"
+
+#: src/device/whatWasDone.ts
+msgid "Moved {task} to the trash"
+msgstr "Moved {task} to the trash"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Name"
+msgstr "Name"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Name of the column {name}"
+msgstr "Name of the column {name}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Name of the label {name}"
+msgstr "Name of the label {name}"
+
+#: src/screens/NewProjectScreen.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "Name of the project"
+msgstr "Name of the project"
+
+#: src/screens/ProjectScreen.tsx
+msgid "New column"
+msgstr "New column"
+
+#: src/parts/BulkBar.tsx
+msgid "New date for the selected tasks"
+msgstr "New date for the selected tasks"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "New label"
+msgstr "New label"
+
+#: src/parts/QuickAdd.tsx
+msgid "new label {newNames}"
+msgstr "new label {newNames}"
+
+#: src/screens/BoardScreen.tsx
+#: src/screens/NewProjectScreen.tsx
+#: src/screens/Shell.tsx
+msgid "New project"
+msgstr "New project"
+
+#: src/parts/Turner.tsx
+msgid "Next month"
+msgstr "Next month"
+
+#: src/parts/Turner.tsx
+msgid "Next week"
+msgstr "Next week"
+
+#: src/parts/Confirm.tsx
+msgid "No"
+msgstr "No"
+
+#: src/screens/ProjectScreen.tsx
+msgid "No column does that"
+msgstr "No column does that"
+
+#: src/screens/CalendarPanel.tsx
+msgid "No events today."
+msgstr "No events today."
+
+#: src/screens/BoardScreen.tsx
+msgid "No projects yet"
+msgstr "No projects yet"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "No reminder"
+msgstr "No reminder"
+
+#: src/screens/ReminderSettings.tsx
+msgid "No reminders reach you now. Turn on at least one of these."
+msgstr "No reminders reach you now. Turn on at least one of these."
+
+#: src/screens/CalendarPanel.tsx
+#: src/screens/MonthScreen.tsx
+#: src/screens/TodayScreen.tsx
+#: src/screens/WeekScreen.tsx
+msgid "No title"
+msgstr "No title"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Nobody"
+msgstr "Nobody"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Normal"
+msgstr "Normal"
+
+#: src/device/whatWasDone.ts
+msgid "Not done: {task}"
+msgstr "Not done: {task}"
+
+#: src/screens/placing.ts
+msgid "Not in a column"
+msgstr "Not in a column"
+
+#: src/parts/dragging.tsx
+msgid "Not moved."
+msgstr "Not moved."
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Not used yet"
+msgstr "Not used yet"
+
+#: src/screens/task/NotesField.tsx
+msgid "Notes"
+msgstr "Notes"
+
+#: src/parts/dragging.tsx
+msgid "nothing"
+msgstr "nothing"
+
+#: src/screens/SearchScreen.tsx
+msgid "Nothing found."
+msgstr "Nothing found."
+
+#: src/screens/TodayScreen.tsx
+msgid "Nothing is due today."
+msgstr "Nothing is due today."
+
+#: src/screens/TodayScreen.tsx
+msgid "Nothing is saved on this device yet."
+msgstr "Nothing is saved on this device yet."
+
+#: src/screens/MonthScreen.tsx
+msgid "Nothing on this day."
+msgstr "Nothing on this day."
+
+#: src/screens/ReminderSettings.tsx
+msgid "Notifications from Sysler are blocked in this browser. Allow them in the browser’s settings for this site."
+msgstr "Notifications from Sysler are blocked in this browser. Allow them in the browser’s settings for this site."
+
+#: src/device/DeviceStatus.tsx
+msgid "Offline. {changes} not sent yet."
+msgstr "Offline. {changes} not sent yet."
+
+#: src/device/DeviceStatus.tsx
+msgid "Offline. This is what was last saved here."
+msgstr "Offline. This is what was last saved here."
+
+#: src/screens/ReminderSettings.tsx
+msgid "On an iPhone or iPad, reminders work once Sysler is on the home screen. In Safari, tap Share and then Add to Home Screen. Open Sysler from there, sign in, and turn reminders on."
+msgstr "On an iPhone or iPad, reminders work once Sysler is on the home screen. In Safari, tap Share and then Add to Home Screen. Open Sysler from there, sign in, and turn reminders on."
+
+#: src/screens/ReminderSettings.tsx
+msgid "On this device"
+msgstr "On this device"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Only an owner can change the name, people and reminders."
+msgstr "Only an owner can change the name, people and reminders."
+
+#: src/screens/task/WhenFields.tsx
+msgid "Only this one"
+msgstr "Only this one"
+
+#: src/screens/NewProjectScreen.tsx
+msgid "Only you can see it until you add somebody. You can change its columns, labels and people next."
+msgstr "Only you can see it until you add somebody. You can change its columns, labels and people next."
+
+#: src/screens/ProjectScreen.tsx
+msgid "Open the board"
+msgstr "Open the board"
+
+#: src/parts/Turner.tsx
+msgid "Other days"
+msgstr "Other days"
+
+#: src/parts/dragging.tsx
+msgid "Over {place}."
+msgstr "Over {place}."
+
+#: src/screens/TodayScreen.tsx
+msgid "Overdue"
+msgstr "Overdue"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Password"
+msgstr "Password"
+
+#: src/screens/ProjectScreen.tsx
+msgid "People"
+msgstr "People"
+
+#: src/screens/task/ReminderFields.tsx
+#: src/screens/task/WhenFields.tsx
+msgid "Pick a due date first."
+msgstr "Pick a due date first."
+
+#: src/parts/dragging.tsx
+msgid "Picked up {name}."
+msgstr "Picked up {name}."
+
+#: src/parts/dragging.tsx
+msgid "Press space to pick it up, move it with the arrow keys, press space to drop it, or escape to cancel."
+msgstr "Press space to pick it up, move it with the arrow keys, press space to drop it, or escape to cancel."
+
+#: src/parts/Turner.tsx
+msgid "Previous month"
+msgstr "Previous month"
+
+#: src/parts/Turner.tsx
+msgid "Previous week"
+msgstr "Previous week"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Priority"
+msgstr "Priority"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Private link, ending in .ics"
+msgstr "Private link, ending in .ics"
+
+#: src/parts/QuickAdd.tsx
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Project"
+msgstr "Project"
+
+#: src/screens/BoardScreen.tsx
+msgid "Project settings"
+msgstr "Project settings"
+
+#: src/screens/BoardScreen.tsx
+msgid "Projects"
+msgstr "Projects"
+
+#: src/screens/TrashScreen.tsx
+msgid "Put back"
+msgstr "Put back"
+
+#. placeholder {0}: task.title
+#: src/screens/TrashScreen.tsx
+msgid "Put back {0}"
+msgstr "Put back {0}"
+
+#: src/device/whatWasDone.ts
+msgid "Put back {task}"
+msgstr "Put back {task}"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Put it back"
+msgstr "Put it back"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Remind again"
+msgstr "Remind again"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Remind at {time} that day"
+msgstr "Remind at {time} that day"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Remind once"
+msgstr "Remind once"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Remind when it is due"
+msgstr "Remind when it is due"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Reminder"
+msgstr "Reminder"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/ReminderSettings.tsx
+msgid "Reminders"
+msgstr "Reminders"
+
+#: src/screens/ReminderSettings.tsx
+msgid "Reminders stay off here, because notifications were not allowed."
+msgstr "Reminders stay off here, because notifications were not allowed."
+
+#: src/screens/CalendarAppSettings.tsx
+#: src/screens/CalendarSettings.tsx
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Remove"
+msgstr "Remove"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Remove “{text}”"
+msgstr "Remove “{text}”"
+
+#: src/parts/BulkBar.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "Remove {name}"
+msgstr "Remove {name}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove {name} from every task?"
+msgstr "Remove {name} from every task?"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove {name} from this project?"
+msgstr "Remove {name} from this project?"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Remove {name}? It stops showing your tasks."
+msgstr "Remove {name}? It stops showing your tasks."
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove {name}? Its tasks are kept, outside any column."
+msgstr "Remove {name}? Its tasks are kept, outside any column."
+
+#: src/screens/CalendarSettings.tsx
+msgid "Remove {name}? You need its link to add it again."
+msgstr "Remove {name}? You need its link to add it again."
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Remove the app {name}"
+msgstr "Remove the app {name}"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Remove the calendar {name}"
+msgstr "Remove the calendar {name}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove the column {name}"
+msgstr "Remove the column {name}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove the label {name}"
+msgstr "Remove the label {name}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Repeat"
+msgstr "Repeat"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Same as this device"
+msgstr "Same as this device"
+
+#: src/screens/task/NotesField.tsx
+#: src/screens/task/WhenFields.tsx
+msgid "Save"
+msgstr "Save"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Save the new date"
+msgstr "Save the new date"
+
+#: src/screens/SearchScreen.tsx
+#: src/screens/Shell.tsx
+msgid "Search"
+msgstr "Search"
+
+#: src/screens/SearchScreen.tsx
+msgid "Search all tasks"
+msgstr "Search all tasks"
+
+#: src/screens/SearchScreen.tsx
+msgid "Search titles, notes, checklists and labels"
+msgstr "Search titles, notes, checklists and labels"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a calendar. The app can show your tasks, but not change them."
+msgstr "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a calendar. The app can show your tasks, but not change them."
+
+#: src/parts/TaskRow.tsx
+msgid "Select {title}"
+msgstr "Select {title}"
+
+#: src/parts/BulkBar.tsx
+msgid "Select several"
+msgstr "Select several"
+
+#: src/screens/SettingsScreen.tsx
+#: src/screens/Shell.tsx
+msgid "Settings"
+msgstr "Settings"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Share {name} with everyone"
+msgstr "Share {name} with everyone"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Shared by {owner}"
+msgstr "Shared by {owner}"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Shared by somebody else"
+msgstr "Shared by somebody else"
+
+#: src/screens/BoardScreen.tsx
+msgid "Show all {count} that are done"
+msgstr "Show all {count} that are done"
+
+#: src/screens/StartScreen.tsx
+msgid "Sign in"
+msgstr "Sign in"
+
+#: src/device/DeviceStatus.tsx
+msgid "Sign in again"
+msgstr "Sign in again"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Sign out"
+msgstr "Sign out"
+
+#: src/App.tsx
+msgid "Sign out and lose them"
+msgstr "Sign out and lose them"
+
+#: src/screens/StartScreen.tsx
+msgid "Signing out"
+msgstr "Signing out"
+
+#: src/App.tsx
+msgid "Some data could not be removed from this device. Clear this site’s data in the browser settings."
+msgstr "Some data could not be removed from this device. Clear this site’s data in the browser settings."
+
+#: src/screens/task/WhenFields.tsx
+msgid "Some time after it is done"
+msgstr "Some time after it is done"
+
+#: src/device/explain.ts
+msgid "somebody changed it in the meantime"
+msgstr "somebody changed it in the meantime"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Somebody new has to sign in to Sysler once. Then you can add them here."
+msgstr "Somebody new has to sign in to Sysler once. Then you can add them here."
+
+#: src/parts/TaskRow.tsx
+msgid "someone"
+msgstr "someone"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Someone"
+msgstr "Someone"
+
+#: src/App.tsx
+msgid "Stay signed in"
+msgstr "Stay signed in"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Sysler makes a password that works for this app only. You can remove it at any time."
+msgstr "Sysler makes a password that works for this app only. You can remove it at any time."
+
+#: src/screens/CalendarSettings.tsx
+msgid "Sysler shows events from your calendars. It never changes them."
+msgstr "Sysler shows events from your calendars. It never changes them."
+
+#: src/device/DeviceStatus.tsx
+msgid "Sysler was not allowed to do this. Sign in again and allow sysler:read and sysler:write."
+msgstr "Sysler was not allowed to do this. Sign in again and allow sysler:read and sysler:write."
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Task"
+msgstr "Task"
+
+#: src/screens/placing.ts
+msgid "Tasks"
+msgstr "Tasks"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Tasks and projects"
+msgstr "Tasks and projects"
+
+#: src/screens/TodayScreen.tsx
+msgid "Tasks live in projects. <0>Create a project</0>"
+msgstr "Tasks live in projects. <0>Create a project</0>"
+
+#: src/screens/TrashScreen.tsx
+msgid "Tasks stay here for 30 days."
+msgstr "Tasks stay here for 30 days."
+
+#: src/screens/task/NotesField.tsx
+msgid "Text of the note"
+msgstr "Text of the note"
+
+#: src/device/RemindersStopped.tsx
+msgid "That did not work now. Settings says more."
+msgstr "That did not work now. Settings says more."
+
+#: src/screens/reasonOf.ts
+msgid "That needs a connection. Try again when you are online."
+msgstr "That needs a connection. Try again when you are online."
+
+#: src/device/explain.ts
+msgid "that person has never signed in"
+msgstr "that person has never signed in"
+
+#: src/device/explain.ts
+msgid "that person is not in the project"
+msgstr "that person is not in the project"
+
+#: src/screens/reasonOf.ts
+#: src/screens/SignedIn.tsx
+msgid "That was not done: {reason}."
+msgstr "That was not done: {reason}."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar answers too slowly."
+msgstr "The calendar answers too slowly."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar asks for a sign-in. Use its secret or shared link."
+msgstr "The calendar asks for a sign-in. Use its secret or shared link."
+
+#: src/screens/MonthScreen.tsx
+#: src/screens/TodayScreen.tsx
+#: src/screens/WeekScreen.tsx
+msgid "The calendar could not be read just now."
+msgstr "The calendar could not be read just now."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar does not answer."
+msgstr "The calendar does not answer."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar has trouble of its own. Sysler keeps trying."
+msgstr "The calendar has trouble of its own. Sysler keeps trying."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar is too large."
+msgstr "The calendar is too large."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar no longer accepts this link."
+msgstr "The calendar no longer accepts this link."
+
+#: src/device/explain.ts
+msgid "the date is too far away"
+msgstr "the date is too far away"
+
+#: src/screens/MonthScreen.tsx
+msgid "The day you picked"
+msgstr "The day you picked"
+
+#: src/screens/SearchScreen.tsx
+msgid "The first {SHOWN} of {found} tasks. Add a word to narrow it down."
+msgstr "The first {SHOWN} of {found} tasks. Add a word to narrow it down."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The link does not lead to a calendar."
+msgstr "The link does not lead to a calendar."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The link leads around in circles."
+msgstr "The link leads around in circles."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The link leads to an address Sysler does not open."
+msgstr "The link leads to an address Sysler does not open."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The link must start with https:// or webcal://."
+msgstr "The link must start with https:// or webcal://."
+
+#: src/parts/dragging.tsx
+msgid "the page"
+msgstr "the page"
+
+#: src/parts/dragging.tsx
+msgid "the place after {name}"
+msgstr "the place after {name}"
+
+#: src/parts/dragging.tsx
+msgid "the place after this task"
+msgstr "the place after this task"
+
+#: src/parts/dragging.tsx
+msgid "the place before {name}"
+msgstr "the place before {name}"
+
+#: src/parts/dragging.tsx
+msgid "the place before this task"
+msgstr "the place before this task"
+
+#: src/screens/CalendarSettings.tsx
+msgid "The saved link can no longer be read. Paste it again."
+msgstr "The saved link can no longer be read. Paste it again."
+
+#: src/api/client.ts
+msgid "the server answered {status}"
+msgstr "the server answered {status}"
+
+#: src/device/appPasswords.ts
+#: src/device/calendarLinks.ts
+#: src/device/reminderChannels.ts
+msgid "the server did not answer"
+msgstr "the server did not answer"
+
+#: src/device/explain.ts
+msgid "the server did not understand it"
+msgstr "the server did not understand it"
+
+#: src/main.tsx
+msgid "The sign-in did not finish. Try again."
+msgstr "The sign-in did not finish. Try again."
+
+#: src/App.tsx
+msgid "The sign-in page could not be reached. Check your connection and try again."
+msgstr "The sign-in page could not be reached. Check your connection and try again."
+
+#: src/device/whatWasDone.ts
+#: src/parts/dragging.tsx
+msgid "the task"
+msgstr "the task"
+
+#: src/device/explain.ts
+msgid "the task is already done"
+msgstr "the task is already done"
+
+#: src/device/explain.ts
+msgid "the task is in the trash"
+msgstr "the task is in the trash"
+
+#: src/screens/TrashScreen.tsx
+msgid "The trash is empty."
+msgstr "The trash is empty."
+
+#: src/screens/MonthScreen.tsx
+msgid "The week from {name}"
+msgstr "The week from {name}"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Theme"
+msgstr "Theme"
+
+#: src/screens/ProjectScreen.tsx
+msgid "There are no labels."
+msgstr "There are no labels."
+
+#: src/screens/BoardScreen.tsx
+msgid "There is no room left between those cards. Move one of them first."
+msgstr "There is no room left between those cards. Move one of them first."
+
+#: src/device/explain.ts
+msgid "there is nothing left to undo"
+msgstr "there is nothing left to undo"
+
+#: src/screens/task/WhenFields.tsx
+msgid "This and all later ones"
+msgstr "This and all later ones"
+
+#: src/screens/ReminderSettings.tsx
+msgid "This browser cannot show reminders from Sysler."
+msgstr "This browser cannot show reminders from Sysler."
+
+#: src/screens/ReminderSettings.tsx
+msgid "This browser could not reach its notification service. Try again later."
+msgstr "This browser could not reach its notification service. Try again later."
+
+#: src/screens/SignedIn.tsx
+msgid "This device could not save the change. Check that it has free space."
+msgstr "This device could not save the change. Check that it has free space."
+
+#: src/device/DeviceStatus.tsx
+msgid "This device could not save what the server sent. Check that it has free space."
+msgstr "This device could not save what the server sent. Check that it has free space."
+
+#: src/device/RemindersStopped.tsx
+msgid "This device no longer gets reminders."
+msgstr "This device no longer gets reminders."
+
+#: src/screens/SettingsScreen.tsx
+msgid "This is what people you share a project with see. Click the name to change it."
+msgstr "This is what people you share a project with see. Click the name to change it."
+
+#: src/screens/task/NotesField.tsx
+msgid "This note was changed in {count} places at the same time. Nothing is lost: here is each version."
+msgstr "This note was changed in {count} places at the same time. Nothing is lost: here is each version."
+
+#: src/screens/ProjectScreen.tsx
+msgid "This project is archived. Its tasks are kept."
+msgstr "This project is archived. Its tasks are kept."
+
+#: src/screens/BoardScreen.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "This project is not here"
+msgstr "This project is not here"
+
+#: src/screens/ReminderSettings.tsx
+msgid "This server does not send reminders yet. Whoever runs it has to turn them on."
+msgstr "This server does not send reminders yet. Whoever runs it has to turn them on."
+
+#: src/screens/task/TaskScreen.tsx
+msgid "This task is in the trash"
+msgstr "This task is in the trash"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "This task is not here"
+msgstr "This task is not here"
+
+#: src/screens/task/NotesField.tsx
+msgid "This version is empty."
+msgstr "This version is empty."
+
+#: src/parts/period.ts
+msgid "This week"
+msgstr "This week"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Title"
+msgstr "Title"
+
+#: src/screens/NewProjectScreen.tsx
+msgid "To do"
+msgstr "To do"
+
+#: src/parts/dates.ts
+msgid "today"
+msgstr "today"
+
+#: src/parts/Turner.tsx
+#: src/screens/Shell.tsx
+#: src/screens/TodayScreen.tsx
+#: src/screens/WeekScreen.tsx
+msgid "Today"
+msgstr "Today"
+
+#: src/parts/dates.ts
+msgid "tomorrow"
+msgstr "tomorrow"
+
+#: src/screens/WeekScreen.tsx
+msgid "Tomorrow"
+msgstr "Tomorrow"
+
+#: src/screens/SettingsScreen.tsx
+#: src/screens/TrashScreen.tsx
+msgid "Trash"
+msgstr "Trash"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Treat the link like a password. Sysler encrypts it, never shows it again and does not keep it on this device."
+msgstr "Treat the link like a password. Sysler encrypts it, never shows it again and does not keep it on this device."
+
+#: src/screens/ReminderSettings.tsx
+msgid "Turn off"
+msgstr "Turn off"
+
+#: src/screens/ReminderSettings.tsx
+msgid "Turn off reminders on other devices"
+msgstr "Turn off reminders on other devices"
+
+#: src/screens/ReminderSettings.tsx
+msgid "Turn reminders off on every other device?"
+msgstr "Turn reminders off on every other device?"
+
+#: src/device/RemindersStopped.tsx
+msgid "Turn them on again"
+msgstr "Turn them on again"
+
+#: src/screens/SignedIn.tsx
+msgid "Undo"
+msgstr "Undo"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Unit"
+msgstr "Unit"
+
+#: src/screens/CalendarPanel.tsx
+msgid "until {time}"
+msgstr "until {time}"
+
+#: src/parts/dates.ts
+msgid "Until {to}"
+msgstr "Until {to}"
+
+#: src/parts/QuickAdd.tsx
+msgid "Use the text as written"
+msgstr "Use the text as written"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Username"
+msgstr "Username"
+
+#: src/screens/task/NotesField.tsx
+msgid "Version {number}"
+msgstr "Version {number}"
+
+#: src/parts/Turner.tsx
+#: src/screens/Shell.tsx
+msgid "Week"
+msgstr "Week"
+
+#: src/screens/ProjectScreen.tsx
+msgid "What {name} can do"
+msgstr "What {name} can do"
+
+#: src/screens/StartScreen.tsx
+msgid "What needs doing, when, and who is on it."
+msgstr "What needs doing, when, and who is on it."
+
+#: src/screens/ProjectScreen.tsx
+msgid "What they can do"
+msgstr "What they can do"
+
+#: src/screens/ProjectScreen.tsx
+msgid "What you can do"
+msgstr "What you can do"
+
+#: src/screens/ProjectScreen.tsx
+msgid "When nobody is chosen for a task, remind"
+msgstr "When nobody is chosen for a task, remind"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "When to remind"
+msgstr "When to remind"
+
+#: src/screens/ReminderSettings.tsx
+msgid "Where your reminders go can only be changed with a connection."
+msgstr "Where your reminders go can only be changed with a connection."
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Which app"
+msgstr "Which app"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Who does it"
+msgstr "Who does it"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Whoever set the reminder"
+msgstr "Whoever set the reminder"
+
+#: src/screens/task/NotesField.tsx
+msgid "Write a note"
+msgstr "Write a note"
+
+#: src/parts/Confirm.tsx
+msgid "Yes, {answer}"
+msgstr "Yes, {answer}"
+
+#: src/parts/TaskRow.tsx
+msgid "you"
+msgstr "you"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "You"
+msgstr "You"
+
+#: src/screens/SettingsScreen.tsx
+msgid "You are signed in as {name}."
+msgstr "You are signed in as {name}."
+
+#: src/App.tsx
+msgid "You are signed out here, but the sign-in server could not be told."
+msgstr "You are signed out here, but the sign-in server could not be told."
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "You can look at this project, but not change it."
+msgstr "You can look at this project, but not change it."
+
+#: src/device/explain.ts
+msgid "you may not change this project"
+msgstr "you may not change this project"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Your calendars can only be changed with a connection."
+msgstr "Your calendars can only be changed with a connection."
+
+#: src/screens/SettingsScreen.tsx
+msgid "Your name"
+msgstr "Your name"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Your name was not saved. Check your connection and try again."
+msgstr "Your name was not saved. Check your connection and try again."
+
+#: src/screens/SettingsScreen.tsx
+msgid "Your reminders are in this language too."
+msgstr "Your reminders are in this language too."
+
+#: src/device/DeviceStatus.tsx
+msgid "Your sign-in has run out."
+msgstr "Your sign-in has run out."
+
+#: src/device/DeviceStatus.tsx
+msgid "Your sign-in has run out. Sign in again to send {changes}."
+msgstr "Your sign-in has run out. Sign in again to send {changes}."
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Your tasks in a calendar app"
+msgstr "Your tasks in a calendar app"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Your theme is the same on all your devices. Light or dark is for this one."
+msgstr "Your theme is the same on all your devices. Light or dark is for this one."

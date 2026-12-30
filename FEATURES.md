@@ -33,6 +33,7 @@ Checked on 2026-12-29 by reading documentation, source code and issues. We did n
 | Timeline (Gantt) | ❌ | ✅ | 🟡 | ➖ | ➖ | ➖ | 🟡 |
 | Saved filters | ❌ | ✅ | ✅ | ✅ | ➖ | ➖ | ✅ |
 | Themes | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| Several languages | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ | ✅ |
 
 ## Tasks
 

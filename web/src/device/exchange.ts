@@ -1,13 +1,19 @@
 import { type Api, dataOf, RequestRefused } from '../api/client'
-import type { ErrorCode, Outcome, ProjectSync, Theme } from '../api/schema'
+import type { ErrorCode, Language, MyChoices, Outcome, ProjectSync, Theme } from '../api/schema'
 import type { Sent } from '../rules/rules'
 import type { Device, Picture, RefusedChange, UnsentChange } from './device'
 
-export interface PersonalTheme {
-  unsent(): Theme | undefined
-  settle(sent: Theme): void
-  follow(theme: Theme | null): void
+export interface PersonalChoice<Option> {
+  unsent(): Option | undefined
+  usual(): Option | undefined
+  settle(sent: Option): void
+  follow(option: Option | null): void
   forget(): void
+}
+
+export interface PersonalChoices {
+  readonly theme: PersonalChoice<Theme>
+  readonly language: PersonalChoice<Language>
 }
 
 type Final = RefusedChange['why']
@@ -80,31 +86,48 @@ function willNeverBeSaved(code: ErrorCode | undefined): boolean {
   return code === 'missing_scope' || finalAnswer(code) !== undefined
 }
 
-async function sendTheme(api: Api, theme: Theme, before: Theme | null): Promise<Theme | null> {
+interface Chosen {
+  readonly theme: Theme | null
+  readonly language: Language | null
+}
+
+async function sendChoices(api: Api, choices: MyChoices, before: Chosen): Promise<Chosen> {
   try {
-    return (await dataOf(api.PATCH('/v1/me', { body: { theme } }))).theme
+    return await dataOf(api.PATCH('/v1/me', { body: choices }))
   } catch (error) {
     if (error instanceof RequestRefused && willNeverBeSaved(error.code)) return before
     throw error
   }
 }
 
+async function agree(api: Api, { theme, language }: PersonalChoices, saved: Chosen): Promise<void> {
+  const pickedTheme = theme.unsent()
+  const pickedLanguage = language.unsent() ?? (saved.language === null ? language.usual() : undefined)
+  const choices = {
+    ...(pickedTheme === undefined ? {} : { theme: pickedTheme }),
+    ...(pickedLanguage === undefined ? {} : { language: pickedLanguage }),
+  }
+  const agreed = Object.keys(choices).length === 0 ? saved : await sendChoices(api, choices, saved)
+  if (pickedTheme !== undefined) theme.settle(pickedTheme)
+  if (pickedLanguage !== undefined) language.settle(pickedLanguage)
+  theme.follow(agreed.theme)
+  language.follow(agreed.language)
+}
+
 export async function exchange(
   api: Api,
   device: Device,
-  themes: PersonalTheme,
+  choices: PersonalChoices,
   onSomeoneElse: () => Promise<void>,
 ): Promise<void> {
-  const { theme, ...me } = await dataOf(api.GET('/v1/me'))
+  const { theme, language, ...me } = await dataOf(api.GET('/v1/me'))
   const { wasSomeoneElse } = await device.belongTo(me)
   if (wasSomeoneElse) {
-    themes.forget()
+    choices.theme.forget()
+    choices.language.forget()
     await onSomeoneElse()
   }
-  const picked = themes.unsent()
-  const agreed = picked === undefined ? theme : await sendTheme(api, picked, theme)
-  if (picked !== undefined) themes.settle(picked)
-  themes.follow(agreed)
+  await agree(api, choices, { theme, language })
   const { unsent, sequences, pictures } = await device.read()
 
   const refused = new Map<string, RefusedChange>()

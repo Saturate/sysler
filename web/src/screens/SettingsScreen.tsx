@@ -1,7 +1,11 @@
+import { i18n, type MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useState } from 'react'
 import type { Household, HouseholdState } from '../device/household'
 import type { ReminderChannels } from '../device/reminderChannels'
 import type { Theme } from '../api/schema'
+import { LANGUAGE_NAMES, LANGUAGES, pickLanguage, useLanguage } from '../look/language'
 import { chooseMode, type Mode, MODES, pickTheme, useLook } from '../look/look'
 import { THEMES } from '../look/themes'
 import { EditableText } from '../parts/EditableText'
@@ -13,7 +17,7 @@ import { addressOf } from './route'
 
 const LONGEST_NAME = 60
 const THEME_NAMES: Record<Theme, string> = { freesia: 'Freesia', clementine: 'Clementine' }
-const MODE_NAMES: Record<Mode, string> = { device: 'Same as this device', light: 'Light', dark: 'Dark' }
+const MODE_NAMES: Record<Mode, MessageDescriptor> = { device: msg`Same as this device`, light: msg`Light`, dark: msg`Dark` }
 
 interface Props {
   readonly household: Household
@@ -25,15 +29,27 @@ interface Props {
 
 export function SettingsScreen({ household, reminders, state, notices, onSignOut }: Props) {
   const { theme, mode } = useLook()
+  const language = useLanguage()
   const archived = state.projects.filter((project) => project.archived)
   return (
-    <Page name="settings" title="Settings" notices={notices}>
-      <h1>Settings</h1>
+    <Page name="settings" title={t`Settings`} notices={notices}>
+      <h1><Trans>Settings</Trans></h1>
       {state.me !== undefined && <YourName household={household} name={state.me.label} />}
       <Choices
-        name="Theme"
+        name={t`Language`}
+        options={LANGUAGES}
+        nameOf={(option) => LANGUAGE_NAMES[option]}
+        chosen={language}
+        onChoose={(picked) => {
+          pickLanguage(picked)
+          void household.exchange()
+        }}
+      />
+      <p><Trans>Your reminders are in this language too.</Trans></p>
+      <Choices
+        name={t`Theme`}
         options={THEMES}
-        names={THEME_NAMES}
+        nameOf={(option) => THEME_NAMES[option]}
         chosen={theme}
         onChoose={(chosen) => {
           pickTheme(chosen)
@@ -41,31 +57,31 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
         }}
       />
       <Choices
-        name="Light or dark"
+        name={t`Light or dark`}
         options={MODES}
-        names={MODE_NAMES}
+        nameOf={(option) => i18n._(MODE_NAMES[option])}
         chosen={mode}
         onChoose={chooseMode}
       />
-      <p>Your theme is the same on all your devices. Light or dark is for this one.</p>
+      <p><Trans>Your theme is the same on all your devices. Light or dark is for this one.</Trans></p>
       <ReminderSettings reminders={reminders} />
       <CalendarSettings links={household.calendars} state={state} />
       <CalendarAppSettings appPasswords={household.appPasswords} />
-      <h2 className="apart">Tasks and projects</h2>
+      <h2 className="apart"><Trans>Tasks and projects</Trans></h2>
       <ul className="links">
         <li>
-          <a href={addressOf({ screen: 'trash' })}>Trash</a>
+          <a href={addressOf({ screen: 'trash' })}><Trans>Trash</Trans></a>
         </li>
         {archived.map(({ id, name }) => (
           <li key={id}>
-            <a href={addressOf({ screen: 'project', project: id })}>{name}, archived</a>
+            <a href={addressOf({ screen: 'project', project: id })}><Trans>{name}, archived</Trans></a>
           </li>
         ))}
       </ul>
-      <h2 className="apart">Account</h2>
-      {state.me !== undefined && <p>You are signed in as {state.me.label}.</p>}
+      <h2 className="apart"><Trans>Account</Trans></h2>
+      {state.me !== undefined && <p><SignedInAs name={state.me.label} /></p>}
       <button type="button" className="button" onClick={onSignOut}>
-        Sign out
+        <Trans>Sign out</Trans>
       </button>
     </Page>
   )
@@ -74,10 +90,10 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
 function YourName({ household, name }: { readonly household: Household; readonly name: string }) {
   const [isInTrouble, setIsInTrouble] = useState(false)
   return (
-    <section className="you" aria-label="Your name">
-      <h2 className="apart">Your name</h2>
+    <section className="you" aria-label={t`Your name`}>
+      <h2 className="apart"><Trans>Your name</Trans></h2>
       <EditableText
-        label="Your name"
+        label={t`Your name`}
         value={name}
         maxChars={LONGEST_NAME}
         onSave={({ to }) => {
@@ -91,21 +107,25 @@ function YourName({ household, name }: { readonly household: Household; readonly
           )
         }}
       />
-      <p>This is what people you share a project with see. Click the name to change it.</p>
-      {isInTrouble && <p role="alert">Your name was not saved. Check your connection and try again.</p>}
+      <p><Trans>This is what people you share a project with see. Click the name to change it.</Trans></p>
+      {isInTrouble && <p role="alert"><Trans>Your name was not saved. Check your connection and try again.</Trans></p>}
     </section>
   )
+}
+
+function SignedInAs({ name }: { readonly name: string }) {
+  return <Trans>You are signed in as {name}.</Trans>
 }
 
 interface ChoicesProps<Option extends string> {
   readonly name: string
   readonly options: readonly Option[]
-  readonly names: Record<Option, string>
+  readonly nameOf: (option: Option) => string
   readonly chosen: Option
   readonly onChoose: (option: Option) => void
 }
 
-function Choices<Option extends string>({ name, options, names, chosen, onChoose }: ChoicesProps<Option>) {
+function Choices<Option extends string>({ name, options, nameOf, chosen, onChoose }: ChoicesProps<Option>) {
   return (
     <fieldset className="choices">
       <legend>{name}</legend>
@@ -119,7 +139,7 @@ function Choices<Option extends string>({ name, options, names, chosen, onChoose
               onChoose(option)
             }}
           />
-          {names[option]}
+          {nameOf(option)}
         </label>
       ))}
     </fieldset>

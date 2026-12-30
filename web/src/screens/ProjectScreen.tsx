@@ -1,3 +1,6 @@
+import { i18n, type MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useState } from 'react'
 import type { Project, RemindWhenUnassigned, Role } from '../api/schema'
 import type { HouseholdState } from '../device/household'
@@ -11,15 +14,15 @@ import { Page } from './Page'
 import { inRankOrder, moveColumn } from './placing'
 import { addressOf, go } from './route'
 
-const ROLES: Record<Role, string> = {
-  viewer: 'Can look',
-  editor: 'Can change tasks',
-  owner: 'Can change everything',
+const ROLES: Record<Role, MessageDescriptor> = {
+  viewer: msg`Can look`,
+  editor: msg`Can change tasks`,
+  owner: msg`Can change everything`,
 }
-const WHO: Record<RemindWhenUnassigned, string> = {
-  everyone: 'Everyone in the project',
-  whoever_set_it: 'Whoever set the reminder',
-  nobody: 'Nobody',
+const WHO: Record<RemindWhenUnassigned, MessageDescriptor> = {
+  everyone: msg`Everyone in the project`,
+  whoever_set_it: msg`Whoever set the reminder`,
+  nobody: msg`Nobody`,
 }
 
 interface Props {
@@ -35,7 +38,7 @@ interface PartProps {
   readonly isDisabled: boolean
 }
 
-function keysOf<Key extends string>(names: Record<Key, string>): Key[] {
+function keysOf<Key extends string>(names: Record<Key, unknown>): Key[] {
   const keys: Key[] = []
   for (const key in names) keys.push(key)
   return keys
@@ -45,37 +48,38 @@ export function ProjectScreen({ id, state, submit, notices }: Props) {
   const project = state.projects.find((one) => one.id === id)
   if (project === undefined || state.me === undefined) {
     return (
-      <Page name="settings" title="Project" notices={notices}>
-        <h1>This project is not here</h1>
-        <p>It was removed, or it is not shared with you.</p>
+      <Page name="settings" title={t`Project`} notices={notices}>
+        <h1><Trans>This project is not here</Trans></h1>
+        <p><Trans>It was removed, or it is not shared with you.</Trans></p>
       </Page>
     )
   }
   const me = state.me.id
+  const { name } = project
   const role = project.members[me]
   const isOwner = role === 'owner'
   const mayChangeBoard = isOwner || role === 'editor'
   return (
-    <Page name="settings" title={`${project.name}, settings`} notices={notices}>
+    <Page name="settings" title={t`${name}, settings`} notices={notices}>
       <h1>
         <EditableText
-          label="Name of the project"
+          label={t`Name of the project`}
           value={project.name}
           isDisabled={!isOwner}
-          onSave={(name) => {
-            submit({ type: 'rename_project', project: id, name })
+          onSave={(edit) => {
+            submit({ type: 'rename_project', project: id, name: edit })
           }}
         />
       </h1>
       {project.archived ? (
-        <p>This project is archived. Its tasks are kept.</p>
+        <p><Trans>This project is archived. Its tasks are kept.</Trans></p>
       ) : (
         <p>
-          <a href={addressOf({ screen: 'board', project: id })}>Open the board</a>
+          <a href={addressOf({ screen: 'board', project: id })}><Trans>Open the board</Trans></a>
         </p>
       )}
       {!isOwner && (
-        <p>{mayChangeBoard ? 'Only an owner can change the name, people and reminders.' : 'You can look at this project, but not change it.'}</p>
+        <p>{mayChangeBoard ? t`Only an owner can change the name, people and reminders.` : t`You can look at this project, but not change it.`}</p>
       )}
       <Columns project={project} submit={submit} isDisabled={!mayChangeBoard} />
       <Labels project={project} submit={submit} isDisabled={!mayChangeBoard} />
@@ -89,7 +93,7 @@ export function ProjectScreen({ id, state, submit, notices }: Props) {
             submit({ type: 'archive_project', project: id, archived: !project.archived })
           }}
         >
-          {project.archived ? 'Bring it back' : 'Archive this project'}
+          {project.archived ? t`Bring it back` : t`Archive this project`}
         </button>
       )}
     </Page>
@@ -105,13 +109,13 @@ function Columns({ project, submit, isDisabled }: PartProps) {
   }
 
   return (
-    <section aria-label="Columns">
-      <h2 className="apart">Columns</h2>
+    <section aria-label={t`Columns`}>
+      <h2 className="apart"><Trans>Columns</Trans></h2>
       <ul className="rows">
         {ordered.map(([column, { name }], index) => (
           <li key={column} data-slides={column}>
             <EditableText
-              label={`Name of the column ${name}`}
+              label={t`Name of the column ${name}`}
               value={name}
               isDisabled={isDisabled}
               onSave={(edit) => {
@@ -123,29 +127,29 @@ function Columns({ project, submit, isDisabled }: PartProps) {
                 <button
                   type="button"
                   className="button"
-                  aria-label={`Move ${name} earlier`}
+                  aria-label={t`Move ${name} earlier`}
                   disabled={index === 0}
                   onClick={() => {
                     move(index, index - 1)
                   }}
                 >
-                  Earlier
+                  <Trans>Earlier</Trans>
                 </button>
                 <button
                   type="button"
                   className="button"
-                  aria-label={`Move ${name} later`}
+                  aria-label={t`Move ${name} later`}
                   disabled={index === ordered.length - 1}
                   onClick={() => {
                     move(index, index + 1)
                   }}
                 >
-                  Later
+                  <Trans>Later</Trans>
                 </button>
                 <Confirm
-                  label="Remove"
-                  name={`Remove the column ${name}`}
-                  question={`Remove ${name}? Its tasks are kept, outside any column.`}
+                  label={t`Remove`}
+                  name={t`Remove the column ${name}`}
+                  question={t`Remove ${name}? Its tasks are kept, outside any column.`}
                   onConfirm={() => {
                     submit({ type: 'remove_column', project: project.id, column })
                   }}
@@ -157,7 +161,7 @@ function Columns({ project, submit, isDisabled }: PartProps) {
       </ul>
       {!isDisabled && (
         <AddLine
-          label="New column"
+          label={t`New column`}
           onAdd={(name) => {
             const rank = rankBetween(ordered.at(-1)?.[1].rank, undefined) ?? ''
             submit({ type: 'add_column', project: project.id, column: crypto.randomUUID(), name, rank })
@@ -165,7 +169,7 @@ function Columns({ project, submit, isDisabled }: PartProps) {
         />
       )}
       <label className="setting">
-        A task is done when it is in
+        <Trans>A task is done when it is in</Trans>
         <select
           value={done_column ?? ''}
           disabled={isDisabled}
@@ -174,7 +178,7 @@ function Columns({ project, submit, isDisabled }: PartProps) {
             submit({ type: 'set_done_column', project: project.id, column: { seen: done_column ?? null, to } })
           }}
         >
-          <option value="">No column does that</option>
+          <option value=""><Trans>No column does that</Trans></option>
           {ordered.map(([column, { name }]) => (
             <option key={column} value={column}>
               {name}
@@ -189,14 +193,14 @@ function Columns({ project, submit, isDisabled }: PartProps) {
 function Labels({ project, submit, isDisabled }: PartProps) {
   const labels = Object.entries(project.board.labels).sort(([, one], [, other]) => one.localeCompare(other))
   return (
-    <section aria-label="Labels">
-      <h2 className="apart">Labels</h2>
-      {isDisabled && labels.length === 0 && <p>There are no labels.</p>}
+    <section aria-label={t`Labels`}>
+      <h2 className="apart"><Trans>Labels</Trans></h2>
+      {isDisabled && labels.length === 0 && <p><Trans>There are no labels.</Trans></p>}
       <ul className="rows">
         {labels.map(([label, name]) => (
           <li key={label}>
             <EditableText
-              label={`Name of the label ${name}`}
+              label={t`Name of the label ${name}`}
               value={name}
               isDisabled={isDisabled}
               onSave={(edit) => {
@@ -205,9 +209,9 @@ function Labels({ project, submit, isDisabled }: PartProps) {
             />
             {!isDisabled && (
               <Confirm
-                label="Remove"
-                name={`Remove the label ${name}`}
-                question={`Remove ${name} from every task?`}
+                label={t`Remove`}
+                name={t`Remove the label ${name}`}
+                question={t`Remove ${name} from every task?`}
                 onConfirm={() => {
                   submit({ type: 'remove_label', project: project.id, label })
                 }}
@@ -218,7 +222,7 @@ function Labels({ project, submit, isDisabled }: PartProps) {
       </ul>
       {!isDisabled && (
         <AddLine
-          label="New label"
+          label={t`New label`}
           onAdd={(name) => {
             submit({ type: 'add_label', project: project.id, label: crypto.randomUUID(), name })
           }}
@@ -236,22 +240,23 @@ interface PeopleProps extends PartProps {
 function People({ project, state, me, submit, isDisabled }: PeopleProps) {
   const [chosen, setChosen] = useState('')
   const [role, setRole] = useState<Role>('editor')
-  const nameOf = (user: string) => (user === me ? 'You' : (state.people.get(user) ?? 'Someone'))
+  const nameOf = (user: string) => (user === me ? t`You` : (state.people.get(user) ?? t`Someone`))
   const members = Object.entries(project.members)
   const others = [...state.people].filter(([user]) => project.members[user] === undefined)
   const owners = members.filter(([, held]) => held === 'owner').length
 
   return (
-    <section aria-label="People">
-      <h2 className="apart">People</h2>
+    <section aria-label={t`People`}>
+      <h2 className="apart"><Trans>People</Trans></h2>
       <ul className="rows">
         {members.map(([user, held]) => {
+          const name = nameOf(user)
           const isLastOwner = held === 'owner' && owners === 1
           return (
             <li key={user}>
-              <span className="grow">{nameOf(user)}</span>
+              <span className="grow">{name}</span>
               <RoleChoice
-                label={`What ${user === me ? 'you' : nameOf(user)} can do`}
+                label={user === me ? t`What you can do` : t`What ${name} can do`}
                 value={held}
                 isDisabled={isDisabled || isLastOwner}
                 onChoose={(next) => {
@@ -260,8 +265,8 @@ function People({ project, state, me, submit, isDisabled }: PeopleProps) {
               />
               {user === me && !isLastOwner && (
                 <Confirm
-                  label="Leave"
-                  question="Leave this project? An owner has to add you again."
+                  label={t`Leave`}
+                  question={t`Leave this project? An owner has to add you again.`}
                   onConfirm={() => {
                     submit({ type: 'remove_member', project: project.id, user })
                     go({ screen: 'board', project: undefined })
@@ -270,9 +275,9 @@ function People({ project, state, me, submit, isDisabled }: PeopleProps) {
               )}
               {user !== me && !isDisabled && (
                 <Confirm
-                  label="Remove"
-                  name={`Remove ${nameOf(user)}`}
-                  question={`Remove ${nameOf(user)} from this project?`}
+                  label={t`Remove`}
+                  name={t`Remove ${name}`}
+                  question={t`Remove ${name} from this project?`}
                   onConfirm={() => {
                     submit({ type: 'remove_member', project: project.id, user })
                   }}
@@ -282,7 +287,7 @@ function People({ project, state, me, submit, isDisabled }: PeopleProps) {
           )
         })}
       </ul>
-      {!isDisabled && others.length === 0 && <p>Somebody new has to sign in to Sysler once. Then you can add them here.</p>}
+      {!isDisabled && others.length === 0 && <p><Trans>Somebody new has to sign in to Sysler once. Then you can add them here.</Trans></p>}
       {!isDisabled && others.length > 0 && (
         <form
           className="line"
@@ -294,22 +299,22 @@ function People({ project, state, me, submit, isDisabled }: PeopleProps) {
           }}
         >
           <select
-            aria-label="Add somebody"
+            aria-label={t`Add somebody`}
             value={chosen}
             onChange={({ target }) => {
               setChosen(target.value)
             }}
           >
-            <option value="">Add somebody</option>
+            <option value=""><Trans>Add somebody</Trans></option>
             {others.map(([user, label]) => (
               <option key={user} value={user}>
                 {label}
               </option>
             ))}
           </select>
-          <RoleChoice label="What they can do" value={role} isDisabled={false} onChoose={setRole} />
+          <RoleChoice label={t`What they can do`} value={role} isDisabled={false} onChoose={setRole} />
           <button type="submit" className="button" disabled={chosen === ''}>
-            Add
+            <Trans>Add</Trans>
           </button>
         </form>
       )}
@@ -338,7 +343,7 @@ function RoleChoice({ label, value, isDisabled, onChoose }: RoleProps) {
     >
       {roles.map((role) => (
         <option key={role} value={role}>
-          {ROLES[role]}
+          {i18n._(ROLES[role])}
         </option>
       ))}
     </select>
@@ -358,10 +363,10 @@ function Reminders({ project, submit, isDisabled }: PartProps) {
   })
   const choices = keysOf(WHO)
   return (
-    <section aria-label="Reminders">
-      <h2 className="apart">Reminders</h2>
+    <section aria-label={t`Reminders`}>
+      <h2 className="apart"><Trans>Reminders</Trans></h2>
       <label className="setting">
-        When nobody is chosen for a task, remind
+        <Trans>When nobody is chosen for a task, remind</Trans>
         <select
           value={when_unassigned}
           disabled={isDisabled}
@@ -373,13 +378,13 @@ function Reminders({ project, submit, isDisabled }: PartProps) {
         >
           {choices.map((choice) => (
             <option key={choice} value={choice}>
-              {WHO[choice]}
+              {i18n._(WHO[choice])}
             </option>
           ))}
         </select>
       </label>
       <label className="setting">
-        A task without a time counts as due at
+        <Trans>A task without a time counts as due at</Trans>
         <input
           type="time"
           value={draft ?? time}

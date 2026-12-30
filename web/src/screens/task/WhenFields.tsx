@@ -1,20 +1,36 @@
+import { i18n, type MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useId, useState } from 'react'
-import type { AppliesTo, Task } from '../../api/schema'
-import { capitalised, describeRepeat, WEEKDAYS } from '../../parts/describe'
+import type { AppliesTo, Task, Unit } from '../../api/schema'
+import { capitalised, describeRepeat, weekdayName, WEEKDAYS } from '../../parts/describe'
 import type { Submit } from '../../parts/TaskRow'
 import { choiceFor, type Kind, KINDS, MOST, type RepeatChoice, ruleFor, UNITS } from './repeatChoice'
 
-const KIND_NAMES: Record<Kind, string> = {
-  never: 'Does not repeat',
-  daily: 'Every day',
-  weekly: 'Every week',
-  monthly: 'Every month, on this date',
-  monthly_last: 'Every month, on the last day',
-  yearly: 'Every year, on this date',
-  after_done: 'Some time after it is done',
+const KIND_NAMES: Record<Kind, MessageDescriptor> = {
+  never: msg`Does not repeat`,
+  daily: msg`Every day`,
+  weekly: msg`Every week`,
+  monthly: msg`Every month, on this date`,
+  monthly_last: msg`Every month, on the last day`,
+  yearly: msg`Every year, on this date`,
+  after_done: msg`Some time after it is done`,
 }
 
-const UNIT_OF: Record<Exclude<Kind, 'never' | 'after_done'>, string> = {
+function unitName(unit: Unit, count: number): string {
+  switch (unit) {
+    case 'days':
+      return plural(count, { one: 'day', other: 'days' })
+    case 'weeks':
+      return plural(count, { one: 'week', other: 'weeks' })
+    case 'months':
+      return plural(count, { one: 'month', other: 'months' })
+    case 'years':
+      return plural(count, { one: 'year', other: 'years' })
+  }
+}
+
+const UNIT_OF: Record<Exclude<Kind, 'never' | 'after_done'>, Unit> = {
   daily: 'days',
   weekly: 'weeks',
   monthly: 'months',
@@ -44,11 +60,11 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
 
   return (
     <fieldset disabled={isDisabled}>
-      <legend>Due</legend>
+      <legend><Trans>Due</Trans></legend>
       <div className="choice">
         <input
           type="date"
-          aria-label="Due date"
+          aria-label={t`Due date`}
           value={date}
           onChange={({ target }) => {
             setDraft({ date: target.value, time })
@@ -56,7 +72,7 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
         />
         <input
           type="time"
-          aria-label="Due time"
+          aria-label={t`Due time`}
           value={time}
           disabled={date === ''}
           onChange={({ target }) => {
@@ -66,7 +82,7 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
         {dueZone !== zone && time !== '' && <span>{dueZone}</span>}
       </div>
       {isChanged && (
-        <div className="choice" role="group" aria-label="Save the new date">
+        <div className="choice" role="group" aria-label={t`Save the new date`}>
           {task.repeat == null ? (
             <button
               type="button"
@@ -75,7 +91,7 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
                 save('this_occurrence')
               }}
             >
-              Save
+              <Trans>Save</Trans>
             </button>
           ) : (
             <>
@@ -86,7 +102,7 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
                   save('this_occurrence')
                 }}
               >
-                Only this one
+                <Trans>Only this one</Trans>
               </button>
               <button
                 type="button"
@@ -95,7 +111,7 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
                   save('whole_series')
                 }}
               >
-                This and all later ones
+                <Trans>This and all later ones</Trans>
               </button>
             </>
           )}
@@ -106,7 +122,7 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
               setDraft(undefined)
             }}
           >
-            Cancel
+            <Trans>Cancel</Trans>
           </button>
         </div>
       )}
@@ -121,8 +137,8 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
   if (task.due == null) {
     return (
       <fieldset disabled>
-        <legend>Repeat</legend>
-        <p>Pick a due date first.</p>
+        <legend><Trans>Repeat</Trans></legend>
+        <p><Trans>Pick a due date first.</Trans></p>
       </fieldset>
     )
   }
@@ -131,15 +147,16 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
   const change = (changes: Partial<RepeatChoice>) => {
     setDraft({ ...choice, ...changes })
   }
+  const count = Number.isNaN(choice.every) ? 2 : choice.every
   const isComplete = choice.kind !== 'weekly' || choice.days.length > 0
   const hasNumber = Number.isInteger(choice.every) && choice.every >= 1 && choice.every <= MOST
 
   return (
     <fieldset disabled={isDisabled}>
-      <legend>Repeat</legend>
+      <legend><Trans>Repeat</Trans></legend>
       {draft === undefined && rule !== undefined && <p>{capitalised(describeRepeat(rule))}.</p>}
       <select
-        aria-label="How it repeats"
+        aria-label={t`How it repeats`}
         value={choice.kind}
         onChange={({ target }) => {
           const kind = KINDS.find((known) => known === target.value)
@@ -148,13 +165,13 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
       >
         {KINDS.map((kind) => (
           <option key={kind} value={kind}>
-            {KIND_NAMES[kind]}
+            {i18n._(KIND_NAMES[kind])}
           </option>
         ))}
       </select>
       {choice.kind !== 'never' && (
         <div className="choice">
-          <label htmlFor={everyId}>{choice.kind === 'after_done' ? 'After' : 'Every'}</label>
+          <label htmlFor={everyId}>{choice.kind === 'after_done' ? t`After` : t`Every`}</label>
           <input
             id={everyId}
             type="number"
@@ -167,7 +184,7 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
           />
           {choice.kind === 'after_done' ? (
             <select
-              aria-label="Unit"
+              aria-label={t`Unit`}
               value={choice.unit}
               onChange={({ target }) => {
                 const unit = UNITS.find((known) => known === target.value)
@@ -175,11 +192,13 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
               }}
             >
               {UNITS.map((unit) => (
-                <option key={unit}>{unit}</option>
+                <option key={unit} value={unit}>
+                  {unitName(unit, count)}
+                </option>
               ))}
             </select>
           ) : (
-            <span>{UNIT_OF[choice.kind]}</span>
+            <span>{unitName(UNIT_OF[choice.kind], count)}</span>
           )}
         </div>
       )}
@@ -196,7 +215,7 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
                   })
                 }}
               />
-              {capitalised(day)}
+              {capitalised(weekdayName(day))}
             </label>
           ))}
         </div>
@@ -213,7 +232,7 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
               setDraft(undefined)
             }}
           >
-            Save
+            <Trans>Save</Trans>
           </button>
           <button
             type="button"
@@ -222,7 +241,7 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
               setDraft(undefined)
             }}
           >
-            Cancel
+            <Trans>Cancel</Trans>
           </button>
         </div>
       )}

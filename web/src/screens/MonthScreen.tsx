@@ -1,9 +1,12 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import type { Event, Task } from '../api/schema'
 import type { Household, HouseholdState } from '../device/household'
 import { calendarColours, dotColour } from '../look/colours'
 import { useLook } from '../look/look'
-import { clock, eventLabel, isOnDay, longDate } from '../parts/dates'
+import { clock, eventStart, isOnDay, longDate } from '../parts/dates'
+import { capitalised, weekdayName, WEEKDAYS } from '../parts/describe'
 import { Dragging, DropPlace, Handle, useMovable } from '../parts/dragging'
 import { moveDue } from '../parts/moveDue'
 import { monthOf } from '../parts/period'
@@ -16,8 +19,6 @@ import { useClock } from '../parts/useClock'
 import { Page } from './Page'
 import { addressOf } from './route'
 import { useEvents } from './useEvents'
-
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 interface Props {
   readonly picked: string | undefined
@@ -45,6 +46,7 @@ export function MonthScreen({ picked, household, state, zone, submit, save, noti
     done: tasks[date]?.done ?? [],
     events: (list?.events ?? []).filter((event) => isOnDay(event, date)),
   }))
+  const dayName = longDate(day)
   const open = month.find(({ date }) => date === day)
   const row = { state, zone, submit, selection, day }
 
@@ -58,11 +60,11 @@ export function MonthScreen({ picked, household, state, zone, submit, save, noti
     <Page name="month" title={period.title} notices={notices}>
       <h1 aria-live="polite">{period.title}</h1>
       <Turner screen="month" period={period} today={today} day={day} />
-      {isInTrouble && <p>The calendar could not be read just now.</p>}
+      {isInTrouble && <p><Trans>The calendar could not be read just now.</Trans></p>}
       <Dragging onDrop={(id, { place }) => move(id, place)}>
         <div className="weekdays" aria-hidden="true">
-          {WEEKDAYS.map((name) => (
-            <span key={name}>{name}</span>
+          {WEEKDAYS.map((weekday) => (
+            <span key={weekday}>{capitalised(weekdayName(weekday, 'short'))}</span>
           ))}
         </div>
         <div className="cells">
@@ -102,14 +104,14 @@ export function MonthScreen({ picked, household, state, zone, submit, save, noti
         </div>
       </Dragging>
       {open !== undefined && (
-        <section className="opened" aria-label="The day you picked">
-          <h2>{longDate(day)}</h2>
+        <section className="opened" aria-label={t`The day you picked`}>
+          <h2>{capitalised(dayName)}</h2>
           <QuickAdd
             household={household}
             projects={state.projects.filter(({ id, archived }) => !archived && mayEdit(state, id))}
             today={today}
             dueWithoutDate={day}
-            label={`Add a task to ${longDate(day)}`}
+            label={t`Add a task to ${dayName}`}
             zone={zone}
             submit={submit}
           />
@@ -121,7 +123,7 @@ export function MonthScreen({ picked, household, state, zone, submit, save, noti
               <TaskRow key={task.id} task={task} {...row} />
             ))}
           </ul>
-          {open.events.length + open.due.length + open.done.length === 0 && <p>Nothing on this day.</p>}
+          {open.events.length + open.due.length + open.done.length === 0 && <p><Trans>Nothing on this day.</Trans></p>}
         </section>
       )}
     </Page>
@@ -130,15 +132,16 @@ export function MonthScreen({ picked, household, state, zone, submit, save, noti
 
 function DayLink({ date, isPicked }: { readonly date: string; readonly isPicked: boolean }) {
   const number = Number(date.slice(8))
+  const name = longDate(date)
   return (
     <>
-      <a className="number wide" href={addressOf({ screen: 'week', day: date })} aria-label={`The week from ${longDate(date)}`}>
+      <a className="number wide" href={addressOf({ screen: 'week', day: date })} aria-label={t`The week from ${name}`}>
         {number}
       </a>
       <a
         className="number narrow"
         href={addressOf({ screen: 'month', day: date })}
-        aria-label={longDate(date)}
+        aria-label={name}
         aria-current={isPicked ? 'date' : undefined}
       >
         {number}
@@ -160,22 +163,23 @@ function Entry({ task }: { readonly task: Task }) {
 }
 
 function MovableEntry({ task, place }: { readonly task: Task; readonly place: string }) {
-  const { ref, handleRef, className, style } = useMovable({ kind: 'card', id: task.id, name: task.title, place, index: undefined })
+  const { title } = task
+  const { ref, handleRef, className, style } = useMovable({ kind: 'card', id: task.id, name: title, place, index: undefined })
   return (
     <li ref={ref} className={`entry ${className}`} style={style} data-slides={task.id} data-lands="">
       <Entry task={task} />
-      <Handle handleRef={handleRef} label={`Drag ${task.title}`} />
+      <Handle handleRef={handleRef} label={t`Drag ${title}`} />
     </li>
   )
 }
 
 function MonthEvent({ event, day, mode }: { readonly event: Event; readonly day: string; readonly mode: 'light' | 'dark' }) {
   const { fill, edge } = calendarColours(event.calendar, mode)
-  const label = eventLabel(event.starts, event.ends, day)
+  const start = eventStart(event, day)
   return (
     <li className="event" style={withVariables({ '--c': fill, '--ce': edge })}>
-      {label !== 'All day' && <small>{label.split(' to ')[0]} </small>}
-      {event.is_private ? 'Busy' : (event.title ?? 'No title')}
+      {start !== undefined && <small>{start} </small>}
+      {event.is_private ? t`Busy` : (event.title ?? t`No title`)}
     </li>
   )
 }

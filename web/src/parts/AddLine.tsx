@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { type SubmitEvent, useState } from 'react'
 
 const MAX_CHARS = 500
@@ -25,7 +26,7 @@ export function AddLine({ label, onAdd }: { readonly label: string; readonly onA
       />
       {text.trim() !== '' && (
         <button type="submit" className="button">
-          Add
+          <Trans>Add</Trans>
         </button>
       )}
     </form>

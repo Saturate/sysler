@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type SubmitEvent, useCallback, useEffect, useState } from 'react'
 import type { AppPasswordView, MadeAppPassword } from '../api/schema'
 import type { AppPasswords } from '../device/appPasswords'
@@ -20,7 +22,7 @@ export function CalendarAppSettings({ appPasswords }: Props) {
   const load = useCallback(
     () =>
       appPasswords.all().then(setApps, () => {
-        setTrouble('Calendar apps can only be changed with a connection.')
+        setTrouble(t`Calendar apps can only be changed with a connection.`)
       }),
     [appPasswords],
   )
@@ -43,11 +45,11 @@ export function CalendarAppSettings({ appPasswords }: Props) {
   }
 
   return (
-    <section aria-label="Calendar apps">
-      <h2 className="apart">Your tasks in a calendar app</h2>
+    <section aria-label={t`Calendar apps`}>
+      <h2 className="apart"><Trans>Your tasks in a calendar app</Trans></h2>
       <p>
-        See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a
-        calendar. The app can show your tasks, but not change them.
+        <Trans>See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a
+        calendar. The app can show your tasks, but not change them.</Trans>
       </p>
       {trouble !== undefined && <p role="alert">{trouble}</p>}
       <ul className="rows">
@@ -55,12 +57,12 @@ export function CalendarAppSettings({ appPasswords }: Props) {
           <li key={id}>
             <span className="grow">
               {name}
-              <small>{lastUsed == null ? 'Not used yet' : `Last used ${shortDate(lastUsed)}`}</small>
+              <small>{lastUse(lastUsed)}</small>
             </span>
             <Confirm
-              label="Remove"
-              name={`Remove the app ${name}`}
-              question={`Remove ${name}? It stops showing your tasks.`}
+              label={t`Remove`}
+              name={t`Remove the app ${name}`}
+              question={t`Remove ${name}? It stops showing your tasks.`}
               onConfirm={() => {
                 if (made?.id === id) setMade(undefined)
                 void attempt(() => appPasswords.remove(id))
@@ -90,17 +92,24 @@ export function CalendarAppSettings({ appPasswords }: Props) {
   )
 }
 
+function lastUse(day: string | null | undefined): string {
+  if (day == null) return t`Not used yet`
+  const date = shortDate(day)
+  return t`Last used ${date}`
+}
+
 function HowToConnect({ made, onDone }: { readonly made: MadeAppPassword; readonly onDone: () => void }) {
+  const { name } = made
   return (
-    <div className="stack" role="group" aria-label={`Connect ${made.name}`}>
-      <p>Add a CalDAV account in {made.name} with these three. The password is shown only now.</p>
+    <div className="stack" role="group" aria-label={t`Connect ${name}`}>
+      <p><Trans>Add a CalDAV account in {name} with these three. The password is shown only now.</Trans></p>
       <ul className="rows">
-        <ToCopy label="Address" value={new URL(ADDRESS, location.origin).href} />
-        <ToCopy label="Username" value={made.username} />
-        <ToCopy label="Password" value={made.password} />
+        <ToCopy label={t`Address`} value={new URL(ADDRESS, location.origin).href} />
+        <ToCopy label={t`Username`} value={made.username} />
+        <ToCopy label={t`Password`} value={made.password} />
       </ul>
       <button type="button" className="button" onClick={onDone}>
-        I have added it
+        <Trans>I have added it</Trans>
       </button>
     </div>
   )
@@ -118,7 +127,7 @@ function ToCopy({ label, value }: { readonly label: string; readonly value: stri
       <button
         type="button"
         className="button"
-        aria-label={`Copy the ${label.toLowerCase()}`}
+        aria-label={t`Copy: ${label}`}
         onClick={() => {
           navigator.clipboard.writeText(value).then(
             () => {
@@ -130,7 +139,7 @@ function ToCopy({ label, value }: { readonly label: string; readonly value: stri
           )
         }}
       >
-        {isCopied ? 'Copied' : 'Copy'}
+        {isCopied ? t`Copied` : t`Copy`}
       </button>
     </li>
   )
@@ -151,20 +160,20 @@ function AddApp({ onAdd }: { readonly onAdd: (name: string) => Promise<boolean> 
   return (
     <form className="stack" autoComplete="off" onSubmit={(event) => void add(event)}>
       <label className="setting">
-        Which app
+        <Trans>Which app</Trans>
         <input
           value={name}
           maxLength={MAX_NAME}
           autoComplete="off"
-          placeholder="Fastmail"
+          placeholder={t`Fastmail`}
           onChange={({ target }) => {
             setName(target.value)
           }}
         />
       </label>
-      <p>Sysler makes a password that works for this app only. You can remove it at any time.</p>
+      <p><Trans>Sysler makes a password that works for this app only. You can remove it at any time.</Trans></p>
       <button type="submit" className="button" disabled={isAdding || name.trim() === ''}>
-        {isAdding ? 'Making it' : 'Make a password'}
+        {isAdding ? t`Making it` : t`Make a password`}
       </button>
     </form>
   )

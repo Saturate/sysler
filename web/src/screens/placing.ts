@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { Action, Project, Task } from '../api/schema'
 import { rankBetween } from '../rules/rules'
 
@@ -42,7 +43,7 @@ export function lanesOf(project: Project, tasks: readonly Task[]): readonly Lane
     }
   }
   const named = inRankOrder(columns)
-  const elsewhere = lane(null, named.length === 0 ? 'Tasks' : 'Not in a column')
+  const elsewhere = lane(null, named.length === 0 ? t`Tasks` : t`Not in a column`)
   const isNeeded = named.length === 0 || elsewhere.open.length + elsewhere.done.length > 0
   return [...(isNeeded ? [elsewhere] : []), ...named.map(([id, { name }]) => lane(id, name))]
 }

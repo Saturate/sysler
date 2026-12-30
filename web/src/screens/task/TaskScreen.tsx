@@ -1,7 +1,9 @@
+import { i18n, type MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import type { Priority, Project, Task } from '../../api/schema'
 import type { HouseholdState } from '../../device/household'
-import { capitalised } from '../../parts/describe'
 import { AddLine } from '../../parts/AddLine'
 import { Dragging, Handle, useMovable } from '../../parts/dragging'
 import { EditableText } from '../../parts/EditableText'
@@ -15,6 +17,7 @@ import { ReminderFields } from './ReminderFields'
 import { DueFields, RepeatFields } from './WhenFields'
 
 const PRIORITIES = ['high', 'normal', 'low'] as const satisfies readonly Priority[]
+const PRIORITY_NAMES: Record<Priority, MessageDescriptor> = { high: msg`High`, normal: msg`Normal`, low: msg`Low` }
 
 interface Props {
   readonly id: string
@@ -30,15 +33,15 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
   const project = state.projects.find((one) => one.id === task?.project)
   const back = (
     <a className="back" href={addressOf({ screen: 'today' })}>
-      Back to Today
+      <Trans>Back to Today</Trans>
     </a>
   )
   if (task === undefined || project === undefined) {
     const isDeleted = state.trash.some((one) => one.id === id)
     return (
-      <Page name="single" title="Task" notices={notices}>
+      <Page name="single" title={t`Task`} notices={notices}>
         {back}
-        <h1>{isDeleted ? 'This task is in the trash' : 'This task is not here'}</h1>
+        <h1>{isDeleted ? t`This task is in the trash` : t`This task is not here`}</h1>
         {isDeleted ? (
           <button
             type="button"
@@ -47,10 +50,10 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
               submit({ type: 'restore_task', task: id })
             }}
           >
-            Put it back
+            <Trans>Put it back</Trans>
           </button>
         ) : (
-          <p>It was removed, or it is in a project you cannot see.</p>
+          <p><Trans>It was removed, or it is in a project you cannot see.</Trans></p>
         )}
       </Page>
     )
@@ -76,7 +79,7 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
         />
         <h1>
           <EditableText
-            label="Title"
+            label={t`Title`}
             value={task.title}
             isDisabled={isReadOnly}
             onSave={(title) => {
@@ -85,7 +88,7 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
           />
         </h1>
       </div>
-      {isReadOnly && <p>You can look at this project, but not change it.</p>}
+      {isReadOnly && <p><Trans>You can look at this project, but not change it.</Trans></p>}
       <Checklist task={task} isDisabled={isReadOnly} submit={submit} save={save} />
       <NotesField task={task} isDisabled={isReadOnly} submit={submit} />
       <div className="fields">
@@ -93,7 +96,7 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
         <RepeatFields task={task} isDisabled={isReadOnly || isDone} submit={submit} />
         <ReminderFields task={task} project={project} isDisabled={isReadOnly} submit={submit} />
         <fieldset disabled={isReadOnly}>
-          <legend>Priority</legend>
+          <legend><Trans>Priority</Trans></legend>
           <div className="choice">
             {PRIORITIES.map((priority) => (
               <label key={priority}>
@@ -105,7 +108,7 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
                     submit({ type: 'set_priority', task: id, priority: { seen: task.priority, to: priority } })
                   }}
                 />
-                {capitalised(priority)}
+                {i18n._(PRIORITY_NAMES[priority])}
               </label>
             ))}
           </div>
@@ -113,9 +116,9 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
         <People task={task} project={project} state={state} isDisabled={isReadOnly} submit={submit} />
         <Labels task={task} project={project} isDisabled={isReadOnly} submit={submit} />
         <fieldset disabled={isReadOnly}>
-          <legend>Project</legend>
+          <legend><Trans>Project</Trans></legend>
           <select
-            aria-label="Project"
+            aria-label={t`Project`}
             value={project.id}
             onChange={({ target }) => {
               submit({ type: 'move_task', task: id, project: { seen: project.id, to: target.value } })
@@ -140,7 +143,7 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
             go({ screen: 'today' })
           }}
         >
-          Move to the trash
+          <Trans>Move to the trash</Trans>
         </button>
       )}
     </Page>
@@ -159,8 +162,8 @@ function Checklist({ task, isDisabled, submit, save }: PartProps & { readonly sa
   const ids = task.checklist.map(({ id }) => id)
   if (isDisabled && ids.length === 0) return null
   return (
-    <section aria-label="Checklist">
-      <h2 className="apart">Checklist</h2>
+    <section aria-label={t`Checklist`}>
+      <h2 className="apart"><Trans>Checklist</Trans></h2>
       <Dragging
         order={[{ place: CHECKLIST, items: ids }]}
         onDrop={async (item, { before = item }) => {
@@ -181,7 +184,7 @@ function Checklist({ task, isDisabled, submit, save }: PartProps & { readonly sa
       </Dragging>
       {!isDisabled && (
         <AddLine
-          label="Add to the checklist"
+          label={t`Add to the checklist`}
           onAdd={(text) => {
             submit({ type: 'add_checklist_item', task: task.id, item: crypto.randomUUID(), text })
           }}
@@ -200,7 +203,7 @@ function MovableStep({ index, ...props }: Omit<StepProps, 'isDisabled'> & { read
   const { ref, handleRef, className, style } = useMovable({ kind: 'step', id, name: text, place: CHECKLIST, index })
   return (
     <li ref={ref} className={`${className} ${done ? 'done' : ''}`} style={style} data-slides={id} data-lands>
-      <Handle handleRef={handleRef} label={`Drag ${text}`} className="grabber" />
+      <Handle handleRef={handleRef} label={t`Drag ${text}`} className="grabber" />
       <Step {...props} isDisabled={false} />
     </li>
   )
@@ -218,7 +221,7 @@ function Step({ task, step: { id, text, done }, isDisabled, submit }: StepProps)
         }}
       />
       <EditableText
-        label={`Change “${text}”`}
+        label={t`Change “${text}”`}
         value={text}
         isDisabled={isDisabled}
         onSave={(edit) => {
@@ -229,12 +232,12 @@ function Step({ task, step: { id, text, done }, isDisabled, submit }: StepProps)
         <button
           type="button"
           className="remove"
-          aria-label={`Remove “${text}”`}
+          aria-label={t`Remove “${text}”`}
           onClick={() => {
             submit({ type: 'remove_checklist_item', task: task.id, item: id })
           }}
         >
-          Remove
+          <Trans>Remove</Trans>
         </button>
       )}
     </>
@@ -250,7 +253,7 @@ function People({ task, project, state, isDisabled, submit }: PeopleProps) {
   const people = [...new Set([...Object.keys(project.members), ...task.assignees])]
   return (
     <fieldset disabled={isDisabled}>
-      <legend>Who does it</legend>
+      <legend><Trans>Who does it</Trans></legend>
       <div className="choice">
         {people.map((user) => (
           <label key={user}>
@@ -261,7 +264,7 @@ function People({ task, project, state, isDisabled, submit }: PeopleProps) {
                 submit({ type: 'set_assignee', task: task.id, user, assigned: target.checked })
               }}
             />
-            {user === state.me?.id ? 'You' : (state.people.get(user) ?? 'Someone')}
+            {user === state.me?.id ? t`You` : (state.people.get(user) ?? t`Someone`)}
           </label>
         ))}
       </div>
@@ -273,7 +276,7 @@ function Labels({ task, project, isDisabled, submit }: PartProps & { readonly pr
   const labels = Object.entries(project.board.labels).sort(([, one], [, other]) => one.localeCompare(other))
   return (
     <fieldset disabled={isDisabled}>
-      <legend>Labels</legend>
+      <legend><Trans>Labels</Trans></legend>
       <div className="choice">
         {labels.map(([label, name]) => (
           <label key={label}>
@@ -290,7 +293,7 @@ function Labels({ task, project, isDisabled, submit }: PartProps & { readonly pr
       </div>
       {!isDisabled && (
         <AddLine
-          label="New label"
+          label={t`New label`}
           onAdd={(name) => {
             const label = crypto.randomUUID()
             submit(

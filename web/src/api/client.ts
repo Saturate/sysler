@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import createClient, { type Client } from 'openapi-fetch'
 import { type Session, SignInNeeded } from '../session/session'
 import type { ErrorCode, paths } from './schema'
@@ -36,8 +37,9 @@ interface Reply<Data> {
 
 export async function dataOf<Data>(reply: Promise<Reply<Data>>): Promise<Data> {
   const { data, error, response } = await reply
+  const { status } = response
   if (data === undefined) {
-    throw new RequestRefused(error?.error, error?.message ?? `the server answered ${response.status}`)
+    throw new RequestRefused(error?.error, error?.message ?? t`the server answered ${status}`)
   }
   return data
 }

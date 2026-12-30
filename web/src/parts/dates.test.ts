@@ -1,8 +1,13 @@
 import { expect, it } from 'vitest'
+import type { Event, Moment } from '../api/schema'
 import { dueLabel, eventLabel, lateBy, longDate } from './dates'
 
 const HERE = 'Europe/Copenhagen'
 const TODAY = '2026-12-28'
+
+function from(starts: Moment, ends: Moment): Event {
+  return { calendar: 'calendar', starts, ends, is_private: false }
+}
 
 it('names a day without moving it across a time zone', () => {
   expect(longDate(TODAY)).toBe('Monday 28 December')
@@ -23,11 +28,11 @@ it('shows only the part of an event that falls on the day', () => {
   const morning = { date: TODAY, time: '09:30:00' }
   const noon = { date: TODAY, time: '12:00:00' }
   const tomorrow = { date: '2026-12-29', time: '02:00:00' }
-  expect(eventLabel(morning, noon, TODAY)).toBe('09:30 to 12:00')
-  expect(eventLabel(yesterday, noon, TODAY)).toBe('Until 12:00')
-  expect(eventLabel(noon, tomorrow, TODAY)).toBe('From 12:00')
-  expect(eventLabel(yesterday, tomorrow, TODAY)).toBe('All day')
-  expect(eventLabel({ date: TODAY, time: null }, { date: '2026-12-29', time: null }, TODAY)).toBe('All day')
+  expect(eventLabel(from(morning, noon), TODAY)).toBe('09:30 to 12:00')
+  expect(eventLabel(from(yesterday, noon), TODAY)).toBe('Until 12:00')
+  expect(eventLabel(from(noon, tomorrow), TODAY)).toBe('From 12:00')
+  expect(eventLabel(from(yesterday, tomorrow), TODAY)).toBe('All day')
+  expect(eventLabel(from({ date: TODAY, time: null }, { date: '2026-12-29', time: null }), TODAY)).toBe('All day')
 })
 
 it('counts late days over a daylight saving change', () => {

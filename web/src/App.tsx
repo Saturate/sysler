@@ -1,7 +1,12 @@
+import { i18n } from '@lingui/core'
+import { t } from '@lingui/core/macro'
+import { I18nProvider } from '@lingui/react'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 import type { Household } from './device/household'
 import type { ReminderChannels } from './device/reminderChannels'
 import { RemindersStopped, useRenewedReminders } from './device/RemindersStopped'
+import { useLanguage } from './look/language'
 import type { Session } from './session/session'
 import { Shell } from './screens/Shell'
 import { SignedIn } from './screens/SignedIn'
@@ -19,7 +24,16 @@ interface Props {
   readonly goTo: (address: URL) => void
 }
 
-export function App({ session, household: opened, reminders, problem: problemOnArrival, zone, clearDevice, goTo }: Props) {
+export function App(props: Props) {
+  return (
+    <I18nProvider i18n={i18n}>
+      <InAnyLanguage {...props} />
+    </I18nProvider>
+  )
+}
+
+function InAnyLanguage({ session, household: opened, reminders, problem: problemOnArrival, zone, clearDevice, goTo }: Props) {
+  useLanguage()
   const [household, setHousehold] = useState(opened)
   const [problem, setProblem] = useState(problemOnArrival)
   const [isSigningOut, setIsSigningOut] = useState(false)
@@ -31,7 +45,7 @@ export function App({ session, household: opened, reminders, problem: problemOnA
     try {
       goTo(await session.signInAddress())
     } catch {
-      setProblem('The sign-in page could not be reached. Check your connection and try again.')
+      setProblem(t`The sign-in page could not be reached. Check your connection and try again.`)
     }
   }
 
@@ -43,9 +57,9 @@ export function App({ session, household: opened, reminders, problem: problemOnA
     try {
       await Promise.race([reminders.forgetHere(), new Promise((resolve) => setTimeout(resolve, LONGEST_GOODBYE_MS))])
       const { serverTold } = await session.signOut(clearDevice)
-      setProblem(serverTold ? undefined : 'You are signed out here, but the sign-in server could not be told.')
+      setProblem(serverTold ? undefined : t`You are signed out here, but the sign-in server could not be told.`)
     } catch {
-      setProblem('Some data could not be removed from this device. Clear this site’s data in the browser settings.')
+      setProblem(t`Some data could not be removed from this device. Clear this site’s data in the browser settings.`)
     } finally {
       setIsSigningOut(false)
     }
@@ -81,8 +95,12 @@ export function App({ session, household: opened, reminders, problem: problemOnA
           {trouble}
           <RemindersStopped reminders={reminders} />
           {unsentAtSignOut > 0 && (
-            <div role="alertdialog" aria-label="Changes not sent" className="notice">
-              <p>{unsentAtSignOut} of your changes have not been sent. Signing out now loses them.</p>
+            <div role="alertdialog" aria-label={t`Changes not sent`} className="notice">
+              <p><Plural
+                  value={unsentAtSignOut}
+                  one="# of your changes has not been sent. Signing out now loses it."
+                  other="# of your changes have not been sent. Signing out now loses them."
+                /></p>
               <button
                 type="button"
                 className="button"
@@ -90,10 +108,10 @@ export function App({ session, household: opened, reminders, problem: problemOnA
                   setUnsentAtSignOut(0)
                 }}
               >
-                Stay signed in
+                <Trans>Stay signed in</Trans>
               </button>
               <button type="button" className="button" onClick={() => void signOut()}>
-                Sign out and lose them
+                <Trans>Sign out and lose them</Trans>
               </button>
             </div>
           )}

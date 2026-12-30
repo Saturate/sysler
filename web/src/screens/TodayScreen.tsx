@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import type { EventList, Task } from '../api/schema'
 import type { Household, HouseholdState } from '../device/household'
@@ -6,6 +8,7 @@ import { useLook } from '../look/look'
 import { isCalm } from '../parts/calm'
 import { BulkBar } from '../parts/BulkBar'
 import { clock, isOnDay, weekdayAndDate } from '../parts/dates'
+import { capitalised } from '../parts/describe'
 import { useSelection } from '../parts/selection'
 import { withVariables } from '../parts/style'
 import { QuickAdd } from '../parts/QuickAdd'
@@ -44,7 +47,7 @@ export function TodayScreen({ household, state, zone, submit, notices }: Props) 
   return (
     <Page
       name="today"
-      title="Today"
+      title={t`Today`}
       notices={notices}
       aside={
         calendar !== undefined &&
@@ -54,17 +57,17 @@ export function TodayScreen({ household, state, zone, submit, notices }: Props) 
       }
     >
       <h1>
-        <span className="wk">{weekday}</span> {date}
+        <span className="wk">{capitalised(weekday)}</span> {date}
       </h1>
       {calendar !== undefined && <NextEvent list={calendar} day={day} time={time} mode={shown} />}
       {state.me === undefined ? (
-        <p>{state.link === 'checking' ? 'Loading your tasks' : 'Nothing is saved on this device yet.'}</p>
+        <p>{state.link === 'checking' ? t`Loading your tasks` : t`Nothing is saved on this device yet.`}</p>
       ) : (
         <>
           <Progress tasks={[...overdue, ...today]} />
           {state.projects.length === 0 && (
             <p>
-              Tasks live in projects. <a href={addressOf({ screen: 'new-project' })}>Create a project</a>
+              <Trans>Tasks live in projects. <a href={addressOf({ screen: 'new-project' })}>Create a project</a></Trans>
             </p>
           )}
           <QuickAdd
@@ -77,16 +80,16 @@ export function TodayScreen({ household, state, zone, submit, notices }: Props) 
           />
           <BulkBar selection={selection} state={state} zone={zone} submit={submit} />
           {overdue.length > 0 && (
-            <Section title="Overdue" tasks={overdue}>
+            <Section title={t`Overdue`} tasks={overdue}>
               {list(overdue)}
             </Section>
           )}
-          <Section title="Today" tasks={today}>
-            {today.length > 0 ? list(today) : <p>Nothing is due today.</p>}
+          <Section title={t`Today`} tasks={today}>
+            {today.length > 0 ? list(today) : <p><Trans>Nothing is due today.</Trans></p>}
           </Section>
         </>
       )}
-      {state.isCalendarInTrouble && <p>The calendar could not be read just now.</p>}
+      {state.isCalendarInTrouble && <p><Trans>The calendar could not be read just now.</Trans></p>}
     </Page>
   )
 }
@@ -120,10 +123,11 @@ function Section({ title, tasks, children }: SectionProps) {
 
 function Progress({ tasks }: { readonly tasks: readonly Task[] }) {
   if (tasks.length === 0) return null
-  const done = tasks.length - openIn(tasks)
+  const all = tasks.length
+  const done = all - openIn(tasks)
   return (
-    <div className="bar2" role="img" aria-label={`${done} of ${tasks.length} done`}>
-      <i style={{ width: `${(done / tasks.length) * 100}%` }} />
+    <div className="bar2" role="img" aria-label={t`${done} of ${all} done`}>
+      <i style={{ width: `${(done / all) * 100}%` }} />
     </div>
   )
 }
@@ -150,7 +154,7 @@ function NextEvent({ list, day, time, mode }: NextEventProps) {
         document.getElementById('calendar')?.scrollIntoView({ behavior: isCalm() ? 'auto' : 'smooth' })
       }}
     >
-      {clock(next.starts.time)} {next.is_private ? 'Busy' : (next.title ?? 'No title')}
+      {clock(next.starts.time)} {next.is_private ? t`Busy` : (next.title ?? t`No title`)}
     </button>
   )
 }

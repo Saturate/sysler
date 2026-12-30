@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto'
+import { i18n } from '@lingui/core'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { connect } from './api/client'
@@ -10,6 +11,7 @@ import { Household } from './device/household'
 import { PretendPushBrowser, PretendReminderServer } from './device/pretendPush'
 import { PretendServer } from './device/pretendServer'
 import { ReminderChannels } from './device/reminderChannels'
+import { forgetLanguage, personalLanguage } from './look/language'
 import { forgetLook, personalTheme } from './look/look'
 import { loadRulesFromDisk } from './rules/story'
 import { type Session, SignInNeeded } from './session/session'
@@ -38,6 +40,8 @@ beforeEach(async () => {
   location.hash = ''
   localStorage.clear()
   forgetLook()
+  forgetLanguage()
+  i18n.loadAndActivate({ locale: 'en', messages: {} })
   server = new PretendServer({ id: crypto.randomUUID(), kind: 'person', label: 'Allan', picture: null })
   reminderServer = new PretendReminderServer()
   browser = new PretendPushBrowser()
@@ -90,7 +94,7 @@ async function show(changes: Partial<Session> = {}) {
   const goTo = vi.fn<(address: URL) => void>()
   const api = connect(session, HERE)
   phones += 1
-  household = new Household(api, await Device.open(() => undefined, `app-${phones}`), ZONE, personalTheme)
+  household = new Household(api, await Device.open(() => undefined, `app-${phones}`), ZONE, { theme: personalTheme, language: personalLanguage })
   render(
     <App
       session={session}
@@ -240,6 +244,31 @@ it('uses the theme the person picked on another device', async () => {
   await show()
   await vi.waitFor(() => {
     expect(shownTheme()).toBe('clementine')
+  })
+})
+
+it('the first device a person uses decides their language, so reminders have one too', async () => {
+  await show()
+  await vi.waitFor(() => {
+    expect(server.language).toBe('en')
+  })
+})
+
+it('uses the language the person picked on another device', async () => {
+  server.language = 'da'
+  await show()
+  expect(await screen.findByRole('heading', { name: 'I dag' })).toBeDefined()
+  expect(document.documentElement.lang).toBe('da')
+  expect(server.language).toBe('da')
+})
+
+it('changes language at once, and keeps it for the next device', async () => {
+  await show()
+  await openSettings()
+  fireEvent.click(screen.getByRole('radio', { name: 'Dansk' }))
+  expect(await screen.findByRole('heading', { name: 'Indstillinger' })).toBeDefined()
+  await vi.waitFor(() => {
+    expect(server.language).toBe('da')
   })
 })
 

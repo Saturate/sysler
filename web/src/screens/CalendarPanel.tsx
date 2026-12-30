@@ -1,6 +1,8 @@
-import type { EventList } from '../api/schema'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
+import type { Event, EventList } from '../api/schema'
 import { calendarColours } from '../look/colours'
-import { eventLabel, isOnDay } from '../parts/dates'
+import { clock, eventStart, isOnDay } from '../parts/dates'
 import { withVariables } from '../parts/style'
 import { isAllDay, placeOnRail } from './rail'
 
@@ -16,6 +18,12 @@ function heightOf(hours: number): string {
   return hours < 1.5 ? 'tight' : ''
 }
 
+function untilWhen({ ends }: Event, day: string): string | undefined {
+  if (ends.date !== day || ends.time == null) return undefined
+  const time = clock(ends.time)
+  return t`until ${time}`
+}
+
 export function CalendarPanel({ list: everything, day, hourNow, mode }: Props) {
   const list = { ...everything, events: everything.events.filter((event) => isOnDay(event, day)) }
   const names = new Map(list.calendars.map(({ id, name }) => [id, name]))
@@ -28,9 +36,9 @@ export function CalendarPanel({ list: everything, day, hourNow, mode }: Props) {
     return { '--c': fill, '--ce': edge }
   }
   return (
-    <aside className="cal" id="calendar" aria-label="Calendar">
+    <aside className="cal" id="calendar" aria-label={t`Calendar`}>
       <div className="inner" style={withVariables({ '--now': hourNow, '--start': start })}>
-        <h2>In the calendar</h2>
+        <h2><Trans>In the calendar</Trans></h2>
         <div className="hours" aria-hidden="true">
           {hours.map((hour) => (
             <span key={hour} style={withVariables({ '--h': hour })}>{`${String(hour).padStart(2, '0')}:00`}</span>
@@ -40,8 +48,8 @@ export function CalendarPanel({ list: everything, day, hourNow, mode }: Props) {
           <ul className="allday">
             {allDay.map((event, position) => (
               <li key={position} style={withVariables(tint(event.calendar))}>
-                <span>All day</span>
-                <span className="what">{event.is_private ? 'Busy' : (event.title ?? 'No title')}</span>
+                <span><Trans>All day</Trans></span>
+                <span className="what">{event.is_private ? t`Busy` : (event.title ?? t`No title`)}</span>
               </li>
             ))}
           </ul>
@@ -53,22 +61,21 @@ export function CalendarPanel({ list: everything, day, hourNow, mode }: Props) {
               className={heightOf(to - from)}
               style={withVariables({ '--from': from, '--to': to, '--lane': lane, '--lanes': lanes, ...tint(event.calendar) })}
             >
-              <span>{eventLabel(event.starts, event.ends, day).split(' to ')[0]}</span>
+              <span>{eventStart(event, day)}</span>
               <span>
-                <span className="what">{event.is_private ? 'Busy' : (event.title ?? 'No title')}</span>
+                <span className="what">{event.is_private ? t`Busy` : (event.title ?? t`No title`)}</span>
                 <span className="cname">
                   <br />
-                  {event.ends.date === day && event.ends.time != null && `until ${event.ends.time.slice(0, 5)}, `}
-                  {names.get(event.calendar)}
+                  {[untilWhen(event, day), names.get(event.calendar)].filter((part) => part !== undefined).join(', ')}
                 </span>
               </span>
             </li>
           ))}
         </ul>
-        {list.events.length === 0 && <p>No events today.</p>}
+        {list.events.length === 0 && <p><Trans>No events today.</Trans></p>}
         {troubled.map(({ id, name }) => (
           <p key={id} className="trouble">
-            {name} may be missing events, because it could not be read completely.
+            <Trans>{name} may be missing events, because it could not be read completely.</Trans>
           </p>
         ))}
         {hourNow >= start && <div className="nowline" />}

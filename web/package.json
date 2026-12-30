@@ -7,7 +7,8 @@
   "scripts": {
     "types": "openapi-typescript ../crates/server/openapi.json --root-types --root-types-no-schema-prefix -o src/api/schema.ts",
     "rules": "./build-rules.sh",
-    "made": "pnpm types && pnpm rules",
+    "words": "lingui extract --clean",
+    "made": "pnpm types && pnpm rules && pnpm words",
     "dev": "pnpm made && vite",
     "build": "pnpm made && tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && vite build",
     "preview": "vite preview",
@@ -19,6 +20,8 @@
   "dependencies": {
     "@dnd-kit/dom": "0.5.4",
     "@dnd-kit/react": "0.5.4",
+    "@lingui/core": "6.13.0",
+    "@lingui/react": "6.13.0",
     "idb": "8.0.4",
     "oauth4webapi": "3.8.9",
     "openapi-fetch": "0.17.0",
@@ -27,6 +30,10 @@
     "react-markdown": "10.1.0"
   },
   "devDependencies": {
+    "@lingui/cli": "6.13.0",
+    "@lingui/conf": "6.13.0",
+    "@lingui/format-po": "6.13.0",
+    "@lingui/vite-plugin": "6.13.0",
     "@playwright/test": "1.66.1",
     "@testing-library/react": "16.3.3",
     "@types/node": "^24.19.5",

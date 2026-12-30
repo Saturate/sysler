@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useState } from 'react'
 import type { Household, HouseholdState } from '../device/household'
 import { NOTHING_TO_SELECT } from '../parts/selection'
@@ -20,13 +22,13 @@ export function SearchScreen({ household, state, zone, submit, notices }: Props)
   const [text, setText] = useState('')
   const found = household.search(text)
   return (
-    <Page name="settings" title="Search" notices={notices}>
-      <h1>Search</h1>
+    <Page name="settings" title={t`Search`} notices={notices}>
+      <h1><Trans>Search</Trans></h1>
       <input
         type="search"
         className="add"
-        aria-label="Search all tasks"
-        placeholder="Search titles, notes, checklists and labels"
+        aria-label={t`Search all tasks`}
+        placeholder={t`Search titles, notes, checklists and labels`}
         autoComplete="off"
         autoFocus
         value={text}
@@ -53,7 +55,7 @@ export function SearchScreen({ household, state, zone, submit, notices }: Props)
 }
 
 function countOf(found: number): string {
-  if (found === 0) return 'Nothing found.'
-  if (found > SHOWN) return `The first ${SHOWN} of ${found} tasks. Add a word to narrow it down.`
-  return found === 1 ? '1 task' : `${found} tasks`
+  if (found === 0) return t`Nothing found.`
+  if (found > SHOWN) return t`The first ${SHOWN} of ${found} tasks. Add a word to narrow it down.`
+  return plural(found, { one: '# task', other: '# tasks' })
 }

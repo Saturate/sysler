@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { ReminderChannels } from './reminderChannels'
 
@@ -24,8 +25,13 @@ export function RemindersStopped({ reminders }: Props) {
   return (
     <div role="alert" className="notice">
       <p>
-        This device no longer gets reminders.
-        {hasFailed && ' That did not work now. Settings says more.'}
+        <Trans>This device no longer gets reminders.</Trans>
+        {hasFailed && (
+          <>
+            {' '}
+            <Trans>That did not work now. Settings says more.</Trans>
+          </>
+        )}
       </p>
       <button
         type="button"
@@ -34,7 +40,7 @@ export function RemindersStopped({ reminders }: Props) {
           choose(reminders.turnOnHere())
         }}
       >
-        Turn them on again
+        <Trans>Turn them on again</Trans>
       </button>
       <button
         type="button"
@@ -43,7 +49,7 @@ export function RemindersStopped({ reminders }: Props) {
           choose(reminders.turnOffHere())
         }}
       >
-        Leave them off
+        <Trans>Leave them off</Trans>
       </button>
     </div>
   )

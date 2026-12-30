@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Theme } from '../api/schema'
-import type { PersonalTheme } from '../device/exchange'
+import type { PersonalChoice } from '../device/exchange'
 import { THEMES, themeNamed } from './themes'
 
 export const MODES = ['device', 'light', 'dark'] as const
@@ -57,8 +57,9 @@ export function forgetLook(): void {
   tellListeners()
 }
 
-export const personalTheme: PersonalTheme = {
+export const personalTheme: PersonalChoice<Theme> = {
   unsent: () => themeNamed(localStorage.getItem(UNSENT)),
+  usual: () => undefined,
   settle(sent) {
     if (localStorage.getItem(UNSENT) === sent) localStorage.removeItem(UNSENT)
   },

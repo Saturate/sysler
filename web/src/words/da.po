@@ -1,0 +1,1526 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-30 06:40+0100\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: da\n"
+
+#: src/device/whatWasDone.ts
+msgid "“{title}”"
+msgstr "“{title}”"
+
+#. placeholder {0}: tasks.length
+#: src/parts/BulkBar.tsx
+msgid "{0, plural, one {# task selected} other {# tasks selected}}"
+msgstr "{0, plural, one {# opgave valgt} other {# opgaver valgt}}"
+
+#. placeholder {0}: choice.others
+#: src/screens/ReminderSettings.tsx
+msgid "{0, plural, one {On # other device} other {On # other devices}}"
+msgstr "{0, plural, one {På # anden enhed} other {På # andre enheder}}"
+
+#: src/device/DeviceStatus.tsx
+msgid "{changes, plural, one {# change} other {# changes}}"
+msgstr "{changes, plural, one {# ændring} other {# ændringer}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {# day before} other {# days before}}"
+msgstr "{count, plural, one {# dag før} other {# dage før}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {# hour before} other {# hours before}}"
+msgstr "{count, plural, one {# time før} other {# timer før}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {# minute before} other {# minutes before}}"
+msgstr "{count, plural, one {# minut før} other {# minutter før}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {Again every # day until it is done} other {Again every # days until it is done}}"
+msgstr "{count, plural, one {Igen hver dag, til den er færdig} other {Igen hver #. dag, til den er færdig}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {Again every # hour until it is done} other {Again every # hours until it is done}}"
+msgstr "{count, plural, one {Igen hver time, til den er færdig} other {Igen hver #. time, til den er færdig}}"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "{count, plural, one {Again every # minute until it is done} other {Again every # minutes until it is done}}"
+msgstr "{count, plural, one {Igen hvert minut, til den er færdig} other {Igen hvert #. minut, til den er færdig}}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "{count, plural, one {day} other {days}}"
+msgstr "{count, plural, one {dag} other {dage}}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "{count, plural, one {month} other {months}}"
+msgstr "{count, plural, one {måned} other {måneder}}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "{count, plural, one {week} other {weeks}}"
+msgstr "{count, plural, one {uge} other {uger}}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "{count, plural, one {year} other {years}}"
+msgstr "{count, plural, one {år} other {år}}"
+
+#: src/parts/dates.ts
+msgid "{day} at {time}"
+msgstr "{day} kl. {time}"
+
+#: src/parts/dates.ts
+msgid "{days, plural, one {# day late} other {# days late}}"
+msgstr "{days, plural, one {# dag over tid} other {# dage over tid}}"
+
+#: src/screens/TodayScreen.tsx
+msgid "{done} of {all} done"
+msgstr "{done} af {all} færdige"
+
+#: src/parts/describe.ts
+msgid "{every, plural, one {# day after it is done} other {# days after it is done}}"
+msgstr "{every, plural, one {# dag efter den er færdig} other {# dage efter den er færdig}}"
+
+#: src/parts/describe.ts
+msgid "{every, plural, one {# month after it is done} other {# months after it is done}}"
+msgstr "{every, plural, one {# måned efter den er færdig} other {# måneder efter den er færdig}}"
+
+#: src/parts/describe.ts
+msgid "{every, plural, one {# week after it is done} other {# weeks after it is done}}"
+msgstr "{every, plural, one {# uge efter den er færdig} other {# uger efter den er færdig}}"
+
+#: src/parts/describe.ts
+msgid "{every, plural, one {# year after it is done} other {# years after it is done}}"
+msgstr "{every, plural, one {# år efter den er færdig} other {# år efter den er færdig}}"
+
+#: src/screens/SearchScreen.tsx
+msgid "{found, plural, one {# task} other {# tasks}}"
+msgstr "{found, plural, one {# opgave} other {# opgaver}}"
+
+#: src/parts/dates.ts
+#: src/parts/period.ts
+msgid "{from} to {to}"
+msgstr "{from} til {to}"
+
+#: src/screens/CalendarPanel.tsx
+msgid "{name} may be missing events, because it could not be read completely."
+msgstr "{name} mangler måske begivenheder, for den kunne ikke læses helt."
+
+#: src/screens/SettingsScreen.tsx
+msgid "{name}, archived"
+msgstr "{name}, arkiveret"
+
+#: src/screens/ProjectScreen.tsx
+msgid "{name}, settings"
+msgstr "{name}, indstillinger"
+
+#: src/App.tsx
+msgid "{unsentAtSignOut, plural, one {# of your changes has not been sent. Signing out now loses it.} other {# of your changes have not been sent. Signing out now loses them.}}"
+msgstr "{unsentAtSignOut, plural, one {# af dine ændringer er ikke sendt. Den går tabt, hvis du logger ud nu.} other {# af dine ændringer er ikke sendt. De går tabt, hvis du logger ud nu.}}"
+
+#: src/device/DeviceStatus.tsx
+msgid "A change to “{title}” was not made: {reason}."
+msgstr "En ændring af “{title}” blev ikke gemt: {reason}."
+
+#: src/device/DeviceStatus.tsx
+msgid "A change was not made: {reason}."
+msgstr "En ændring blev ikke gemt: {reason}."
+
+#: src/screens/BoardScreen.tsx
+msgid "A project holds tasks that belong together, like home, work or a trip."
+msgstr "Et projekt samler opgaver, der hører sammen, som hjemmet, arbejdet eller en rejse."
+
+#: src/device/explain.ts
+msgid "a project needs at least one owner"
+msgstr "et projekt skal have mindst én ejer"
+
+#: src/device/explain.ts
+msgid "a reminder needs a due date"
+msgstr "en påmindelse kræver en frist"
+
+#: src/device/explain.ts
+msgid "a repeating task needs a due date"
+msgstr "en opgave, der gentages, kræver en frist"
+
+#: src/screens/ProjectScreen.tsx
+msgid "A task is done when it is in"
+msgstr "En opgave er færdig, når den ligger i"
+
+#: src/screens/ProjectScreen.tsx
+msgid "A task without a time counts as due at"
+msgstr "En opgave uden klokkeslæt har frist kl."
+
+#: src/screens/SettingsScreen.tsx
+msgid "Account"
+msgstr "Konto"
+
+#: src/parts/AddLine.tsx
+#: src/parts/QuickAdd.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "Add"
+msgstr "Tilføj"
+
+#: src/parts/BulkBar.tsx
+msgid "Add {name}"
+msgstr "Tilføj {name}"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Add a CalDAV account in {name} with these three. The password is shown only now."
+msgstr "Tilføj en CalDAV-konto i {name} med disse tre. Adgangskoden vises kun nu."
+
+#: src/parts/QuickAdd.tsx
+msgid "Add a task"
+msgstr "Tilføj en opgave"
+
+#. placeholder {0}: lane.name
+#: src/screens/BoardScreen.tsx
+msgid "Add a task to {0}"
+msgstr "Tilføj en opgave til {0}"
+
+#: src/screens/MonthScreen.tsx
+msgid "Add a task to {dayName}"
+msgstr "Tilføj en opgave til {dayName}"
+
+#: src/screens/WeekScreen.tsx
+msgid "Add a task to {name}"
+msgstr "Tilføj en opgave til {name}"
+
+#: src/parts/QuickAdd.tsx
+msgid "Add a task, like “call Mum friday at 18”"
+msgstr "Tilføj en opgave, f.eks. “ring til mor fredag kl 18”"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Add somebody"
+msgstr "Tilføj en person"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Add the calendar"
+msgstr "Tilføj kalenderen"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Add to the checklist"
+msgstr "Tilføj til tjeklisten"
+
+#: src/device/whatWasDone.ts
+msgid "Added “{title}”"
+msgstr "Tilføjede “{title}”"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Adding"
+msgstr "Tilføjer"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Address"
+msgstr "Adresse"
+
+#: src/screens/task/WhenFields.tsx
+msgid "After"
+msgstr "Efter"
+
+#: src/parts/dates.ts
+#: src/screens/CalendarPanel.tsx
+msgid "All day"
+msgstr "Hele dagen"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Archive this project"
+msgstr "Arkivér projektet"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Back to Today"
+msgstr "Tilbage til I dag"
+
+#: src/screens/BoardScreen.tsx
+#: src/screens/Shell.tsx
+msgid "Boards"
+msgstr "Tavler"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Bring it back"
+msgstr "Hent det frem igen"
+
+#: src/screens/CalendarPanel.tsx
+#: src/screens/MonthScreen.tsx
+#: src/screens/TodayScreen.tsx
+#: src/screens/WeekScreen.tsx
+msgid "Busy"
+msgstr "Optaget"
+
+#: src/screens/CalendarPanel.tsx
+msgid "Calendar"
+msgstr "Kalender"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Calendar apps"
+msgstr "Kalenderapps"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Calendar apps can only be changed with a connection."
+msgstr "Kalenderapps kan kun ændres, når du er online."
+
+#: src/screens/CalendarSettings.tsx
+msgid "Calendars"
+msgstr "Kalendere"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Can change everything"
+msgstr "Kan ændre alt"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Can change tasks"
+msgstr "Kan ændre opgaver"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Can look"
+msgstr "Kan se"
+
+#: src/parts/BulkBar.tsx
+#: src/screens/task/NotesField.tsx
+#: src/screens/task/WhenFields.tsx
+msgid "Cancel"
+msgstr "Annuller"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Change “{text}”"
+msgstr "Ret “{text}”"
+
+#: src/parts/BulkBar.tsx
+msgid "Change label"
+msgstr "Skift etiket"
+
+#: src/parts/BulkBar.tsx
+msgid "Change the selected tasks"
+msgstr "Ret de valgte opgaver"
+
+#: src/device/whatWasDone.ts
+msgid "Changed {task}"
+msgstr "Ændrede {task}"
+
+#: src/App.tsx
+msgid "Changes not sent"
+msgstr "Ændringer, der ikke er sendt"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Checklist"
+msgstr "Tjekliste"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Columns"
+msgstr "Kolonner"
+
+#: src/screens/task/NotesField.tsx
+msgid "Combine them"
+msgstr "Saml dem"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Connect {name}"
+msgstr "Forbind {name}"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Copied"
+msgstr "Kopieret"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Copy"
+msgstr "Kopiér"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Copy: {label}"
+msgstr "Kopiér: {label}"
+
+#: src/screens/BoardScreen.tsx
+msgid "Create a project"
+msgstr "Opret et projekt"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Dark"
+msgstr "Mørkt"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Does not repeat"
+msgstr "Gentages ikke"
+
+#: src/screens/NewProjectScreen.tsx
+msgid "Doing"
+msgstr "I gang"
+
+#: src/parts/BulkBar.tsx
+#: src/screens/NewProjectScreen.tsx
+msgid "Done"
+msgstr "Færdig"
+
+#: src/device/whatWasDone.ts
+msgid "Done: {task}"
+msgstr "Færdig: {task}"
+
+#. placeholder {0}: task.title
+#: src/parts/MovableTask.tsx
+msgid "Drag {0}"
+msgstr "Træk {0}"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Drag {text}"
+msgstr "Træk {text}"
+
+#: src/screens/MonthScreen.tsx
+msgid "Drag {title}"
+msgstr "Træk {title}"
+
+#: src/screens/BoardScreen.tsx
+msgid "Drag the column {name}"
+msgstr "Træk kolonnen {name}"
+
+#: src/parts/dragging.tsx
+msgid "Dropped on {place}."
+msgstr "Lagt på {place}."
+
+#: src/screens/task/WhenFields.tsx
+msgid "Due"
+msgstr "Frist"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Due date"
+msgstr "Dato for frist"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Due time"
+msgstr "Klokkeslæt for frist"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Earlier"
+msgstr "Tidligere"
+
+#: src/screens/task/NotesField.tsx
+msgid "Edit the note"
+msgstr "Ret noten"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every"
+msgstr "Interval"
+
+#: src/parts/describe.ts
+msgid "every {days}"
+msgstr "hver {days}"
+
+#: src/parts/describe.ts
+msgid "every {every} days"
+msgstr "hver {every}. dag"
+
+#: src/parts/describe.ts
+msgid "every {every} months on day {day}"
+msgstr "hver {every}. måned den {day}."
+
+#: src/parts/describe.ts
+msgid "every {every} months on the last day"
+msgstr "den sidste dag i hver {every}. måned"
+
+#: src/parts/describe.ts
+msgid "every {every} weeks on {days}"
+msgstr "{days} hver {every}. uge"
+
+#: src/parts/describe.ts
+msgid "every {every} years on {date}"
+msgstr "hvert {every}. år den {date}"
+
+#: src/parts/describe.ts
+msgid "every day"
+msgstr "hver dag"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every day"
+msgstr "Hver dag"
+
+#: src/parts/describe.ts
+msgid "every month on day {day}"
+msgstr "hver måned den {day}."
+
+#: src/parts/describe.ts
+msgid "every month on the last day"
+msgstr "den sidste dag i hver måned"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every month, on the last day"
+msgstr "Hver måned på den sidste dag"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every month, on this date"
+msgstr "Hver måned på denne dato"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every week"
+msgstr "Hver uge"
+
+#: src/parts/describe.ts
+msgid "every year on {date}"
+msgstr "hvert år den {date}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Every year, on this date"
+msgstr "Hvert år på denne dato"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Everyone in the project"
+msgstr "Alle i projektet"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Everyone sees it"
+msgstr "Alle kan se den"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Everyone who uses Sysler here sees its events"
+msgstr "Alle, der bruger Sysler her, kan se begivenhederne"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Fastmail"
+msgstr "Fastmail"
+
+#: src/parts/TaskRow.tsx
+msgid "for {names}"
+msgstr "til {names}"
+
+#: src/parts/dates.ts
+msgid "From {from}"
+msgstr "Fra {from}"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "High"
+msgstr "Høj"
+
+#: src/parts/QuickAdd.tsx
+msgid "high priority"
+msgstr "høj prioritet"
+
+#: src/screens/task/WhenFields.tsx
+msgid "How it repeats"
+msgstr "Sådan gentages den"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "I have added it"
+msgstr "Jeg har tilføjet den"
+
+#: src/parts/TaskRow.tsx
+msgid "Important"
+msgstr "Vigtig"
+
+#: src/screens/ReminderSettings.tsx
+msgid "In ntfy, subscribe to the topic <0>{topic}</0> on the server <1>{server}</1>. Anyone who knows the topic can read your reminders, so keep it to yourself."
+msgstr "Abonnér i ntfy på emnet <0>{topic}</0> på serveren <1>{server}</1>. Alle, der kender emnet, kan læse dine påmindelser, så hold det for dig selv."
+
+#: src/screens/CalendarPanel.tsx
+msgid "In the calendar"
+msgstr "I kalenderen"
+
+#: src/screens/ReminderSettings.tsx
+msgid "In the ntfy app"
+msgstr "I ntfy-appen"
+
+#: src/device/explain.ts
+msgid "it is no longer there, or you can no longer see it"
+msgstr "den findes ikke længere, eller du kan ikke længere se den"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "It was removed, or it is in a project you cannot see."
+msgstr "Den er fjernet, eller den ligger i et projekt, du ikke kan se."
+
+#: src/screens/BoardScreen.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "It was removed, or it is not shared with you."
+msgstr "Det er fjernet, eller det er ikke delt med dig."
+
+#: src/screens/task/NotesField.tsx
+msgid "Keep only version {number}"
+msgstr "Behold kun version {number}"
+
+#: src/parts/QuickAdd.tsx
+msgid "label {knownNames}"
+msgstr "etiket {knownNames}"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Labels"
+msgstr "Etiketter"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Language"
+msgstr "Sprog"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Last used {date}"
+msgstr "Sidst brugt {date}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Later"
+msgstr "Senere"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Leave"
+msgstr "Forlad"
+
+#: src/device/RemindersStopped.tsx
+msgid "Leave them off"
+msgstr "Lad dem være slået fra"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Leave this project? An owner has to add you again."
+msgstr "Forlad projektet? En ejer skal tilføje dig, hvis du vil med igen."
+
+#: src/screens/SettingsScreen.tsx
+msgid "Light"
+msgstr "Lyst"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Light or dark"
+msgstr "Lyst eller mørkt"
+
+#: src/screens/TodayScreen.tsx
+msgid "Loading your tasks"
+msgstr "Henter dine opgaver"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Low"
+msgstr "Lav"
+
+#: src/parts/QuickAdd.tsx
+msgid "low priority"
+msgstr "lav prioritet"
+
+#: src/screens/Shell.tsx
+msgid "Main"
+msgstr "Hovedmenu"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Make a password"
+msgstr "Lav en adgangskode"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Making it"
+msgstr "Laver den"
+
+#: src/parts/Turner.tsx
+#: src/screens/Shell.tsx
+msgid "Month"
+msgstr "Måned"
+
+#. placeholder {0}: task.title
+#: src/parts/MovableTask.tsx
+msgid "Move {0} to"
+msgstr "Flyt {0} til"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Move {name} earlier"
+msgstr "Flyt {name} tidligere"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Move {name} later"
+msgstr "Flyt {name} senere"
+
+#: src/parts/MovableTask.tsx
+msgid "Move to"
+msgstr "Flyt til"
+
+#: src/parts/BulkBar.tsx
+msgid "Move to column"
+msgstr "Flyt til kolonne"
+
+#: src/parts/BulkBar.tsx
+msgid "Move to project"
+msgstr "Flyt til projekt"
+
+#: src/parts/BulkBar.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Move to the trash"
+msgstr "Læg i papirkurven"
+
+#: src/parts/BulkBar.tsx
+msgid "Move to this date"
+msgstr "Flyt til datoen"
+
+#: src/device/whatWasDone.ts
+msgid "Moved {task} to the trash"
+msgstr "Lagde {task} i papirkurven"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Name"
+msgstr "Navn"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Name of the column {name}"
+msgstr "Navn på kolonnen {name}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Name of the label {name}"
+msgstr "Navn på etiketten {name}"
+
+#: src/screens/NewProjectScreen.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "Name of the project"
+msgstr "Projektets navn"
+
+#: src/screens/ProjectScreen.tsx
+msgid "New column"
+msgstr "Ny kolonne"
+
+#: src/parts/BulkBar.tsx
+msgid "New date for the selected tasks"
+msgstr "Ny dato for de valgte opgaver"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "New label"
+msgstr "Ny etiket"
+
+#: src/parts/QuickAdd.tsx
+msgid "new label {newNames}"
+msgstr "ny etiket {newNames}"
+
+#: src/screens/BoardScreen.tsx
+#: src/screens/NewProjectScreen.tsx
+#: src/screens/Shell.tsx
+msgid "New project"
+msgstr "Nyt projekt"
+
+#: src/parts/Turner.tsx
+msgid "Next month"
+msgstr "Næste måned"
+
+#: src/parts/Turner.tsx
+msgid "Next week"
+msgstr "Næste uge"
+
+#: src/parts/Confirm.tsx
+msgid "No"
+msgstr "Nej"
+
+#: src/screens/ProjectScreen.tsx
+msgid "No column does that"
+msgstr "Ingen kolonne"
+
+#: src/screens/CalendarPanel.tsx
+msgid "No events today."
+msgstr "Ingen begivenheder i dag."
+
+#: src/screens/BoardScreen.tsx
+msgid "No projects yet"
+msgstr "Ingen projekter endnu"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "No reminder"
+msgstr "Ingen påmindelse"
+
+#: src/screens/ReminderSettings.tsx
+msgid "No reminders reach you now. Turn on at least one of these."
+msgstr "Du får ingen påmindelser lige nu. Slå mindst én af disse til."
+
+#: src/screens/CalendarPanel.tsx
+#: src/screens/MonthScreen.tsx
+#: src/screens/TodayScreen.tsx
+#: src/screens/WeekScreen.tsx
+msgid "No title"
+msgstr "Uden titel"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Nobody"
+msgstr "Ingen"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Normal"
+msgstr "Normal"
+
+#: src/device/whatWasDone.ts
+msgid "Not done: {task}"
+msgstr "Ikke færdig: {task}"
+
+#: src/screens/placing.ts
+msgid "Not in a column"
+msgstr "Uden for kolonnerne"
+
+#: src/parts/dragging.tsx
+msgid "Not moved."
+msgstr "Ikke flyttet."
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Not used yet"
+msgstr "Ikke brugt endnu"
+
+#: src/screens/task/NotesField.tsx
+msgid "Notes"
+msgstr "Noter"
+
+#: src/parts/dragging.tsx
+msgid "nothing"
+msgstr "ingenting"
+
+#: src/screens/SearchScreen.tsx
+msgid "Nothing found."
+msgstr "Intet fundet."
+
+#: src/screens/TodayScreen.tsx
+msgid "Nothing is due today."
+msgstr "Der er ingen opgaver i dag."
+
+#: src/screens/TodayScreen.tsx
+msgid "Nothing is saved on this device yet."
+msgstr "Der er ikke gemt noget på enheden endnu."
+
+#: src/screens/MonthScreen.tsx
+msgid "Nothing on this day."
+msgstr "Ingenting denne dag."
+
+#: src/screens/ReminderSettings.tsx
+msgid "Notifications from Sysler are blocked in this browser. Allow them in the browser’s settings for this site."
+msgstr "Notifikationer fra Sysler er blokeret i browseren. Tillad dem i browserens indstillinger for siden."
+
+#: src/device/DeviceStatus.tsx
+msgid "Offline. {changes} not sent yet."
+msgstr "Offline. {changes} ikke sendt endnu."
+
+#: src/device/DeviceStatus.tsx
+msgid "Offline. This is what was last saved here."
+msgstr "Offline. Du ser det, der sidst blev gemt her."
+
+#: src/screens/ReminderSettings.tsx
+msgid "On an iPhone or iPad, reminders work once Sysler is on the home screen. In Safari, tap Share and then Add to Home Screen. Open Sysler from there, sign in, and turn reminders on."
+msgstr "På iPhone og iPad virker påmindelser først, når Sysler ligger på hjemmeskærmen. Tryk på Del i Safari og derefter Føj til hjemmeskærm. Åbn Sysler derfra, log ind, og slå påmindelser til."
+
+#: src/screens/ReminderSettings.tsx
+msgid "On this device"
+msgstr "På denne enhed"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Only an owner can change the name, people and reminders."
+msgstr "Kun en ejer kan ændre navn, personer og påmindelser."
+
+#: src/screens/task/WhenFields.tsx
+msgid "Only this one"
+msgstr "Kun denne"
+
+#: src/screens/NewProjectScreen.tsx
+msgid "Only you can see it until you add somebody. You can change its columns, labels and people next."
+msgstr "Kun du kan se det, indtil du tilføjer nogen. Bagefter kan du ændre kolonner, etiketter og personer."
+
+#: src/screens/ProjectScreen.tsx
+msgid "Open the board"
+msgstr "Åbn tavlen"
+
+#: src/parts/Turner.tsx
+msgid "Other days"
+msgstr "Andre dage"
+
+#: src/parts/dragging.tsx
+msgid "Over {place}."
+msgstr "Over {place}."
+
+#: src/screens/TodayScreen.tsx
+msgid "Overdue"
+msgstr "Over tid"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Password"
+msgstr "Adgangskode"
+
+#: src/screens/ProjectScreen.tsx
+msgid "People"
+msgstr "Personer"
+
+#: src/screens/task/ReminderFields.tsx
+#: src/screens/task/WhenFields.tsx
+msgid "Pick a due date first."
+msgstr "Vælg en frist først."
+
+#: src/parts/dragging.tsx
+msgid "Picked up {name}."
+msgstr "Løftede {name}."
+
+#: src/parts/dragging.tsx
+msgid "Press space to pick it up, move it with the arrow keys, press space to drop it, or escape to cancel."
+msgstr "Tryk på mellemrum for at løfte den, flyt den med piletasterne, og tryk på mellemrum for at lægge den eller escape for at fortryde."
+
+#: src/parts/Turner.tsx
+msgid "Previous month"
+msgstr "Forrige måned"
+
+#: src/parts/Turner.tsx
+msgid "Previous week"
+msgstr "Forrige uge"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Priority"
+msgstr "Prioritet"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Private link, ending in .ics"
+msgstr "Privat link, der ender på .ics"
+
+#: src/parts/QuickAdd.tsx
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Project"
+msgstr "Projekt"
+
+#: src/screens/BoardScreen.tsx
+msgid "Project settings"
+msgstr "Projektets indstillinger"
+
+#: src/screens/BoardScreen.tsx
+msgid "Projects"
+msgstr "Projekter"
+
+#: src/screens/TrashScreen.tsx
+msgid "Put back"
+msgstr "Gendan"
+
+#. placeholder {0}: task.title
+#: src/screens/TrashScreen.tsx
+msgid "Put back {0}"
+msgstr "Gendan {0}"
+
+#: src/device/whatWasDone.ts
+msgid "Put back {task}"
+msgstr "Gendannede {task}"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Put it back"
+msgstr "Gendan den"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Remind again"
+msgstr "Mind igen"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Remind at {time} that day"
+msgstr "Mind mig om det kl. {time} den dag"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Remind once"
+msgstr "Mind én gang"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Remind when it is due"
+msgstr "Mind mig om det til tiden"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "Reminder"
+msgstr "Påmindelse"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/ReminderSettings.tsx
+msgid "Reminders"
+msgstr "Påmindelser"
+
+#: src/screens/ReminderSettings.tsx
+msgid "Reminders stay off here, because notifications were not allowed."
+msgstr "Påmindelser er stadig slået fra her, fordi notifikationer ikke blev tilladt."
+
+#: src/screens/CalendarAppSettings.tsx
+#: src/screens/CalendarSettings.tsx
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Remove"
+msgstr "Fjern"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Remove “{text}”"
+msgstr "Fjern “{text}”"
+
+#: src/parts/BulkBar.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "Remove {name}"
+msgstr "Fjern {name}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove {name} from every task?"
+msgstr "Fjern {name} fra alle opgaver?"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove {name} from this project?"
+msgstr "Fjern {name} fra projektet?"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Remove {name}? It stops showing your tasks."
+msgstr "Fjern {name}? Den holder op med at vise dine opgaver."
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove {name}? Its tasks are kept, outside any column."
+msgstr "Fjern {name}? Opgaverne bliver, men uden for kolonnerne."
+
+#: src/screens/CalendarSettings.tsx
+msgid "Remove {name}? You need its link to add it again."
+msgstr "Fjern {name}? Du skal bruge linket, hvis du vil tilføje den igen."
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Remove the app {name}"
+msgstr "Fjern appen {name}"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Remove the calendar {name}"
+msgstr "Fjern kalenderen {name}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove the column {name}"
+msgstr "Fjern kolonnen {name}"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Remove the label {name}"
+msgstr "Fjern etiketten {name}"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Repeat"
+msgstr "Gentagelse"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Same as this device"
+msgstr "Som på enheden"
+
+#: src/screens/task/NotesField.tsx
+#: src/screens/task/WhenFields.tsx
+msgid "Save"
+msgstr "Gem"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Save the new date"
+msgstr "Gem den nye dato"
+
+#: src/screens/SearchScreen.tsx
+#: src/screens/Shell.tsx
+msgid "Search"
+msgstr "Søg"
+
+#: src/screens/SearchScreen.tsx
+msgid "Search all tasks"
+msgstr "Søg i alle opgaver"
+
+#: src/screens/SearchScreen.tsx
+msgid "Search titles, notes, checklists and labels"
+msgstr "Søg i titler, noter, tjeklister og etiketter"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "See tasks with a date in Fastmail, Apple Calendar or another app that supports CalDAV. Each project is a calendar. The app can show your tasks, but not change them."
+msgstr "Se opgaver med en dato i Fastmail, Apple Kalender eller en anden app, der understøtter CalDAV. Hvert projekt er en kalender. Appen kan vise dine opgaver, men ikke ændre dem."
+
+#: src/parts/TaskRow.tsx
+msgid "Select {title}"
+msgstr "Vælg {title}"
+
+#: src/parts/BulkBar.tsx
+msgid "Select several"
+msgstr "Vælg flere"
+
+#: src/screens/SettingsScreen.tsx
+#: src/screens/Shell.tsx
+msgid "Settings"
+msgstr "Indstillinger"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Share {name} with everyone"
+msgstr "Del {name} med alle"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Shared by {owner}"
+msgstr "Delt af {owner}"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Shared by somebody else"
+msgstr "Delt af en anden"
+
+#: src/screens/BoardScreen.tsx
+msgid "Show all {count} that are done"
+msgstr "Vis alle {count} færdige"
+
+#: src/screens/StartScreen.tsx
+msgid "Sign in"
+msgstr "Log ind"
+
+#: src/device/DeviceStatus.tsx
+msgid "Sign in again"
+msgstr "Log ind igen"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Sign out"
+msgstr "Log ud"
+
+#: src/App.tsx
+msgid "Sign out and lose them"
+msgstr "Log ud og mist dem"
+
+#: src/screens/StartScreen.tsx
+msgid "Signing out"
+msgstr "Logger ud"
+
+#: src/App.tsx
+msgid "Some data could not be removed from this device. Clear this site’s data in the browser settings."
+msgstr "Nogle data kunne ikke fjernes fra enheden. Ryd sidens data i browserens indstillinger."
+
+#: src/screens/task/WhenFields.tsx
+msgid "Some time after it is done"
+msgstr "Et stykke tid efter den er færdig"
+
+#: src/device/explain.ts
+msgid "somebody changed it in the meantime"
+msgstr "nogen har ændret den i mellemtiden"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Somebody new has to sign in to Sysler once. Then you can add them here."
+msgstr "En ny person skal logge ind på Sysler én gang. Så kan du tilføje personen her."
+
+#: src/parts/TaskRow.tsx
+msgid "someone"
+msgstr "en anden"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "Someone"
+msgstr "En anden"
+
+#: src/App.tsx
+msgid "Stay signed in"
+msgstr "Bliv logget ind"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Sysler makes a password that works for this app only. You can remove it at any time."
+msgstr "Sysler laver en adgangskode, der kun virker til denne app. Du kan altid fjerne den."
+
+#: src/screens/CalendarSettings.tsx
+msgid "Sysler shows events from your calendars. It never changes them."
+msgstr "Sysler viser begivenheder fra dine kalendere. De bliver aldrig ændret."
+
+#: src/device/DeviceStatus.tsx
+msgid "Sysler was not allowed to do this. Sign in again and allow sysler:read and sysler:write."
+msgstr "Sysler fik ikke lov til det. Log ind igen, og tillad sysler:read og sysler:write."
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Task"
+msgstr "Opgave"
+
+#: src/screens/placing.ts
+msgid "Tasks"
+msgstr "Opgaver"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Tasks and projects"
+msgstr "Opgaver og projekter"
+
+#: src/screens/TodayScreen.tsx
+msgid "Tasks live in projects. <0>Create a project</0>"
+msgstr "Opgaver ligger i projekter. <0>Opret et projekt</0>"
+
+#: src/screens/TrashScreen.tsx
+msgid "Tasks stay here for 30 days."
+msgstr "Opgaver bliver her i 30 dage."
+
+#: src/screens/task/NotesField.tsx
+msgid "Text of the note"
+msgstr "Notens tekst"
+
+#: src/device/RemindersStopped.tsx
+msgid "That did not work now. Settings says more."
+msgstr "Det lykkedes ikke. Se mere under Indstillinger."
+
+#: src/screens/reasonOf.ts
+msgid "That needs a connection. Try again when you are online."
+msgstr "Det kræver forbindelse. Prøv igen, når du er online."
+
+#: src/device/explain.ts
+msgid "that person has never signed in"
+msgstr "personen har aldrig været logget ind"
+
+#: src/device/explain.ts
+msgid "that person is not in the project"
+msgstr "personen er ikke med i projektet"
+
+#: src/screens/reasonOf.ts
+#: src/screens/SignedIn.tsx
+msgid "That was not done: {reason}."
+msgstr "Det blev ikke gjort: {reason}."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar answers too slowly."
+msgstr "Kalenderen svarer for langsomt."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar asks for a sign-in. Use its secret or shared link."
+msgstr "Kalenderen beder om login. Brug dens hemmelige eller delte link."
+
+#: src/screens/MonthScreen.tsx
+#: src/screens/TodayScreen.tsx
+#: src/screens/WeekScreen.tsx
+msgid "The calendar could not be read just now."
+msgstr "Kalenderen kunne ikke læses lige nu."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar does not answer."
+msgstr "Kalenderen svarer ikke."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar has trouble of its own. Sysler keeps trying."
+msgstr "Kalenderen har selv problemer. Sysler prøver igen."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar is too large."
+msgstr "Kalenderen er for stor."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The calendar no longer accepts this link."
+msgstr "Kalenderen godtager ikke længere linket."
+
+#: src/device/explain.ts
+msgid "the date is too far away"
+msgstr "datoen er for langt væk"
+
+#: src/screens/MonthScreen.tsx
+msgid "The day you picked"
+msgstr "Den valgte dag"
+
+#: src/screens/SearchScreen.tsx
+msgid "The first {SHOWN} of {found} tasks. Add a word to narrow it down."
+msgstr "De første {SHOWN} af {found} opgaver. Skriv et ord mere for at finde færre."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The link does not lead to a calendar."
+msgstr "Linket fører ikke til en kalender."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The link leads around in circles."
+msgstr "Linket kører i ring."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The link leads to an address Sysler does not open."
+msgstr "Linket fører til en adresse, Sysler ikke åbner."
+
+#: src/screens/CalendarSettings.tsx
+msgid "The link must start with https:// or webcal://."
+msgstr "Linket skal begynde med https:// eller webcal://."
+
+#: src/parts/dragging.tsx
+msgid "the page"
+msgstr "siden"
+
+#: src/parts/dragging.tsx
+msgid "the place after {name}"
+msgstr "pladsen efter {name}"
+
+#: src/parts/dragging.tsx
+msgid "the place after this task"
+msgstr "pladsen efter denne opgave"
+
+#: src/parts/dragging.tsx
+msgid "the place before {name}"
+msgstr "pladsen før {name}"
+
+#: src/parts/dragging.tsx
+msgid "the place before this task"
+msgstr "pladsen før denne opgave"
+
+#: src/screens/CalendarSettings.tsx
+msgid "The saved link can no longer be read. Paste it again."
+msgstr "Det gemte link kan ikke læses længere. Indsæt det igen."
+
+#: src/api/client.ts
+msgid "the server answered {status}"
+msgstr "serveren svarede {status}"
+
+#: src/device/appPasswords.ts
+#: src/device/calendarLinks.ts
+#: src/device/reminderChannels.ts
+msgid "the server did not answer"
+msgstr "serveren svarede ikke"
+
+#: src/device/explain.ts
+msgid "the server did not understand it"
+msgstr "serveren forstod det ikke"
+
+#: src/main.tsx
+msgid "The sign-in did not finish. Try again."
+msgstr "Login blev ikke færdigt. Prøv igen."
+
+#: src/App.tsx
+msgid "The sign-in page could not be reached. Check your connection and try again."
+msgstr "Der er ikke forbindelse til login-siden. Tjek din forbindelse, og prøv igen."
+
+#: src/device/whatWasDone.ts
+#: src/parts/dragging.tsx
+msgid "the task"
+msgstr "opgaven"
+
+#: src/device/explain.ts
+msgid "the task is already done"
+msgstr "opgaven er allerede færdig"
+
+#: src/device/explain.ts
+msgid "the task is in the trash"
+msgstr "opgaven ligger i papirkurven"
+
+#: src/screens/TrashScreen.tsx
+msgid "The trash is empty."
+msgstr "Papirkurven er tom."
+
+#: src/screens/MonthScreen.tsx
+msgid "The week from {name}"
+msgstr "Ugen fra {name}"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Theme"
+msgstr "Tema"
+
+#: src/screens/ProjectScreen.tsx
+msgid "There are no labels."
+msgstr "Der er ingen etiketter."
+
+#: src/screens/BoardScreen.tsx
+msgid "There is no room left between those cards. Move one of them first."
+msgstr "Der er ikke plads mellem de kort. Flyt et af dem først."
+
+#: src/device/explain.ts
+msgid "there is nothing left to undo"
+msgstr "der er ikke mere at fortryde"
+
+#: src/screens/task/WhenFields.tsx
+msgid "This and all later ones"
+msgstr "Denne og alle senere"
+
+#: src/screens/ReminderSettings.tsx
+msgid "This browser cannot show reminders from Sysler."
+msgstr "Browseren kan ikke vise påmindelser fra Sysler."
+
+#: src/screens/ReminderSettings.tsx
+msgid "This browser could not reach its notification service. Try again later."
+msgstr "Browseren fik ikke fat i sin notifikationstjeneste. Prøv igen senere."
+
+#: src/screens/SignedIn.tsx
+msgid "This device could not save the change. Check that it has free space."
+msgstr "Enheden kunne ikke gemme ændringen. Tjek, at der er ledig plads."
+
+#: src/device/DeviceStatus.tsx
+msgid "This device could not save what the server sent. Check that it has free space."
+msgstr "Enheden kunne ikke gemme det, serveren sendte. Tjek, at der er ledig plads."
+
+#: src/device/RemindersStopped.tsx
+msgid "This device no longer gets reminders."
+msgstr "Enheden får ikke længere påmindelser."
+
+#: src/screens/SettingsScreen.tsx
+msgid "This is what people you share a project with see. Click the name to change it."
+msgstr "Det er det navn, dem du deler projekter med, ser. Klik på navnet for at ændre det."
+
+#: src/screens/task/NotesField.tsx
+msgid "This note was changed in {count} places at the same time. Nothing is lost: here is each version."
+msgstr "Noten blev ændret {count} steder på samme tid. Intet er gået tabt: her er hver version."
+
+#: src/screens/ProjectScreen.tsx
+msgid "This project is archived. Its tasks are kept."
+msgstr "Projektet er arkiveret. Opgaverne er gemt."
+
+#: src/screens/BoardScreen.tsx
+#: src/screens/ProjectScreen.tsx
+msgid "This project is not here"
+msgstr "Projektet er her ikke"
+
+#: src/screens/ReminderSettings.tsx
+msgid "This server does not send reminders yet. Whoever runs it has to turn them on."
+msgstr "Serveren sender ikke påmindelser endnu. Den, der driver den, skal slå dem til."
+
+#: src/screens/task/TaskScreen.tsx
+msgid "This task is in the trash"
+msgstr "Opgaven ligger i papirkurven"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "This task is not here"
+msgstr "Opgaven er her ikke"
+
+#: src/screens/task/NotesField.tsx
+msgid "This version is empty."
+msgstr "Denne version er tom."
+
+#: src/parts/period.ts
+msgid "This week"
+msgstr "Denne uge"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Title"
+msgstr "Titel"
+
+#: src/screens/NewProjectScreen.tsx
+msgid "To do"
+msgstr "Skal gøres"
+
+#: src/parts/dates.ts
+msgid "today"
+msgstr "i dag"
+
+#: src/parts/Turner.tsx
+#: src/screens/Shell.tsx
+#: src/screens/TodayScreen.tsx
+#: src/screens/WeekScreen.tsx
+msgid "Today"
+msgstr "I dag"
+
+#: src/parts/dates.ts
+msgid "tomorrow"
+msgstr "i morgen"
+
+#: src/screens/WeekScreen.tsx
+msgid "Tomorrow"
+msgstr "I morgen"
+
+#: src/screens/SettingsScreen.tsx
+#: src/screens/TrashScreen.tsx
+msgid "Trash"
+msgstr "Papirkurv"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Treat the link like a password. Sysler encrypts it, never shows it again and does not keep it on this device."
+msgstr "Behandl linket som en adgangskode. Sysler krypterer det, viser det aldrig igen og gemmer det ikke på enheden."
+
+#: src/screens/ReminderSettings.tsx
+msgid "Turn off"
+msgstr "Slå fra"
+
+#: src/screens/ReminderSettings.tsx
+msgid "Turn off reminders on other devices"
+msgstr "Slå påmindelser fra på andre enheder"
+
+#: src/screens/ReminderSettings.tsx
+msgid "Turn reminders off on every other device?"
+msgstr "Slå påmindelser fra på alle andre enheder?"
+
+#: src/device/RemindersStopped.tsx
+msgid "Turn them on again"
+msgstr "Slå dem til igen"
+
+#: src/screens/SignedIn.tsx
+msgid "Undo"
+msgstr "Fortryd"
+
+#: src/screens/task/WhenFields.tsx
+msgid "Unit"
+msgstr "Enhed"
+
+#: src/screens/CalendarPanel.tsx
+msgid "until {time}"
+msgstr "til {time}"
+
+#: src/parts/dates.ts
+msgid "Until {to}"
+msgstr "Til {to}"
+
+#: src/parts/QuickAdd.tsx
+msgid "Use the text as written"
+msgstr "Brug teksten, som den er skrevet"
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Username"
+msgstr "Brugernavn"
+
+#: src/screens/task/NotesField.tsx
+msgid "Version {number}"
+msgstr "Version {number}"
+
+#: src/parts/Turner.tsx
+#: src/screens/Shell.tsx
+msgid "Week"
+msgstr "Uge"
+
+#: src/screens/ProjectScreen.tsx
+msgid "What {name} can do"
+msgstr "Hvad {name} kan"
+
+#: src/screens/StartScreen.tsx
+msgid "What needs doing, when, and who is on it."
+msgstr "Hvad der skal gøres, hvornår, og hvem der gør det."
+
+#: src/screens/ProjectScreen.tsx
+msgid "What they can do"
+msgstr "Hvad personen kan"
+
+#: src/screens/ProjectScreen.tsx
+msgid "What you can do"
+msgstr "Hvad du kan"
+
+#: src/screens/ProjectScreen.tsx
+msgid "When nobody is chosen for a task, remind"
+msgstr "Når ingen er valgt til en opgave, så mind"
+
+#: src/screens/task/ReminderFields.tsx
+msgid "When to remind"
+msgstr "Hvornår du bliver mindet om det"
+
+#: src/screens/ReminderSettings.tsx
+msgid "Where your reminders go can only be changed with a connection."
+msgstr "Du kan kun ændre, hvor dine påmindelser sendes hen, når du er online."
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Which app"
+msgstr "Hvilken app"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Who does it"
+msgstr "Hvem gør det"
+
+#: src/screens/ProjectScreen.tsx
+msgid "Whoever set the reminder"
+msgstr "Den, der satte påmindelsen"
+
+#: src/screens/task/NotesField.tsx
+msgid "Write a note"
+msgstr "Skriv en note"
+
+#: src/parts/Confirm.tsx
+msgid "Yes, {answer}"
+msgstr "Ja, {answer}"
+
+#: src/parts/TaskRow.tsx
+msgid "you"
+msgstr "dig"
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "You"
+msgstr "Dig"
+
+#: src/screens/SettingsScreen.tsx
+msgid "You are signed in as {name}."
+msgstr "Du er logget ind som {name}."
+
+#: src/App.tsx
+msgid "You are signed out here, but the sign-in server could not be told."
+msgstr "Du er logget ud her, men login-serveren fik det ikke at vide."
+
+#: src/screens/ProjectScreen.tsx
+#: src/screens/task/TaskScreen.tsx
+msgid "You can look at this project, but not change it."
+msgstr "Du kan se projektet, men ikke ændre det."
+
+#: src/device/explain.ts
+msgid "you may not change this project"
+msgstr "du må ikke ændre projektet"
+
+#: src/screens/CalendarSettings.tsx
+msgid "Your calendars can only be changed with a connection."
+msgstr "Dine kalendere kan kun ændres, når du er online."
+
+#: src/screens/SettingsScreen.tsx
+msgid "Your name"
+msgstr "Dit navn"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Your name was not saved. Check your connection and try again."
+msgstr "Dit navn blev ikke gemt. Tjek din forbindelse, og prøv igen."
+
+#: src/screens/SettingsScreen.tsx
+msgid "Your reminders are in this language too."
+msgstr "Dine påmindelser er også på dette sprog."
+
+#: src/device/DeviceStatus.tsx
+msgid "Your sign-in has run out."
+msgstr "Dit login er udløbet."
+
+#: src/device/DeviceStatus.tsx
+msgid "Your sign-in has run out. Sign in again to send {changes}."
+msgstr "Dit login er udløbet. Log ind igen for at sende {changes}."
+
+#: src/screens/CalendarAppSettings.tsx
+msgid "Your tasks in a calendar app"
+msgstr "Dine opgaver i en kalenderapp"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Your theme is the same on all your devices. Light or dark is for this one."
+msgstr "Dit tema er det samme på alle dine enheder. Lyst eller mørkt gælder kun denne."

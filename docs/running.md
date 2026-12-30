@@ -32,6 +32,8 @@ Open http://localhost:5173. Opening it offline, installing it and getting remind
 
 Everyone picks their own theme in Settings, and it follows them to their other devices. `SYSLER_THEME` (`freesia` or `clementine`) sets the one for everybody else when building, and is `freesia` if left out.
 
+The app speaks the language of the device, English or Danish, until a person picks one in Settings. Their choice follows them to their other devices, and reminders come in it too. Another program can set it with `PATCH /v1/me` and `{"language": "da"}`.
+
 The app expects the API on its own address. Whatever serves it should also send `frame-ancestors 'none'`, which a page cannot set for itself, and let `/worker.js` be checked for changes every time (`Cache-Control: no-cache`), or people keep an old version of the app.
 
 Chrome and Edge offer to install it from the address bar or their menu. On an iPhone, tap Share and then Add to Home Screen in Safari: reminders only work from there.

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useEffect, useRef } from 'react'
 import type { Project } from '../api/schema'
 import { dotColour } from '../look/colours'
@@ -10,12 +12,17 @@ interface Place {
   readonly route: Route
 }
 
-const TODAY: Place = { name: 'Today', route: { screen: 'today' } }
-const WEEK: Place = { name: 'Week', route: { screen: 'week', day: undefined } }
-const MONTH: Place = { name: 'Month', route: { screen: 'month', day: undefined } }
-const SEARCH: Place = { name: 'Search', route: { screen: 'search' } }
 const BOARDS: Route = { screen: 'board', project: undefined }
-const LAST: Place = { name: 'Settings', route: { screen: 'settings' } }
+
+function placesIn() {
+  return {
+    today: { name: t`Today`, route: { screen: 'today' } },
+    week: { name: t`Week`, route: { screen: 'week', day: undefined } },
+    month: { name: t`Month`, route: { screen: 'month', day: undefined } },
+    search: { name: t`Search`, route: { screen: 'search' } },
+    settings: { name: t`Settings`, route: { screen: 'settings' } },
+  } as const satisfies Record<string, Place>
+}
 
 function Link({ place, at, children }: { readonly place: Place; readonly at: Route; readonly children?: ReactNode }) {
   const isHere = pageOf(place.route) === pageOf(at)
@@ -35,6 +42,7 @@ interface Props {
 
 export function Shell({ route, projects, children }: Props) {
   const { theme, shown } = useLook()
+  const { today, week, month, search, settings } = placesIn()
   const main = useRef<HTMLElement>(null)
   const page = route === undefined ? undefined : pageOf(route)
   const lastPage = useRef(page)
@@ -49,9 +57,9 @@ export function Shell({ route, projects, children }: Props) {
   return (
     <div className={route === undefined ? 'app signed-out' : 'app'} data-theme={theme} data-mode={shown}>
       {route !== undefined && (
-        <nav className="side" aria-label="Main">
+        <nav className="side" aria-label={t`Main`}>
           <span className="brand">Sysler</span>
-          {[TODAY, WEEK, MONTH, SEARCH].map((place) => (
+          {[today, week, month, search].map((place) => (
             <Link key={place.name} place={place} at={route} />
           ))}
           <div className="gap" />
@@ -62,23 +70,23 @@ export function Shell({ route, projects, children }: Props) {
                 <i className="dot" style={withVariables({ '--d': dotColour(id) })} />
               </Link>
             ))}
-          <Link place={{ name: 'New project', route: { screen: 'new-project' } }} at={route} />
+          <Link place={{ name: t`New project`, route: { screen: 'new-project' } }} at={route} />
           <div className="gap" />
-          <Link place={LAST} at={route} />
+          <Link place={settings} at={route} />
         </nav>
       )}
       <main ref={main} tabIndex={-1}>
         {children}
       </main>
       {route !== undefined && (
-        <nav className="tabs" aria-label="Main">
-          {[TODAY, route.screen === 'month' ? { ...MONTH, name: 'Week' } : WEEK, SEARCH].map((place) => (
+        <nav className="tabs" aria-label={t`Main`}>
+          {[today, route.screen === 'month' ? { ...month, name: week.name } : week, search].map((place) => (
             <Link key={place.name} place={place} at={route} />
           ))}
           <a href={addressOf(BOARDS)} aria-current={route.screen === 'board' ? 'page' : undefined}>
-            Boards
+            <Trans>Boards</Trans>
           </a>
-          <Link place={LAST} at={route} />
+          <Link place={settings} at={route} />
         </nav>
       )}
     </div>

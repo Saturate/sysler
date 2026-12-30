@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useEffect, useState } from 'react'
 import type { Action } from '../api/schema'
 import { DeviceStatus } from '../device/DeviceStatus'
@@ -60,7 +62,8 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
     try {
       const reply = await household.submit(...actions)
       if (reply.result === 'refused') {
-        setRefusal(`That was not done: ${explain(reply.why)}.`)
+        const reason = explain(reply.why)
+        setRefusal(t`That was not done: ${reason}.`)
         return
       }
       const ids = reply.ids.filter((_, position) => {
@@ -69,7 +72,7 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
       })
       if (what !== undefined) setDone({ what, ids })
     } catch {
-      setRefusal('This device could not save the change. Check that it has free space.')
+      setRefusal(t`This device could not save the change. Check that it has free space.`)
     }
   }
 
@@ -176,7 +179,7 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
                 submit(...done.ids.toReversed().map((action): Action => ({ type: 'undo', action })))
               }}
             >
-              Undo
+              <Trans>Undo</Trans>
             </button>
           </>
         )}

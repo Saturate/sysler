@@ -1,6 +1,7 @@
-import { addDays } from './dates'
+import { t } from '@lingui/core/macro'
+import { addDays, written } from './dates'
+import { capitalised } from './describe'
 
-const LOCALE = 'en-GB'
 const DAYS_IN_A_WEEK = 7
 const MONDAY = 1
 
@@ -17,10 +18,6 @@ export function dateIn(text: string): string | undefined {
   return Number.isNaN(moment.getTime()) || moment.toISOString().slice(0, 10) !== text ? undefined : text
 }
 
-function written(date: string, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
-}
-
 function daysFrom(first: string, count: number): readonly string[] {
   return Array.from({ length: count }, (_, position) => addDays(first, position))
 }
@@ -32,7 +29,7 @@ export function weekFrom(first: string, today: string): Period {
   const isThisYear = last.slice(0, 4) === today.slice(0, 4)
   const to = written(last, { day: 'numeric', month: 'long', ...(isThisYear ? {} : { year: 'numeric' }) })
   return {
-    title: first === today ? 'This week' : `${from} to ${to}`,
+    title: first === today ? t`This week` : t`${from} to ${to}`,
     days: daysFrom(first, DAYS_IN_A_WEEK),
     previous: addDays(first, -DAYS_IN_A_WEEK),
     next: addDays(first, DAYS_IN_A_WEEK),
@@ -46,7 +43,7 @@ export function monthOf(date: string): Period {
   const daysInMonth = Number(addDays(next, -1).slice(8))
   const weeks = Math.ceil((daysBefore + daysInMonth) / DAYS_IN_A_WEEK)
   return {
-    title: written(first, { month: 'long', year: 'numeric' }),
+    title: capitalised(written(first, { month: 'long', year: 'numeric' })),
     days: daysFrom(addDays(first, -daysBefore), weeks * DAYS_IN_A_WEEK),
     previous: `${addDays(first, -1).slice(0, 7)}-01`,
     next,

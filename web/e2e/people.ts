@@ -19,9 +19,9 @@ export async function fillInSignIn(page: Page, username: string): Promise<void> 
 
 export async function signIn(page: Page, username: string): Promise<void> {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: /^(Sign in|Log ind)$/ }).click()
   await fillInSignIn(page, username)
-  await expect(page.getByRole('region', { name: 'Today' })).toBeVisible()
+  await expect(page.getByRole('region', { name: /^(Today|I dag)$/ })).toBeVisible()
 }
 
 export async function openSettings(page: Page): Promise<void> {

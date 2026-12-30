@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 import type { Action, Task } from '../api/schema'
 import type { HouseholdState } from '../device/household'
@@ -25,7 +27,7 @@ export function BulkBar({ selection, state, zone, submit, columns = [], onColumn
   if (!selection.isOn) {
     return (
       <button type="button" className="quiet" onClick={selection.start}>
-        Select several
+        <Trans>Select several</Trans>
       </button>
     )
   }
@@ -37,8 +39,8 @@ export function BulkBar({ selection, state, zone, submit, columns = [], onColumn
   }
 
   return (
-    <div className="bulk" role="group" aria-label="Change the selected tasks">
-      <strong role="status">{tasks.length === 1 ? '1 task selected' : `${tasks.length} tasks selected`}</strong>
+    <div className="bulk" role="group" aria-label={t`Change the selected tasks`}>
+      <strong role="status"><Plural value={tasks.length} one="# task selected" other="# tasks selected" /></strong>
       <button
         type="button"
         className="button"
@@ -50,12 +52,12 @@ export function BulkBar({ selection, state, zone, submit, columns = [], onColumn
           )
         }}
       >
-        Done
+        <Trans>Done</Trans>
       </button>
       <span className="pair">
         <input
           type="date"
-          aria-label="New date for the selected tasks"
+          aria-label={t`New date for the selected tasks`}
           value={date}
           disabled={isEmpty}
           onChange={({ target }) => {
@@ -71,13 +73,13 @@ export function BulkBar({ selection, state, zone, submit, columns = [], onColumn
               change((task) => moveDue(task, date, zone))
             }}
           >
-            Move to this date
+            <Trans>Move to this date</Trans>
           </button>
         )}
       </span>
       {onColumn !== undefined && columns.length > 0 && (
         <Pick
-          name="Move to column"
+          name={t`Move to column`}
           options={columns.map(({ id, name }) => ({ value: id, name }))}
           isDisabled={isEmpty}
           onPick={(column) => {
@@ -87,7 +89,7 @@ export function BulkBar({ selection, state, zone, submit, columns = [], onColumn
         />
       )}
       <Pick
-        name="Move to project"
+        name={t`Move to project`}
         options={state.projects
           .filter(({ id, archived }) => !archived && mayEdit(state, id))
           .map(({ id, name }) => ({ value: id, name }))}
@@ -100,10 +102,10 @@ export function BulkBar({ selection, state, zone, submit, columns = [], onColumn
       />
       {labels !== undefined && Object.keys(labels).length > 0 && (
         <Pick
-          name="Change label"
+          name={t`Change label`}
           options={Object.entries(labels).flatMap(([label, name]) => [
-            { value: `on ${label}`, name: `Add ${name}` },
-            { value: `off ${label}`, name: `Remove ${name}` },
+            { value: `on ${label}`, name: t`Add ${name}` },
+            { value: `off ${label}`, name: t`Remove ${name}` },
           ])}
           isDisabled={isEmpty}
           onPick={(picked) => {
@@ -120,10 +122,10 @@ export function BulkBar({ selection, state, zone, submit, columns = [], onColumn
           change(({ id }) => ({ type: 'delete_task', task: id }))
         }}
       >
-        Move to the trash
+        <Trans>Move to the trash</Trans>
       </button>
       <button type="button" className="button" onClick={selection.stop}>
-        Cancel
+        <Trans>Cancel</Trans>
       </button>
     </div>
   )

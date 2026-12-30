@@ -1,17 +1,17 @@
+import { plural, t } from '@lingui/core/macro'
 import type { Due, Event, Moment } from '../api/schema'
+import { dateLocale } from '../look/language'
 
-const LOCALE = 'en-GB'
+export function written(date: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(dateLocale(), { ...options, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+}
 
 export function longDate(date: string): string {
-  return new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
-    new Date(`${date}T00:00:00Z`),
-  )
+  return written(date, { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
 export function shortDate(date: string): string {
-  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
-    new Date(`${date}T00:00:00Z`),
-  )
+  return written(date, { day: 'numeric', month: 'short' })
 }
 
 export function clock(time: string): string {
@@ -41,12 +41,11 @@ export function isOnDay({ starts, ends }: Event, day: string): boolean {
 export function lateBy(due: string, today: string): string | undefined {
   const days = daysBetween(due, today)
   if (days <= 0) return undefined
-  return days === 1 ? '1 day late' : `${days} days late`
+  return plural(days, { one: '# day late', other: '# days late' })
 }
 
 export function weekdayAndDate(date: string): { readonly weekday: string; readonly date: string } {
-  const [weekday = '', ...rest] = longDate(date).split(' ')
-  return { weekday, date: rest.join(' ') }
+  return { weekday: written(date, { weekday: 'long' }), date: written(date, { day: 'numeric', month: 'long' }) }
 }
 
 export function dueLabel(due: Due, today: string, zone: string): string {
@@ -60,19 +59,31 @@ export function dueLabel(due: Due, today: string, zone: string): string {
 
 export function describeDue(due: Due, today: string, zone: string): string {
   const days = daysBetween(today, due.date)
-  const near = ['today', 'tomorrow'][days]
+  const near = [t`today`, t`tomorrow`][days]
   const year = due.date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${due.date.slice(0, 4)}`
-  const time = due.time == null ? '' : ` at ${clock(due.time)}`
-  const elsewhere = due.time == null || due.zone === zone ? '' : ` (${due.zone})`
-  return `${near ?? longDate(due.date) + year}${time}${elsewhere}`
+  const day = near ?? longDate(due.date) + year
+  if (due.time == null) return day
+  const time = clock(due.time)
+  const elsewhere = due.zone === zone ? '' : ` (${due.zone})`
+  return t`${day} at ${time}` + elsewhere
 }
 
-export function eventLabel(starts: Moment, ends: Moment, today: string): string {
-  if (starts.time == null) return 'All day'
-  const from = starts.date < today ? '' : clock(starts.time)
-  const to = ends.date > today || ends.time == null ? '' : clock(ends.time)
-  if (from === '' && to === '') return 'All day'
-  if (from === '') return `Until ${to}`
-  if (to === '') return `From ${from}`
-  return from === to ? from : `${from} to ${to}`
+function timesOn(day: string, starts: Moment, ends: Moment): { readonly from?: string; readonly to?: string } {
+  if (starts.time == null) return {}
+  return {
+    ...(starts.date < day ? {} : { from: clock(starts.time) }),
+    ...(ends.date > day || ends.time == null ? {} : { to: clock(ends.time) }),
+  }
+}
+
+export function eventStart({ starts, ends }: Event, day: string): string | undefined {
+  const { from, to } = timesOn(day, starts, ends)
+  if (from !== undefined) return to === undefined ? t`From ${from}` : from
+  return to === undefined ? undefined : t`Until ${to}`
+}
+
+export function eventLabel(event: Event, day: string): string {
+  const { from, to } = timesOn(day, event.starts, event.ends)
+  if (from !== undefined && to !== undefined && from !== to) return t`${from} to ${to}`
+  return eventStart(event, day) ?? t`All day`
 }

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { Slice } from '../parts/Slice'
 
@@ -13,12 +14,12 @@ export function StartScreen({ notices, isSigningOut, onSignIn }: Props) {
       <div className="greeting">
         {notices}
         <h1>Sysler</h1>
-        <p>What needs doing, when, and who is on it.</p>
+        <p><Trans>What needs doing, when, and who is on it.</Trans></p>
         {isSigningOut ? (
-          <p role="status">Signing out</p>
+          <p role="status"><Trans>Signing out</Trans></p>
         ) : (
           <button type="button" className="button main" onClick={onSignIn}>
-            Sign in
+            <Trans>Sign in</Trans>
           </button>
         )}
       </div>
