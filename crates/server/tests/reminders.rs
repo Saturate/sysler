@@ -4,6 +4,7 @@ mod common;
 
 use std::{collections::BTreeSet, time::Duration};
 
+use axum::http::Method;
 use common::{actions::GARDEN, ntfy::FakeNtfy, *};
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 use serde_json::{Value, json};
@@ -80,6 +81,20 @@ async fn a_reminder_names_the_task_its_project_and_when_it_is_due(pool: PgPool) 
         "message": "Due Tue 5 Jan at 08:00\nHome",
     });
     assert_eq!(ntfy.take(), [expected]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_reminder_is_in_the_language_the_person_picked(pool: PgPool) {
+    let (api, ntfy, mut reminders) = home_with_reminder(pool, Some(10)).await;
+    let danish = Some(json!({"language": "da"}));
+    api.call(ALLAN, Method::PATCH, "/v1/me", danish).await;
+    reminders.send_due(at(ON_TIME)).await.unwrap();
+    let [on_time] = ntfy.take().try_into().unwrap();
+    assert_eq!(on_time["title"], "Water plants");
+    assert_eq!(on_time["message"], "Frist tirs. 5. jan. kl. 08:00\nHome");
+    let later = at("2027-01-05T06:45:00Z");
+    reminders.send_due(later).await.unwrap();
+    assert_eq!(ntfy.titles(), ["Mangler stadig: Water plants"]);
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]

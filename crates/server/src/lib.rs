@@ -10,6 +10,7 @@ mod dav;
 mod error;
 mod events;
 mod identity;
+mod language;
 mod logging;
 mod mcp;
 mod ntfy;

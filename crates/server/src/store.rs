@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{Identity, UserKind},
+    language::Language,
     person_name::PersonName,
     picture::{Picture, PictureId},
     theme::Theme,
@@ -87,6 +88,14 @@ pub struct Me {
     person: Person,
     #[schema(required)]
     theme: Option<Theme>,
+    #[schema(required)]
+    language: Option<Language>,
+}
+
+#[derive(Debug, Default)]
+pub struct Preferences {
+    pub theme: Option<Option<Theme>>,
+    pub language: Option<Option<Language>>,
 }
 
 pub struct Changes {
@@ -202,7 +211,7 @@ impl Store {
     pub async fn me(&self, user: UserId) -> Result<Me, StoreError> {
         let row = sqlx::query!(
             r#"
-            SELECT users.id, kind, external_id, label, coalesce(name, full_name) AS name, theme, pictures.id AS "picture?"
+            SELECT users.id, kind, external_id, label, coalesce(name, full_name) AS name, theme, language, pictures.id AS "picture?"
             FROM users LEFT JOIN pictures ON user_id = users.id WHERE users.id = $1
             "#,
             user.as_uuid()
@@ -219,6 +228,7 @@ impl Store {
                 picture: row.picture,
             }),
             theme: row.theme.as_deref().and_then(Theme::named),
+            language: row.language.as_deref().and_then(Language::with_code),
         })
     }
 
@@ -293,11 +303,19 @@ impl Store {
         Ok(())
     }
 
-    pub async fn pick_theme(&self, user: UserId, theme: Option<Theme>) -> Result<(), StoreError> {
+    pub async fn prefer(&self, user: UserId, wanted: &Preferences) -> Result<(), StoreError> {
         sqlx::query!(
-            "UPDATE users SET theme = $2 WHERE id = $1",
+            r#"
+            UPDATE users SET
+                theme = CASE WHEN $2 THEN $3 ELSE theme END,
+                language = CASE WHEN $4 THEN $5 ELSE language END
+            WHERE id = $1
+            "#,
             user.as_uuid(),
-            theme.map(Theme::name)
+            wanted.theme.is_some(),
+            wanted.theme.flatten().map(Theme::name),
+            wanted.language.is_some(),
+            wanted.language.flatten().map(Language::code)
         )
         .execute(&self.pool)
         .await?;

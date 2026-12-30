@@ -1,11 +1,12 @@
 use std::{collections::BTreeMap, fmt, time::Duration};
 
-use domain::{Due, Notice, NoticeKind, Reminded, Task, TaskId, Title, UserId};
+use domain::{Due, Notice, Reminded, Task, TaskId, Title, UserId};
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use tokio::time::{MissedTickBehavior, interval};
 
 use crate::{
+    language::Language,
     ntfy::{self, Message},
     push::{NotPushed, Notification},
     reminder_channels::Channels,
@@ -34,6 +35,7 @@ struct ToSend<'a> {
     project: Title,
     notice: Notice,
     user: UserId,
+    language: Language,
     address: &'a Address,
 }
 
@@ -186,6 +188,7 @@ impl Reminding {
                     project: project.name.clone(),
                     notice: task.notice(&project.reminders, last, now)?,
                     user,
+                    language: self.languages.get(&user).copied().unwrap_or_default(),
                     address,
                 })
             })
@@ -199,21 +202,13 @@ impl ToSend<'_> {
     }
 
     fn headline(&self) -> String {
-        let title = self.title.as_str();
-        match self.notice.kind {
-            NoticeKind::OnTime => title.to_owned(),
-            NoticeKind::Late => format!("Late: {title}"),
-            NoticeKind::Nag => format!("Still open: {title}"),
-        }
+        self.language
+            .headline(self.notice.kind, self.title.as_str())
     }
 
     fn details(&self) -> String {
-        let project = self.project.as_str();
-        let date = self.due.date.strftime("%a %-d %b");
-        match self.due.time {
-            Some(time) => format!("Due {date} at {}\n{project}", time.strftime("%H:%M")),
-            None => format!("Due {date}\n{project}"),
-        }
+        let when = self.language.when_due(&self.due);
+        format!("{when}\n{}", self.project.as_str())
     }
 }
 

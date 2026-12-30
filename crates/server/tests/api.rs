@@ -360,6 +360,31 @@ async fn picking_a_name_needs_permission_to_write(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_language_and_a_theme_are_picked_without_changing_each_other(pool: PgPool) {
+    let api = shared_home(pool).await;
+    let pick = async |choice: Value| api.call(ALLAN, Method::PATCH, "/v1/me", Some(choice)).await;
+    let before = api.get(ALLAN, "/v1/me").await.body;
+    assert_eq!(before["language"], Value::Null);
+    pick(json!({"theme": "clementine"})).await;
+    let danish = pick(json!({"language": "da"})).await.body;
+    assert_eq!(danish["language"], "da");
+    assert_eq!(danish["theme"], "clementine");
+    let freesia = pick(json!({"theme": "freesia"})).await.body;
+    assert_eq!(freesia["language"], "da");
+    let cleared = pick(json!({"language": null})).await.body;
+    assert_eq!(cleared["language"], Value::Null);
+    assert_eq!(cleared["theme"], "freesia");
+    assert!(
+        pick(json!({"language": "tlh"}))
+            .await
+            .status
+            .is_client_error()
+    );
+    let theirs = api.get(PARTNER, "/v1/me").await.body;
+    assert_eq!(theirs["language"], Value::Null);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
 async fn picking_a_theme_needs_permission_to_write(pool: PgPool) {
     let api = shared_home(pool).await;
     for scope in ["sysler:read", "sysler:share"] {

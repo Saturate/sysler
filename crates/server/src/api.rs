@@ -33,6 +33,7 @@ use crate::{
     error::{ApiError, ErrorBody},
     events::Period,
     identity::{CalendarUser, Reader, Viewer, Writer},
+    language::Language,
     mcp::{self, Tools},
     person_name::PersonName,
     picture::PictureId,
@@ -40,7 +41,7 @@ use crate::{
     reminder_channels::{
         AddedDevice, Channels, ReminderChannels, ReminderChannelsChange, ReminderChannelsView,
     },
-    store::{Me, Person, Store},
+    store::{Me, Person, Preferences, Store},
     theme::Theme,
 };
 
@@ -62,7 +63,7 @@ const MOST_SEARCH_RESULTS: usize = 100;
         read_task,
         search,
         read_me,
-        pick_theme,
+        change_me,
         pick_name,
         read_reminder_channels,
         change_reminder_channels,
@@ -151,10 +152,13 @@ struct QuickAdd {
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-struct ThemeChoice {
-    #[serde(deserialize_with = "Option::deserialize")]
-    #[schema(required)]
-    theme: Option<Theme>,
+struct MyChoices {
+    #[serde(default, deserialize_with = "given")]
+    #[schema(value_type = Option<Theme>)]
+    theme: Option<Option<Theme>>,
+    #[serde(default, deserialize_with = "given")]
+    #[schema(value_type = Option<Language>)]
+    language: Option<Option<Language>>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -270,7 +274,7 @@ pub fn router(
             get(async || Json(Documentation::openapi())),
         )
         .route("/v1/search", get(search))
-        .route("/v1/me", get(read_me).patch(pick_theme))
+        .route("/v1/me", get(read_me).patch(change_me))
         .route("/v1/me/name", put(pick_name))
         .route(
             "/v1/me/reminders",
@@ -434,6 +438,14 @@ async fn search(
     Ok(Json(first.collect()))
 }
 
+fn given<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
+}
+
 #[utoipa::path(
     get, path = "/v1/me",
     responses((status = 200, body = Me), (status = "4XX", body = ErrorBody))
@@ -443,17 +455,21 @@ async fn read_me(State(store): State<Store>, Reader(viewer): Reader) -> Result<J
 }
 
 #[utoipa::path(
-    patch, path = "/v1/me", request_body = ThemeChoice,
+    patch, path = "/v1/me", request_body = MyChoices,
     responses((status = 200, body = Me), (status = "4XX", body = ErrorBody))
 )]
-async fn pick_theme(
+async fn change_me(
     State(store): State<Store>,
     Writer(caller): Writer,
-    body: Result<Json<ThemeChoice>, JsonRejection>,
+    body: Result<Json<MyChoices>, JsonRejection>,
 ) -> Result<Json<Me>, ApiError> {
     caller.check_may_write()?;
-    let Json(ThemeChoice { theme }) = body?;
-    store.pick_theme(caller.user, theme).await?;
+    let Json(MyChoices { theme, language }) = body?;
+    if theme.is_none() && language.is_none() {
+        return Err(ApiError::invalid("say which theme or language you want"));
+    }
+    let wanted = Preferences { theme, language };
+    store.prefer(caller.user, &wanted).await?;
     Ok(Json(store.me(caller.user).await?))
 }
 

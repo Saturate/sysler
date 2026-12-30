@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT users.id, kind, external_id, label, coalesce(name, full_name) AS name, theme, pictures.id AS \"picture?\"\n            FROM users LEFT JOIN pictures ON user_id = users.id WHERE users.id = $1\n            ",
+  "query": "\n            SELECT users.id, kind, external_id, label, coalesce(name, full_name) AS name, theme, language, pictures.id AS \"picture?\"\n            FROM users LEFT JOIN pictures ON user_id = users.id WHERE users.id = $1\n            ",
   "describe": {
     "columns": [
       {
@@ -66,6 +66,17 @@
       },
       {
         "ordinal": 6,
+        "name": "language",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "language"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "picture?",
         "type_info": "Uuid",
         "origin": {
@@ -88,8 +99,9 @@
       false,
       null,
       true,
+      true,
       true
     ]
   },
-  "hash": "20959ec591ee6d491a2d4c685ed2910830e6733de820cbca499a82b5031280d2"
+  "hash": "d754870e9c498a83c988a9d869033a322ccd01b9ba3df258a96944f7d88efb30"
 }

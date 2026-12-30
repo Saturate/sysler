@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE users SET\n                theme = CASE WHEN $2 THEN $3 ELSE theme END,\n                language = CASE WHEN $4 THEN $5 ELSE language END\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Text",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "31962ebaf10e9ba92914e247aeb76e9d5259e4164a90c0ff05da5741f4dde753"
+}

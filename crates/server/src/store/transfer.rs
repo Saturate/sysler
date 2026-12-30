@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool, types::Json};
 
-use crate::{person_name::PersonName, theme::Theme};
+use crate::{language::Language, person_name::PersonName, theme::Theme};
 
 use super::{ONE_POINT_IN_TIME, StoreError, load_projects, save_members, tasks_in};
 
@@ -33,6 +33,7 @@ struct User {
     name: Option<PersonName>,
     full_name: Option<PersonName>,
     theme: Option<Theme>,
+    language: Option<Language>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -70,7 +71,7 @@ impl Everything {
     pub async fn export(pool: &PgPool) -> Result<Self, StoreError> {
         let mut transaction = pool.begin_with(ONE_POINT_IN_TIME).await?;
         let users = sqlx::query!(
-            "SELECT id, issuer, kind, external_id, label, name, full_name, theme FROM users ORDER BY id"
+            "SELECT id, issuer, kind, external_id, label, name, full_name, theme, language FROM users ORDER BY id"
         )
         .fetch_all(&mut *transaction)
         .await?
@@ -84,6 +85,7 @@ impl Everything {
             name: row.name.and_then(|name| name.try_into().ok()),
             full_name: row.full_name.and_then(|name| name.try_into().ok()),
             theme: row.theme.as_deref().and_then(Theme::named),
+            language: row.language.as_deref().and_then(Language::with_code),
         })
         .collect();
         let ids = sqlx::query_scalar!("SELECT id FROM projects")
@@ -234,7 +236,7 @@ async fn is_empty(connection: &mut PgConnection) -> Result<bool, sqlx::Error> {
 
 async fn add_user(connection: &mut PgConnection, user: &User) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO users (id, issuer, kind, external_id, label, theme, name, full_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        "INSERT INTO users (id, issuer, kind, external_id, label, theme, name, full_name, language) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         user.id.as_uuid(),
         user.issuer,
         user.kind,
@@ -242,7 +244,8 @@ async fn add_user(connection: &mut PgConnection, user: &User) -> Result<(), sqlx
         user.label,
         user.theme.map(Theme::name),
         user.name.as_ref().map(PersonName::as_str),
-        user.full_name.as_ref().map(PersonName::as_str)
+        user.full_name.as_ref().map(PersonName::as_str),
+        user.language.map(Language::code)
     )
     .execute(connection)
     .await?;

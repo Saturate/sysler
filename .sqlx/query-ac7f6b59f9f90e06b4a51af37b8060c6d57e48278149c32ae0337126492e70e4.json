@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO users (id, issuer, kind, external_id, label, theme, name, full_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+  "query": "INSERT INTO users (id, issuer, kind, external_id, label, theme, name, full_name, language) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
   "describe": {
     "columns": [],
     "parameters": {
@@ -12,10 +12,11 @@
         "Text",
         "Text",
         "Text",
+        "Text",
         "Text"
       ]
     },
     "nullable": []
   },
-  "hash": "8be0ccaa2f76a7cf5d973cdab2f0b88618c497cf7184c7a2b88ae5adf03edc80"
+  "hash": "ac7f6b59f9f90e06b4a51af37b8060c6d57e48278149c32ae0337126492e70e4"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, issuer, kind, external_id, label, name, full_name, theme FROM users ORDER BY id",
+  "query": "SELECT id, issuer, kind, external_id, label, name, full_name, theme, language FROM users ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,17 @@
             "name": "theme"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "language",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "language"
+          }
+        }
       }
     ],
     "parameters": {
@@ -103,8 +114,9 @@
       false,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "392ce71e1b53c5048a39c94273b4e1774c6c60da6f116a84c4b9c344fb9b4f74"
+  "hash": "22bcb1381b7f507afe7b56042093f594460656dba34d6a381736ba9e20ba171d"
 }

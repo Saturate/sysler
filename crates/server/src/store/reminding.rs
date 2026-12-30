@@ -5,7 +5,7 @@ use sqlx::{PgConnection, Postgres, Transaction, types::Json};
 use uuid::Uuid;
 
 use super::{ONE_POINT_IN_TIME, Store, StoreError, load_projects, uuids};
-use crate::push::SealedDevice;
+use crate::{language::Language, push::SealedDevice};
 
 const MOST_DEVICES: i64 = 20;
 
@@ -24,6 +24,7 @@ pub struct Reminding {
     pub projects: BTreeMap<ProjectId, Project>,
     pub tasks: Vec<Task>,
     pub addresses: BTreeMap<UserId, Vec<Address>>,
+    pub languages: BTreeMap<UserId, Language>,
     pub sent: BTreeMap<(TaskId, UserId, Channel), Reminded>,
 }
 
@@ -197,6 +198,7 @@ impl Store {
         .fetch_all(&mut *transaction)
         .await?;
         let addresses = addresses(&mut transaction).await?;
+        let languages = languages(&mut transaction).await?;
         let ids = tasks.iter().map(|task| task.project).collect();
         let projects = load_projects(&mut transaction, &ids).await?;
         Ok(Reminding {
@@ -206,6 +208,7 @@ impl Store {
                 .collect(),
             tasks,
             addresses,
+            languages,
             sent: sent
                 .into_iter()
                 .map(|row| {
@@ -286,6 +289,19 @@ async fn addresses(
         }));
     }
     Ok(addresses)
+}
+
+async fn languages(
+    connection: &mut PgConnection,
+) -> Result<BTreeMap<UserId, Language>, sqlx::Error> {
+    let picked =
+        sqlx::query!(r#"SELECT id, language AS "language!" FROM users WHERE language IS NOT NULL"#)
+            .fetch_all(connection)
+            .await?;
+    Ok(picked
+        .into_iter()
+        .filter_map(|row| Some((row.id.into(), Language::with_code(&row.language)?)))
+        .collect())
 }
 
 async fn forget_device(

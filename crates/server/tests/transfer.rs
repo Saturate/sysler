@@ -76,7 +76,7 @@ async fn export_wipe_and_import_gives_the_same_data(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    let theme = Some(json!({"theme": "clementine"}));
+    let theme = Some(json!({"theme": "clementine", "language": "da"}));
     api.call(ALLAN, Method::PATCH, "/v1/me", theme).await;
     let name = Some(json!({"name": "Tine"}));
     api.call(PARTNER, Method::PUT, "/v1/me/name", name).await;
