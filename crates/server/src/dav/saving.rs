@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 
 use axum::{
     http::{
@@ -22,7 +22,7 @@ use super::{
 };
 use crate::{
     events::{NotATask, SentEvent},
-    store::{Name, NewName},
+    store::{Name, NewName, is_an_own_name},
 };
 
 const LONGEST_UID: usize = 255;
@@ -102,11 +102,11 @@ impl Dav {
         was_called_this: Option<TaskId>,
         sent: &SentEvent,
     ) -> Result<Response, DavError> {
-        if !can_be_kept(&sent.uid) {
+        if !can_be_kept(&sent.uid) || is_an_own_name(file) || is_an_own_name(&sent.uid) {
             return Err(NotATask::Unreadable.into());
         }
         let mut taken_from: Vec<TaskId> = was_called_this.into_iter().collect();
-        match self.use_of_uid(user, project, &sent.uid).await? {
+        match self.use_of_uid(user, &sent.uid).await? {
             UseOfUid::Shown(place) => {
                 let conflict = WebdavPrecondition::CalendarNoUidConflict(place.to_string());
                 return Err(DavError::Unmet(conflict));
@@ -150,19 +150,13 @@ impl Dav {
         Ok(StatusCode::CREATED.into_response())
     }
 
-    async fn use_of_uid(
-        &self,
-        user: UserId,
-        project: ProjectId,
-        uid: &str,
-    ) -> Result<UseOfUid, DavError> {
+    async fn use_of_uid(&self, user: UserId, uid: &str) -> Result<UseOfUid, DavError> {
         let calendars = self.calendars(user).await?;
-        let shown: HashSet<ProjectId> = calendars.iter().map(|one| one.project.id).collect();
-        let given = self.store.uses_of_uid(uid).await?;
-        let own = Uuid::try_parse(uid).ok().map(TaskId::from);
-        for id in given.iter().map(|used| used.task).chain(own) {
-            let state = self.store.task_with_project(id).await?;
-            let task = state.viewed_by(user).task(id);
+        let shown: BTreeSet<ProjectId> = calendars.iter().map(|one| one.project.id).collect();
+        let given = self.store.tasks_given_uid(uid, &shown).await?;
+        for id in &given {
+            let state = self.store.task_with_project(*id).await?;
+            let task = state.viewed_by(user).task(*id);
             let Some(task) = task.filter(|task| shown.contains(&task.project)) else {
                 continue;
             };
@@ -173,8 +167,7 @@ impl Dav {
                 return Ok(UseOfUid::Shown(entry.place));
             }
         }
-        let here = given.iter().filter(|used| used.project == project);
-        Ok(UseOfUid::Before(here.map(|used| used.task).collect()))
+        Ok(UseOfUid::Before(given))
     }
 
     async fn usual_zone(&self, user: UserId, project: ProjectId) -> Result<Zone, DavError> {

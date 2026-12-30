@@ -23,7 +23,7 @@ use crate::{
     picture::{Picture, PictureId},
     theme::Theme,
 };
-pub use given_names::{Name, Names, NewName};
+pub use given_names::{Name, Names, NewName, is_an_own_name};
 pub use reminding::{Address, Channel, NewDeviceResult, Reminding};
 use transfer::applied_to;
 pub use transfer::{Everything, ImportError};
@@ -177,7 +177,7 @@ impl Store {
         if let Alongside::OnlyIfStill(seen) = alongside {
             lock_projects(&mut transaction, &BTreeSet::from([seen.project])).await?;
             let now = load_tasks(&mut transaction, &[seen.id.as_uuid()]).await?;
-            if now.first() != Some(seen) {
+            if !now.first().is_some_and(|now| looks_the_same(now, seen)) {
                 return Ok(Attempt::Settled(Err(Refusal::ChangedSince)));
             }
         }
@@ -472,6 +472,15 @@ impl Store {
         let projects = load_projects(&mut connection, &ids).await?;
         Ok(State::from_parts(projects, tasks, Vec::new()))
     }
+}
+
+fn looks_the_same(now: &Task, seen: &Task) -> bool {
+    now.project == seen.project
+        && now.title == seen.title
+        && now.due == seen.due
+        && now.repeat == seen.repeat
+        && now.status == seen.status
+        && now.trashed_at == seen.trashed_at
 }
 
 async fn apply_one(

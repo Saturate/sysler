@@ -21,7 +21,7 @@ use super::{
     properties::{Shown, answer_about},
 };
 
-const TOKEN_FOR_THIS_WAY_OF_WRITING: &str = "urn:sysler:1:";
+const TOKEN_FOR_THIS_WAY_OF_WRITING: &str = "urn:sysler:2:";
 
 impl Dav {
     pub(super) async fn report(

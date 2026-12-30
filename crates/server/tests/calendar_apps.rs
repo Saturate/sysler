@@ -30,7 +30,11 @@ fn calendar(project: u128) -> String {
 }
 
 fn entry(project: u128, task: u128) -> String {
-    format!("{}{}.ics", calendar(project), uuid(task))
+    format!("{}{}.ics", calendar(project), own_name(task))
+}
+
+fn own_name(task: u128) -> String {
+    format!("sysler-{}", uuid(task))
 }
 
 fn changes_after(token: &str) -> String {
@@ -162,7 +166,7 @@ async fn a_whole_day_task_is_a_whole_day_event(pool: PgPool) {
         "VERSION:2.0",
         "PRODID:-//Sysler//Tasks//EN",
         "BEGIN:VEVENT",
-        &format!("UID:{}", uuid(PLANTS)),
+        &format!("UID:{}", own_name(PLANTS)),
         "DTSTAMP:20200101T000000Z",
         "DTSTART;VALUE=DATE:20270115",
         "DTEND;VALUE=DATE:20270116",
@@ -315,11 +319,13 @@ async fn an_unknown_sync_token_makes_the_app_start_over(pool: PgPool) {
         .sync_token();
     let from_the_future = format!("{token}999");
     let of_another = token.replace(&uuid(HOME), &uuid(PRIVATE));
+    let from_before_tasks_were_renamed = token.replace("urn:sysler:2:", "urn:sysler:1:");
     for token in [
         "nonsense",
         "http://example.test/1",
         &from_the_future,
         &of_another,
+        &from_before_tasks_were_renamed,
     ] {
         let reply = app
             .dav(&api, "REPORT", &place, 1, &changes_after(token))
@@ -444,7 +450,7 @@ async fn a_hidden_project_looks_the_same_as_one_that_does_not_exist(pool: PgPool
         ("REPORT", changes_after("")),
         (
             "REPORT",
-            changes_after(&format!("urn:sysler:1:{}:1", uuid(PRIVATE))),
+            changes_after(&format!("urn:sysler:2:{}:1", uuid(PRIVATE))),
         ),
         ("PUT", String::new()),
         ("DELETE", String::new()),
@@ -696,7 +702,7 @@ async fn a_calendar_has_the_colour_of_its_project(pool: PgPool) {
 }
 
 fn event(task: u128, lines: &[&str]) -> String {
-    let uid = format!("UID:{}", uuid(task));
+    let uid = format!("UID:{}", own_name(task));
     let start = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", &uid];
     let end = ["END:VEVENT", "END:VCALENDAR", ""];
     [&start[..], lines, &end[..]].concat().join("\r\n")
@@ -959,7 +965,7 @@ async fn an_app_cannot_save_in_a_project_left_out_or_archived(pool: PgPool) {
 const DENTIST: &str = "20270120T073000Z-4242@phone.example";
 
 fn new_event(uid: &str, lines: &[&str]) -> String {
-    event(PLANTS, lines).replace(&uuid(PLANTS), uid)
+    event(PLANTS, lines).replace(&own_name(PLANTS), uid)
 }
 
 fn dentist() -> String {
@@ -1011,8 +1017,10 @@ async fn a_new_event_becomes_a_task_and_keeps_the_name_and_id_the_app_gave_it(po
     assert_eq!(fetched.of(&shown_as).text("calendar-data"), text);
 
     let id = task["id"].as_str().unwrap();
-    let by_id = app.get(&api, &in_home(&format!("{id}.ics"))).await;
-    assert_eq!(by_id.status, StatusCode::NOT_FOUND);
+    for other_name in [format!("{id}.ics"), format!("sysler-{id}.ics")] {
+        let reply = app.get(&api, &in_home(&other_name)).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    }
 
     let moved = dentist().replace("20270120T083000", "20270121T100000");
     let saved = app.save(&api, &place, None, &moved).await;
@@ -1118,7 +1126,7 @@ async fn a_name_or_id_used_where_one_cannot_see_is_free_to_use(pool: PgPool) {
         &uuid(PLANTS),
         &["DTSTART;VALUE=DATE:20270120", "SUMMARY:Same id"],
     );
-    let place = entry(PRIVATE, PLANTS);
+    let place = format!("{}{}.ics", calendar(PRIVATE), uuid(PLANTS));
     let added = theirs.add(&api, &place, &copied).await;
     assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
 
@@ -1136,7 +1144,6 @@ async fn copying_a_task_into_another_calendar_does_not_make_a_second_one(pool: P
     let place = entry(PRIVATE, PLANTS);
     let added = app.add(&api, &place, &file).await;
     assert_eq!(added.status, StatusCode::FORBIDDEN);
-    assert!(added.body.as_str().unwrap().contains(&entry(HOME, PLANTS)));
     assert!(api.tasks(ALLAN, PRIVATE).await.is_empty());
 }
 
@@ -1264,32 +1271,55 @@ async fn an_app_hears_that_a_task_left_even_when_its_id_is_used_again(pool: PgPo
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
-async fn two_tasks_never_share_an_address_or_an_id(pool: PgPool) {
+async fn an_app_cannot_use_a_name_or_id_that_sysler_gives_its_own_tasks(pool: PgPool) {
     let (api, app) = home_with_a_dated_task(pool).await;
-    api.must(ALLAN, 20, create_project(PRIVATE, "Private"))
-        .await;
-    api.must(ALLAN, 21, share(PRIVATE, OUTSIDER, "owner")).await;
-    let theirs = app_of(&api, OUTSIDER).await;
-    let day = "DTSTART;VALUE=DATE:20270120";
-    let copied = new_event(&uuid(PLANTS), &[day, "SUMMARY:Copy"]);
-    let place = entry(PRIVATE, PLANTS);
-    let added = theirs.add(&api, &place, &copied).await;
+    let lines = ["DTSTART;VALUE=DATE:20270120", "SUMMARY:Copy"];
+    api.must(ALLAN, 20, complete(PLANTS)).await;
+    for task in [PLANTS, 0x999] {
+        for (name, uid) in [
+            (own_name(task), "a".to_owned()),
+            ("a".to_owned(), own_name(task)),
+        ] {
+            let file = new_event(&uid, &lines);
+            let added = app.add(&api, &in_home(&format!("{name}.ics")), &file).await;
+            assert_eq!(added.status, StatusCode::FORBIDDEN, "{name} {uid}");
+        }
+    }
+    let plain = new_event(&uuid(PLANTS), &lines);
+    let place = in_home(&format!("{}.ics", uuid(PLANTS)));
+    let added = app.add(&api, &place, &plain).await;
     assert_eq!(added.status, StatusCode::CREATED);
-    api.must(ALLAN, 22, move_task(PLANTS, HOME, PRIVATE)).await;
-
+    api.must(
+        ALLAN,
+        21,
+        json!({"type": "reopen_task", "task": uuid(PLANTS)}),
+    )
+    .await;
     let shown = app
-        .found(&api, "REPORT", &calendar(PRIVATE), 1, EVERY_EVENT)
+        .found(&api, "REPORT", &calendar(HOME), 1, EVERY_EVENT)
         .await;
-    let [one, two] = shown.hrefs().try_into().unwrap();
-    assert_ne!(one, two);
-    let other = if one == place { two } else { one };
-    let file = app.get(&api, &other).await.body;
-    let file = file.as_str().unwrap();
-    assert!(!file.contains(&format!("UID:{}\r\n", uuid(PLANTS))));
-    let renamed = file.replace("Water plants", "Water the ferns");
-    let saved = app.save(&api, &other, None, &renamed).await;
-    assert_eq!(saved.status, StatusCode::NO_CONTENT, "{}", saved.body);
-    assert_eq!(plants(&api).await["title"], "Water the ferns");
+    let mut hrefs = shown.hrefs();
+    hrefs.sort();
+    assert_eq!(hrefs, [place, entry(HOME, PLANTS)]);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_unrelated_change_in_the_same_moment_does_not_refuse_a_save(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let priorities = ["low", "normal", "high"];
+    for round in 0..8_u8 {
+        let seen = version(&api, &app).await;
+        let now = plants(&api).await["priority"].clone();
+        let to = priorities[usize::from(round + 1) % priorities.len()];
+        let edit = json!({"type": "set_priority", "task": uuid(PLANTS), "priority": {"seen": now, "to": to}});
+        let file = event_on(&format!("2027012{round}"), "Water plants");
+        let place = entry(HOME, PLANTS);
+        let (saved, _) = tokio::join!(
+            app.save(&api, &place, Some(&seen), &file),
+            api.must(ALLAN, 100 + u128::from(round), edit)
+        );
+        assert_eq!(saved.status, StatusCode::NO_CONTENT);
+    }
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]
@@ -1318,6 +1348,9 @@ async fn what_a_person_wrote_in_an_event_is_never_dropped_silently(pool: PgPool)
         &["CLASS:PRIVATE"],
         &["X-ALT-DESC;FMTTYPE=text/html:<b>Papers</b>"],
         &["DESCRIPTION:", "DESCRIPTION:Bring the papers"],
+        &["CATEGORIES:,Family"],
+        &["RESOURCES:Projector"],
+        &["X-GOOGLE-CONFERENCE:https://meet.example.test/x"],
     ] {
         let file = new_event("a", &[&[day, "SUMMARY:Dentist"], lines].concat());
         let added = app.add(&api, &in_home("a.ics"), &file).await;

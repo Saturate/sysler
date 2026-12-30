@@ -10,7 +10,7 @@ use domain::{Due, Title, Zone};
 
 use super::{Clock, is_private, is_whole_day};
 
-const FORMATTED_DESCRIPTION: &str = "X-ALT-DESC";
+const NOT_IN_THE_STANDARD: [&str; 2] = ["X-ALT-DESC", "X-GOOGLE-CONFERENCE"];
 
 pub struct SentEvent {
     pub uid: String,
@@ -43,7 +43,8 @@ impl SentEvent {
             uid: event.uid().ok_or(NotATask::Unreadable)?.to_owned(),
             title: event
                 .property(&ICalendarProperty::Summary)
-                .and_then(text)
+                .and_then(|entry| entry.values.first()?.as_text())
+                .map(str::to_owned)
                 .unwrap_or_default(),
             is_whole_day: is_whole_day(event),
             starts: start_of(event, &calendar).ok_or(NotATask::Unreadable)?,
@@ -119,7 +120,10 @@ fn only_event(calendar: &ICalendar) -> Result<&ICalendarComponent, NotATask> {
 }
 
 fn holds_more_than_a_task(event: &ICalendarComponent) -> bool {
-    let is_blank = |entry| text(entry).is_some_and(|text| text.trim().is_empty());
+    let is_blank = |entry: &ICalendarEntry| {
+        let mut values = entry.values.iter();
+        values.all(|value| value.as_text().is_some_and(|text| text.trim().is_empty()))
+    };
     event.status() == Some(&ICalendarStatus::Cancelled)
         || is_private(event)
         || event
@@ -142,9 +146,13 @@ fn fits_a_task(property: &ICalendarProperty) -> bool {
         | ICalendarProperty::Contact
         | ICalendarProperty::Categories
         | ICalendarProperty::Conference
+        | ICalendarProperty::Resources
+        | ICalendarProperty::Image
         | ICalendarProperty::Url
         | ICalendarProperty::Attach => false,
-        ICalendarProperty::Other(name) => !name.eq_ignore_ascii_case(FORMATTED_DESCRIPTION),
+        ICalendarProperty::Other(name) => !NOT_IN_THE_STANDARD
+            .iter()
+            .any(|other| name.eq_ignore_ascii_case(other)),
         _ => true,
     }
 }
@@ -168,11 +176,4 @@ fn start_of(event: &ICalendarComponent, calendar: &ICalendar) -> Option<Clock> {
         seconds: start.date_time.and_utc().timestamp(),
         zone,
     })
-}
-
-fn text(entry: &ICalendarEntry) -> Option<String> {
-    let Some(value) = entry.values.first() else {
-        return Some(String::new());
-    };
-    value.as_text().map(str::to_owned)
 }

@@ -1,12 +1,12 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 
 use domain::{Outcome, ProjectId, Submission, TaskId};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::{Alongside, Store, StoreError};
+use super::{Alongside, Store, StoreError, uuids};
 
-const OWN_NAME_WHEN_AN_APP_TOOK_THE_ID: &str = "sysler-";
+const OWN: &str = "sysler-";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Name {
@@ -23,12 +23,6 @@ struct Given {
 pub struct Names {
     given: HashMap<TaskId, Given>,
     by_file: HashMap<String, TaskId>,
-    uids: HashSet<String>,
-}
-
-pub struct UidInUse {
-    pub project: ProjectId,
-    pub task: TaskId,
 }
 
 pub struct NewName<'a> {
@@ -40,22 +34,14 @@ pub struct NewName<'a> {
 
 impl Names {
     pub fn of(&self, task: TaskId) -> Name {
-        let id = task.as_uuid().to_string();
-        let is_taken = self.by_file.contains_key(&id) || self.uids.contains(&id);
-        let own = if is_taken {
-            format!("{OWN_NAME_WHEN_AN_APP_TOOK_THE_ID}{id}")
-        } else {
-            id
+        let own = format!("{OWN}{}", task.as_uuid());
+        let (file, uid) = match self.given.get(&task) {
+            Some(given) => (Some(given.file.clone()), given.uid.clone()),
+            None => (None, None),
         };
-        match self.given.get(&task) {
-            Some(given) => Name {
-                file: given.file.clone(),
-                uid: given.uid.clone().unwrap_or(own),
-            },
-            None => Name {
-                file: own.clone(),
-                uid: own,
-            },
+        Name {
+            file: file.unwrap_or_else(|| own.clone()),
+            uid: uid.unwrap_or(own),
         }
     }
 
@@ -63,12 +49,17 @@ impl Names {
         if let Some(task) = self.by_file.get(file) {
             return Some(*task);
         }
-        let id = file
-            .strip_prefix(OWN_NAME_WHEN_AN_APP_TOOK_THE_ID)
-            .unwrap_or(file);
-        let task = TaskId::from(Uuid::try_parse(id).ok()?);
+        let task = TaskId::from(id_in_own_name(file)?);
         (self.of(task).file == file).then_some(task)
     }
+}
+
+pub fn is_an_own_name(text: &str) -> bool {
+    id_in_own_name(text).is_some()
+}
+
+fn id_in_own_name(text: &str) -> Option<Uuid> {
+    Uuid::try_parse(text.strip_prefix(OWN)?).ok()
 }
 
 impl Store {
@@ -83,7 +74,6 @@ impl Store {
         for row in rows {
             let task = TaskId::from(row.task_id);
             names.by_file.insert(row.name.clone(), task);
-            names.uids.extend(row.uid.clone());
             let given = Given {
                 file: row.name,
                 uid: row.uid,
@@ -93,20 +83,20 @@ impl Store {
         Ok(names)
     }
 
-    pub async fn uses_of_uid(&self, uid: &str) -> Result<Vec<UidInUse>, StoreError> {
-        let rows = sqlx::query!(
-            "SELECT project_id, task_id FROM names_given_by_apps WHERE uid = $1",
-            uid
+    pub async fn tasks_given_uid(
+        &self,
+        uid: &str,
+        projects: &BTreeSet<ProjectId>,
+    ) -> Result<Vec<TaskId>, StoreError> {
+        let projects = uuids(projects.iter().map(|project| project.as_uuid()));
+        let tasks = sqlx::query_scalar!(
+            "SELECT task_id FROM names_given_by_apps WHERE uid = $1 AND project_id = ANY($2)",
+            uid,
+            &projects
         )
         .fetch_all(&self.pool)
         .await?;
-        Ok(rows
-            .into_iter()
-            .map(|row| UidInUse {
-                project: row.project_id.into(),
-                task: row.task_id.into(),
-            })
-            .collect())
+        Ok(tasks.into_iter().map(TaskId::from).collect())
     }
 
     pub async fn add_named(
