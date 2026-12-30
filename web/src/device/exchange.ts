@@ -100,7 +100,7 @@ async function sendChoices(api: Api, choices: MyChoices, before: Chosen): Promis
   }
 }
 
-async function agree(api: Api, { theme, language }: PersonalChoices, saved: Chosen): Promise<void> {
+async function agree(api: Api, { theme, language }: PersonalChoices, saved: Chosen, stopped: AbortSignal): Promise<void> {
   const pickedTheme = theme.unsent()
   const pickedLanguage = language.unsent() ?? (saved.language === null ? language.usual() : undefined)
   const choices = {
@@ -108,6 +108,7 @@ async function agree(api: Api, { theme, language }: PersonalChoices, saved: Chos
     ...(pickedLanguage === undefined ? {} : { language: pickedLanguage }),
   }
   const agreed = Object.keys(choices).length === 0 ? saved : await sendChoices(api, choices, saved)
+  stopped.throwIfAborted()
   if (pickedTheme !== undefined) theme.settle(pickedTheme)
   if (pickedLanguage !== undefined) language.settle(pickedLanguage)
   theme.follow(agreed.theme)
@@ -118,6 +119,7 @@ export async function exchange(
   api: Api,
   device: Device,
   choices: PersonalChoices,
+  stopped: AbortSignal,
   onSomeoneElse: () => Promise<void>,
 ): Promise<void> {
   const { theme, language, ...me } = await dataOf(api.GET('/v1/me'))
@@ -127,7 +129,7 @@ export async function exchange(
     choices.language.forget()
     await onSomeoneElse()
   }
-  await agree(api, choices, { theme, language })
+  await agree(api, choices, { theme, language }, stopped)
   const { unsent, sequences, pictures } = await device.read()
 
   const refused = new Map<string, RefusedChange>()

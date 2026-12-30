@@ -70,7 +70,7 @@ export class Household {
   #turn: Promise<unknown> = Promise.resolve()
   #exchanging: Promise<void> | undefined
   #askedAgain = false
-  #stopped = false
+  readonly #stopping = new AbortController()
   #isReadingCalendars = false
 
   constructor(api: Api, device: Device, zone: string, choices: PersonalChoices) {
@@ -176,7 +176,7 @@ export class Household {
   }
 
   stop(): void {
-    this.#stopped = true
+    this.#stopping.abort()
     this.#otherTabs.close()
     this.#device.close()
   }
@@ -192,13 +192,13 @@ export class Household {
 
   async #exchangeOnce(): Promise<Link> {
     try {
-      await navigator.locks.request(EXCHANGE_LOCK, () => exchange(this.#api, this.#device, this.#choices, () => this.#reload()))
+      await navigator.locks.request(EXCHANGE_LOCK, () => exchange(this.#api, this.#device, this.#choices, this.#stopping.signal, () => this.#reload()))
       await this.#reload()
       this.#otherTabs.postMessage(null)
       void this.readCalendars(EVENTS_KEPT_MS)
       return 'up_to_date'
     } catch (error) {
-      if (this.#stopped) return 'checking'
+      if (this.#isStopped()) return 'checking'
       return linkAfter(error)
     }
   }
@@ -213,11 +213,11 @@ export class Household {
     try {
       const list = await this.#readEvents(from, addDays(from, DAYS_OF_EVENTS - 1))
       const read = { from, zone: this.#zone, savedAt: Date.now(), list }
-      if (this.#stopped || this.#state.me?.id !== me.id) return
+      if (this.#isStopped() || this.#state.me?.id !== me.id) return
       this.#show({ events: read, isCalendarInTrouble: false })
       await this.#device.keepEvents(read, me.id)
     } catch {
-      if (!this.#stopped) this.#show({ isCalendarInTrouble: true })
+      if (!this.#isStopped()) this.#show({ isCalendarInTrouble: true })
     } finally {
       this.#isReadingCalendars = false
     }
@@ -241,7 +241,7 @@ export class Household {
   }
 
   #isStopped(): boolean {
-    return this.#stopped
+    return this.#stopping.signal.aborted
   }
 
   #wasAskedAgain(): boolean {

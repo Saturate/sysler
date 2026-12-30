@@ -11,7 +11,7 @@ import { Household } from './device/household'
 import { PretendPushBrowser, PretendReminderServer } from './device/pretendPush'
 import { PretendServer } from './device/pretendServer'
 import { ReminderChannels } from './device/reminderChannels'
-import { forgetLanguage, personalLanguage } from './look/language'
+import { forgetLanguage, personalLanguage, pickLanguage } from './look/language'
 import { forgetLook, personalTheme } from './look/look'
 import { loadRulesFromDisk } from './rules/story'
 import { type Session, SignInNeeded } from './session/session'
@@ -527,4 +527,30 @@ it('says when this device was dropped, and turns it on again', async () => {
     expect(screen.getByRole('checkbox', { name: 'On this device' })).toHaveProperty('checked', true)
   })
   expect(reminderServer.devices.size).toBe(1)
+})
+
+it('a language still on its way at sign-out never becomes that of the next person', async () => {
+  await show()
+  await vi.waitFor(() => {
+    expect(server.language).toBe('en')
+  })
+  let arrives: () => void = () => undefined
+  const answer = server.answer.bind(server)
+  const slow = vi.spyOn(server, 'answer').mockImplementation(async (request) => {
+    const reply = await answer(request)
+    if (request.method === 'PATCH') await new Promise<void>((resolve) => (arrives = resolve))
+    return reply
+  })
+  personalLanguage.forget()
+  pickLanguage('da')
+  const exchanging = household?.exchange()
+  await vi.waitFor(() => {
+    expect(server.language).toBe('da')
+  })
+  household?.stop()
+  personalLanguage.forget()
+  arrives()
+  await exchanging
+  slow.mockRestore()
+  expect(localStorage.getItem('sysler-language')).toBeNull()
 })
