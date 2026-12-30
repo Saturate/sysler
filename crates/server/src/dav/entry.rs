@@ -1,8 +1,9 @@
 use aws_lc_rs::digest::{SHA256, digest};
-use domain::{Due, Status, Task};
+use domain::{Due, Status, Task, TaskId};
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 
-use super::place::Place;
+use super::place::{EntryName, Place};
+use crate::store::GivenName;
 
 const HOW_LONG_A_TASK_LASTS: SignedDuration = SignedDuration::from_mins(30);
 const LONGEST_LINE: usize = 75;
@@ -10,6 +11,7 @@ const ALWAYS_THE_SAME_STAMP: &str = "20200101T000000Z";
 
 pub struct Entry {
     pub place: Place,
+    pub uid: String,
     pub file: String,
     pub version: String,
     pub period: Period,
@@ -28,18 +30,20 @@ struct When {
 }
 
 impl Entry {
-    pub fn of(task: &Task) -> Option<Self> {
+    pub fn of(task: &Task, given: Option<&GivenName>) -> Option<Self> {
         if task.status != Status::Open || task.trashed_at.is_some() {
             return None;
         }
         let When { lines, period } = When::of(task.due.as_ref()?)?;
         let [starts, ends] = lines;
+        let name = name_of(task.id, given);
+        let uid = given.map_or_else(|| task.id.as_uuid().to_string(), |given| given.uid.clone());
         let file = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
             "PRODID:-//Sysler//Tasks//EN",
             "BEGIN:VEVENT",
-            &format!("UID:{}", task.id.as_uuid()),
+            &format!("UID:{}", escaped(&uid)),
             &format!("DTSTAMP:{ALWAYS_THE_SAME_STAMP}"),
             &starts,
             &ends,
@@ -51,13 +55,20 @@ impl Entry {
         .map(folded)
         .concat();
         Some(Self {
-            place: Place::Entry(task.project, task.id),
+            place: Place::Entry(task.project, name),
+            uid,
             version: version_of(&file),
             file,
             period,
             repeats: task.repeat.is_some(),
         })
     }
+}
+
+pub fn name_of(task: TaskId, given: Option<&GivenName>) -> EntryName {
+    given
+        .and_then(|given| EntryName::new(&given.name))
+        .unwrap_or_else(|| EntryName::of(task))
 }
 
 impl When {

@@ -156,7 +156,7 @@ Nothing here is promised. Numbers are 👍 on the linked issue in another projec
 
 **Planned**
 
-- Move, rename and add tasks from your calendar app. Today it can only show them ([27 👍](https://github.com/super-productivity/super-productivity/issues/2719) for something similar)
+- Change repeating tasks and delete tasks from your calendar app. Today it can add, move and rename
 
 **Ideas**
 

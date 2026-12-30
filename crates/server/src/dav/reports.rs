@@ -14,7 +14,7 @@ use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 
 use super::{
     Calendar, Dav, DavError, WithEntries,
-    entry::{Entry, Period},
+    entry::{Entry, Period, name_of},
     limits::{Asked, ModestBody},
     multistatus,
     place::Place,
@@ -52,8 +52,10 @@ impl Dav {
     ) -> Result<Response, DavError> {
         let asked = Asked::try_from(wanted.props)?;
         let WithEntries { calendar, entries } = self.entries(user, project).await?;
-        let entries: HashMap<Place, &Entry> =
-            entries.iter().map(|entry| (entry.place, entry)).collect();
+        let entries: HashMap<Place, &Entry> = entries
+            .iter()
+            .map(|entry| (entry.place.clone(), entry))
+            .collect();
         let mut answered = HashSet::new();
         let responses = wanted.hrefs.into_iter().filter_map(|href| {
             let entry = Place::meant_by(&href).and_then(|place| entries.get(&place));
@@ -90,36 +92,37 @@ impl Dav {
     ) -> Result<Response, DavError> {
         let start_over = || DavError::Unmet(WebdavPrecondition::ValidSyncToken);
         let asked = Asked::try_from(sync.props)?;
-        let (responses, sync_token) =
-            match &sync.sync_token {
-                None => {
-                    let WithEntries { calendar, entries } = self.entries(user, project).await?;
-                    let responses = entries.iter().map(|entry| {
-                        answer_about(&Shown::Entry(&calendar.project, entry), user, &asked)
-                    });
-                    (responses.collect::<Vec<_>>(), calendar.sync_token())
+        let (responses, sync_token) = match &sync.sync_token {
+            None => {
+                let WithEntries { calendar, entries } = self.entries(user, project).await?;
+                let responses = entries.iter().map(|entry| {
+                    answer_about(&Shown::Entry(&calendar.project, entry), user, &asked)
+                });
+                (responses.collect::<Vec<_>>(), calendar.sync_token())
+            }
+            Some(token) => {
+                let after = sequence_in(token, project).ok_or_else(start_over)?;
+                let changes = self.store.changes_since(project, Some(after)).await?;
+                if changes.is_snapshot {
+                    return Err(start_over());
                 }
-                Some(token) => {
-                    let after = sequence_in(token, project).ok_or_else(start_over)?;
-                    let changes = self.store.changes_since(project, Some(after)).await?;
-                    if changes.is_snapshot {
-                        return Err(start_over());
+                let view = changes.state.viewed_by(user);
+                let shown = view.project(project).ok_or(DavError::NotFound)?;
+                let calendar = Calendar {
+                    project: shown.clone(),
+                    sequence: changes.sequence,
+                };
+                let given = self.store.names_given_in(project).await?;
+                let responses = changes.changed.iter().map(|task| {
+                    let given = given.get(task);
+                    match view.task(*task).and_then(|task| Entry::of(task, given)) {
+                        Some(entry) => answer_about(&Shown::Entry(shown, &entry), user, &asked),
+                        None => gone(Place::Entry(project, name_of(*task, given)).to_string()),
                     }
-                    let view = changes.state.viewed_by(user);
-                    let shown = view.project(project).ok_or(DavError::NotFound)?;
-                    let calendar = Calendar {
-                        project: shown.clone(),
-                        sequence: changes.sequence,
-                    };
-                    let responses = changes.changed.iter().map(|task| {
-                        match view.task(*task).and_then(Entry::of) {
-                            Some(entry) => answer_about(&Shown::Entry(shown, &entry), user, &asked),
-                            None => gone(Place::Entry(project, *task).to_string()),
-                        }
-                    });
-                    (responses.collect(), calendar.sync_token())
-                }
-            };
+                });
+                (responses.collect(), calendar.sync_token())
+            }
+        };
         let is_too_much = sync
             .limit
             .and_then(|limit| usize::try_from(limit.get()).ok())

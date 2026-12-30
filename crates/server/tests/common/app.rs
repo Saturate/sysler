@@ -61,6 +61,18 @@ impl App {
         api.send(request).await
     }
 
+    pub async fn add(&self, api: &Api, path: &str, file: &str) -> Reply {
+        let request = Request::builder()
+            .method(Method::PUT)
+            .uri(path)
+            .header("authorization", self.header())
+            .header("content-type", "text/calendar; charset=utf-8")
+            .header("if-none-match", "*")
+            .body(Body::from(file.to_owned()))
+            .unwrap();
+        api.send(request).await
+    }
+
     pub async fn save(&self, api: &Api, path: &str, seen: Option<&str>, file: &str) -> Reply {
         let mut request = Request::builder()
             .method(Method::PUT)

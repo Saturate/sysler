@@ -27,7 +27,7 @@
 | **Views** | Today, week, month, and a board per project. Drag tasks between days and columns |
 | **Repeats** | "Every other Tuesday", "the last day of the month", or "3 months after I last did it" |
 | **Reminders** | Sent by the server to your phone, computer or [ntfy](https://ntfy.sh), also with every app closed. They can nag until it's done |
-| **Calendars** | Your Outlook.com and Fastmail events beside your tasks, and your tasks in any calendar app that supports CalDAV. Both read-only |
+| **Calendars** | Your Outlook.com and Fastmail events beside your tasks, read-only. Your tasks in any calendar app that supports CalDAV, where you can add, move and rename them |
 | **Quick add** | "take out bins every monday 8:00 #home", in English or Danish |
 | **Languages** | English and Danish, also in reminders. [Adding one](docs/development.md#languages) is a file to translate |
 | **Offline** | The web app installs on phones and computers, and works without a connection |

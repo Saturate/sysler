@@ -17,7 +17,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::any,
 };
-use domain::{Project, ProjectId, Task, TaskId, UserId};
+use domain::{Project, ProjectId, Refusal, Task, UserId};
 use io_webdav::server::{
     body::WebdavBodyParseError,
     header::{WebdavDepth, parse_depth},
@@ -30,7 +30,7 @@ use io_webdav::server::{
 use self::{
     entry::Entry,
     limits::{Asked, LARGEST_BODY, ModestBody},
-    place::Place,
+    place::{EntryName, Place},
     properties::{Shown, answer_about},
 };
 use crate::{
@@ -113,7 +113,6 @@ impl Dav {
             .await
             .map_err(|_| DavError::TooLarge)?;
         if parts.method == Method::PUT {
-            self.check_may_see(user, &place).await?;
             return self.save(user, &place, &parts.headers, &body).await;
         }
         let body = ModestBody::new(&body)?;
@@ -132,23 +131,23 @@ impl Dav {
     }
 
     async fn check_may_see(&self, user: UserId, place: &Place) -> Result<(), DavError> {
-        match *place {
+        match place {
             Place::Root | Place::Home => Ok(()),
-            Place::Person(person) if person == user => Ok(()),
+            Place::Person(person) if *person == user => Ok(()),
             Place::Person(_) => Err(DavError::NotFound),
-            Place::Calendar(project) => self.calendar(user, project).await.map(|_| ()),
-            Place::Entry(project, task) => {
-                self.calendar(user, project).await?;
-                self.entry(user, project, task).await.map(|_| ())
+            Place::Calendar(project) => self.calendar(user, *project).await.map(|_| ()),
+            Place::Entry(project, name) => {
+                self.calendar(user, *project).await?;
+                self.entry(user, *project, name).await.map(|_| ())
             }
         }
     }
 
     async fn show(&self, user: UserId, place: &Place) -> Result<Response, DavError> {
-        let Place::Entry(project, task) = *place else {
+        let Place::Entry(project, name) = place else {
             return Ok("This address is for calendar apps.\n".into_response());
         };
-        let entry = self.entry(user, project, task).await?;
+        let entry = self.entry(user, *project, name).await?;
         let headers = [
             (CONTENT_TYPE, "text/calendar; charset=utf-8".to_owned()),
             (ETAG, entry.version),
@@ -165,7 +164,7 @@ impl Dav {
     ) -> Result<Response, DavError> {
         let wanted = Asked::try_from(parse_propfind(body.bytes())?)?;
         let about = |shown: Shown<'_>| answer_about(&shown, user, &wanted);
-        let responses = match *place {
+        let responses = match place {
             Place::Root => vec![about(Shown::Root)],
             Place::Person(_) => vec![about(Shown::Person)],
             Place::Home => {
@@ -177,7 +176,7 @@ impl Dav {
                 responses
             }
             Place::Calendar(project) if looks_inside => {
-                let WithEntries { calendar, entries } = self.entries(user, project).await?;
+                let WithEntries { calendar, entries } = self.entries(user, *project).await?;
                 let mut responses = vec![about(Shown::Calendar(&calendar))];
                 responses.extend(
                     entries
@@ -187,11 +186,13 @@ impl Dav {
                 responses
             }
             Place::Calendar(project) => {
-                vec![about(Shown::Calendar(&self.calendar(user, project).await?))]
+                vec![about(Shown::Calendar(
+                    &self.calendar(user, *project).await?,
+                ))]
             }
-            Place::Entry(project, task) => {
-                let calendar = self.calendar(user, project).await?;
-                let entry = self.entry(user, project, task).await?;
+            Place::Entry(project, name) => {
+                let calendar = self.calendar(user, *project).await?;
+                let entry = self.entry(user, *project, name).await?;
                 vec![about(Shown::Entry(&calendar.project, &entry))]
             }
         };
@@ -221,6 +222,7 @@ impl Dav {
 
     async fn entries(&self, user: UserId, id: ProjectId) -> Result<WithEntries, DavError> {
         let everything = self.store.changes_since(id, None).await?;
+        let given = self.store.names_given_in(id).await?;
         let view = everything.state.viewed_by(user);
         let project = view.project(id).filter(|project| !project.archived);
         let calendar = Calendar {
@@ -229,7 +231,10 @@ impl Dav {
         };
         Ok(WithEntries {
             calendar,
-            entries: view.tasks().filter_map(Entry::of).collect(),
+            entries: view
+                .tasks()
+                .filter_map(|task| Entry::of(task, given.get(&task.id)))
+                .collect(),
         })
     }
 
@@ -237,22 +242,34 @@ impl Dav {
         &self,
         user: UserId,
         project: ProjectId,
-        task: TaskId,
+        name: &EntryName,
     ) -> Result<Entry, DavError> {
-        let task = self.task(user, project, task).await?;
-        Entry::of(&task).ok_or(DavError::NotFound)
+        let task = self.task_named(user, project, name).await?;
+        let task = task.ok_or(DavError::NotFound)?;
+        let given = self.store.names_given_in(project).await?;
+        Entry::of(&task, given.get(&task.id)).ok_or(DavError::NotFound)
     }
 
-    async fn task(&self, user: UserId, project: ProjectId, task: TaskId) -> Result<Task, DavError> {
-        let state = self.store.task_with_project(task).await?;
-        let view = state.viewed_by(user);
-        let is_shown = view
-            .project(project)
-            .is_some_and(|project| !project.archived);
-        view.task(task)
-            .filter(|task| is_shown && task.project == project)
-            .cloned()
-            .ok_or(DavError::NotFound)
+    async fn task_named(
+        &self,
+        user: UserId,
+        project: ProjectId,
+        name: &EntryName,
+    ) -> Result<Option<Task>, DavError> {
+        let given = self.store.names_given_in(project).await?;
+        let named = given.iter().find(|(_, given)| given.name == name.as_str());
+        let id = match (named, name.as_task()) {
+            (Some((task, _)), _) => *task,
+            (None, Some(task)) if !given.contains_key(&task) => task,
+            (None, _) => return Ok(None),
+        };
+        let state = self.store.task_with_project(id).await?;
+        let task = state.viewed_by(user).task(id);
+        let task = task.filter(|task| task.project == project).cloned();
+        if task.is_none() && named.is_some() {
+            return Err(DavError::NotFound);
+        }
+        Ok(task)
     }
 }
 
@@ -303,6 +320,8 @@ impl From<NotOpened> for DavError {
 impl From<StoreError> for DavError {
     fn from(error: StoreError) -> Self {
         match error {
+            StoreError::Refused(Refusal::IdTaken) => Self::ChangedSince,
+            StoreError::Refused(Refusal::NotFound) => Self::NotFound,
             StoreError::Refused(_) => Self::ReadOnly,
             StoreError::Busy => Self::Busy,
             StoreError::Database(error) => {

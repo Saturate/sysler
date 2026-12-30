@@ -21,6 +21,7 @@ const COLLECTION: WebdavProperty = of_dav("collection");
 const PRINCIPAL: WebdavProperty = of_dav("principal");
 const READ: WebdavProperty = of_dav("read");
 const WRITE_CONTENT: WebdavProperty = of_dav("write-content");
+const BIND: WebdavProperty = of_dav("bind");
 const READ_OWN_RIGHTS: WebdavProperty = of_dav("read-current-user-privilege-set");
 const SYNC_COLLECTION: WebdavProperty = of_dav("sync-collection");
 const WHAT_A_CALENDAR_HOLDS: &str = "VEVENT";
@@ -89,7 +90,7 @@ impl Shown<'_> {
             Self::Person => Place::Person(user),
             Self::Home => Place::Home,
             Self::Calendar(calendar) => Place::Calendar(calendar.project.id),
-            Self::Entry(_, entry) => entry.place,
+            Self::Entry(_, entry) => entry.place.clone(),
         }
     }
 
@@ -109,6 +110,9 @@ impl Shown<'_> {
                 let mut rights = vec![READ, READ_OWN_RIGHTS];
                 if self.can_be_changed_by(user) {
                     rights.push(WRITE_CONTENT);
+                    if matches!(self, Self::Calendar(_)) {
+                        rights.push(BIND);
+                    }
                 }
                 return Some(WebdavPropContent::Privileges(rights));
             }

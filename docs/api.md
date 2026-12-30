@@ -49,7 +49,7 @@ The server sends reminders through [ntfy](https://ntfy.sh), to the web app on yo
 
 ## Calendar apps
 
-Fastmail, Apple Calendar, DAVx⁵ on Android and other apps that support CalDAV can show your tasks. Make a password for the app under Settings, then add a CalDAV account in the app with the address `https://your-sysler/dav/` and the username and password you got.
+Fastmail, Apple Calendar, DAVx⁵ on Android and other apps that support CalDAV can show and change your tasks. Make a password for the app under Settings, then add a CalDAV account in the app with the address `https://your-sysler/dav/` and the username and password you got.
 
 | App | Where to add it |
 |---|---|
@@ -60,9 +60,10 @@ Fastmail, Apple Calendar, DAVx⁵ on Android and other apps that support CalDAV 
 - Every project is a calendar, in the colour it has in the web app. Choose which ones your apps show under Settings.
 - In a project, every open task with a date is an event. A task with a time lasts half an hour, and one without lasts the whole day.
 - A task that repeats shows its next time only. Finished tasks leave the calendar.
+- Add an event and it becomes a task in that project. A whole-day event, or one with a time in UTC, takes the time zone most of your dated tasks use.
 - Move an event to change the task's date and time, and edit its title to rename the task. The length is always Sysler's own, so stretching an event does nothing.
-- A task that repeats, or one in a project where you are a viewer, cannot be changed from the app. Neither can an event with a place, a description, guests or a repeat, because a task has no room for them. The app gets its old copy back.
-- Nothing can be deleted from the app. Finish or delete the task in Sysler.
+- A task that repeats, or one in a project where you are a viewer, cannot be changed from the app. An event with a place, a description, guests or a repeat is refused, because it would lose them as a task.
+- Nothing can be deleted from the app, and an event cannot be moved to another project's calendar. Do both in Sysler.
 - If somebody else changed the task first, an app that says which version it saw is refused and fetches the new one.
 - The password opens the calendars and nothing else. It is shown once, and removing it stops the app at once.
 - After ten wrong passwords in a row, further wrong ones have to wait a minute. The right one always works.

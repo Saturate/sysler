@@ -22,7 +22,7 @@ const WHAT_A_TASK_HAS_NO_ROOM_FOR: [ICalendarProperty; 8] = [
 ];
 
 pub struct SentEvent {
-    pub name: String,
+    pub uid: String,
     title: String,
     starts: Clock,
     is_whole_day: bool,
@@ -49,7 +49,7 @@ impl SentEvent {
             return Err(NotATask::HoldsMore);
         }
         Ok(Self {
-            name: event.uid().ok_or(NotATask::Unreadable)?.to_owned(),
+            uid: event.uid().ok_or(NotATask::Unreadable)?.to_owned(),
             title: text(event, &ICalendarProperty::Summary).unwrap_or_default(),
             is_whole_day: is_whole_day(event),
             starts: start_of(event, &calendar).ok_or(NotATask::Unreadable)?,
@@ -60,8 +60,18 @@ impl SentEvent {
         if self.title == shown {
             return Ok(None);
         }
-        let title = Title::new(&self.title).map_err(|_| NotATask::Unreadable)?;
-        Ok(Some(title))
+        self.title().map(Some)
+    }
+
+    pub fn title(&self) -> Result<Title, NotATask> {
+        Title::new(&self.title).map_err(|_| NotATask::Unreadable)
+    }
+
+    pub fn zone(&self) -> Option<Zone> {
+        if self.is_whole_day || self.starts.zone.is_utc() {
+            return None;
+        }
+        Zone::named(&self.starts.zone.name()?).ok()
     }
 
     pub fn due_unless(&self, current: &Due) -> Result<Option<Due>, NotATask> {
@@ -71,7 +81,7 @@ impl SentEvent {
         Ok((!is_same_moment).then_some(due))
     }
 
-    fn due_in(&self, zone: &Zone) -> Option<Due> {
+    pub fn due_in(&self, zone: &Zone) -> Option<Due> {
         let local = if self.is_whole_day {
             self.starts.local()?
         } else {

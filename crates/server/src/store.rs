@@ -1,3 +1,4 @@
+mod given_names;
 mod reminding;
 mod transfer;
 
@@ -22,6 +23,8 @@ use crate::{
     picture::{Picture, PictureId},
     theme::Theme,
 };
+pub use given_names::GivenName;
+use given_names::Naming;
 pub use reminding::{Address, Channel, NewDeviceResult, Reminding};
 use transfer::applied_to;
 pub use transfer::{Everything, ImportError};
@@ -129,9 +132,17 @@ impl Store {
         &self,
         submissions: &[Submission],
     ) -> Result<Vec<Outcome>, StoreError> {
+        self.submit_all(submissions, None).await
+    }
+
+    async fn submit_all(
+        &self,
+        submissions: &[Submission],
+        naming: Option<&Naming<'_>>,
+    ) -> Result<Vec<Outcome>, StoreError> {
         let mut last = StoreError::Busy;
         for _ in 0..ATTEMPTS {
-            match self.try_submit(submissions).await {
+            match self.try_submit(submissions, naming).await {
                 Ok(Attempt::Settled(result)) => return result.map_err(StoreError::Refused),
                 Ok(Attempt::TaskMovedMeanwhile) => last = StoreError::Busy,
                 Err(error) if is_unique_violation(&error) => {
@@ -146,6 +157,7 @@ impl Store {
     async fn try_submit(
         &self,
         submissions: &[Submission],
+        naming: Option<&Naming<'_>>,
     ) -> Result<Attempt<Vec<Outcome>>, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
         let mut outcomes = Vec::new();
@@ -155,6 +167,9 @@ impl Store {
                 Attempt::Settled(Err(refusal)) => return Ok(Attempt::Settled(Err(refusal))),
                 Attempt::TaskMovedMeanwhile => return Ok(Attempt::TaskMovedMeanwhile),
             }
+        }
+        if let Some(naming) = naming {
+            naming.save(&mut transaction).await?;
         }
         transaction.commit().await?;
         Ok(Attempt::Settled(Ok(outcomes)))
