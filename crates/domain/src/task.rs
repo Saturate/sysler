@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    ChecklistItem, LabelId, Notes, OutsideCalendar, Placement, ProjectId, Reminder, Repeat, TaskId,
-    Title, UserId, Zone,
+    ChecklistItem, LabelId, Notes, OutsideCalendar, Placement, Project, ProjectId, Reminder,
+    Repeat, TaskId, Title, UserId, Zone,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -122,6 +122,22 @@ impl Task {
                 .collect(),
             ..self.clone()
         }
+    }
+
+    pub(crate) fn with_the_next_turn(mut self, project: &Project) -> Self {
+        let Some(turns) = self
+            .repeat
+            .as_mut()
+            .and_then(|repeat| repeat.turns.as_mut())
+        else {
+            return self;
+        };
+        let next = turns.next(project);
+        if let Some(next) = next {
+            *turns = turns.given_to(next);
+        }
+        self.assignees = next.into_iter().collect();
+        self
     }
 }
 

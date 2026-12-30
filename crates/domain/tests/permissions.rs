@@ -161,6 +161,10 @@ fn rules() -> Vec<Rule> {
                 }),
             ),
         }),
+        rule(Role::Editor, |_| Action::SetTurns {
+            task: task_id(1),
+            turns: edit(None, None),
+        }),
         rule(Role::Editor, |_| Action::SetPriority {
             task: task_id(1),
             priority: edit(Priority::Normal, Priority::High),
@@ -275,7 +279,7 @@ fn rules() -> Vec<Rule> {
     ]
 }
 
-const ACTIONS_THAT_NEED_A_ROLE: usize = 36;
+const ACTIONS_THAT_NEED_A_ROLE: usize = 37;
 
 fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
     Some(match action {
@@ -316,6 +320,7 @@ fn number_among_actions_that_need_a_role(action: &Action) -> Option<usize> {
         Action::SetUnassignedReminders { .. } => 33,
         Action::SetWholeDayReminderTime { .. } => 34,
         Action::MoveChecklistItem { .. } => 35,
+        Action::SetTurns { .. } => 36,
     })
 }
 

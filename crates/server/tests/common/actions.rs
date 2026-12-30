@@ -4,6 +4,7 @@ use super::*;
 
 pub const GARDEN: u128 = 0x101;
 pub const SOIL: u128 = 0x201;
+pub const BATHROOM: u128 = 0x202;
 
 pub fn every_kind_of_action() -> Vec<Value> {
     let task = uuid(PLANTS);
@@ -59,5 +60,10 @@ pub fn every_kind_of_action() -> Vec<Value> {
         json!({"type": "add_checklist_item", "task": task, "item": uuid(0x501), "text": "Fill can"}),
         json!({"type": "add_checklist_item", "task": task, "item": uuid(0x502), "text": "Find can"}),
         json!({"type": "move_checklist_item", "task": task, "item": uuid(0x502), "after": null}),
+        create_task(HOME, BATHROOM, "Clean the bathroom"),
+        set_due(BATHROOM, "2026-12-01"),
+        repeat_daily(BATHROOM),
+        json!({"type": "set_turns", "task": uuid(BATHROOM), "turns": {"seen": null, "to": {"order": [uuid(ALLAN), uuid(PARTNER)], "now": uuid(PARTNER)}}}),
+        complete(BATHROOM),
     ]
 }

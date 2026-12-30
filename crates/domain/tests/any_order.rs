@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use common::*;
 use domain::{
     Action, AppliesTo, Cadence, ChecklistItemId, DayOfMonth, Every, MinutesBefore, NagInterval,
-    Placement, Priority, Reminder, RepeatRule, State, Status, Submission, Task, TaskId, Unit,
-    UserId,
+    Placement, Priority, Reminder, RepeatRule, State, Status, Submission, Task, TaskId, Turns,
+    Unit, UserId,
 };
 use jiff::SignedDuration;
 use proptest::prelude::*;
@@ -104,6 +104,16 @@ fn task_actions() -> impl Strategy<Value = Build> {
             build(move |task| Action::SetRepeat {
                 task,
                 repeat: edit(None, to),
+            })
+        }),
+        prop::option::of(any::<bool>()).prop_map(|now| -> Build {
+            let turns = now.map(|is_allan| {
+                let now = if is_allan { allan() } else { partner() };
+                Turns::new(vec![allan(), partner()], now).unwrap()
+            });
+            build(move |task| Action::SetTurns {
+                task,
+                turns: edit(None, turns.clone()),
             })
         }),
         Just(()).prop_map(|()| -> Build {

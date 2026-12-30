@@ -37,6 +37,8 @@ pub enum Refusal {
     ActionIdReused,
     RepeatNeedsDueDate,
     ReminderNeedsDueDate,
+    TurnsNeedRepeat,
+    CannotTakeTurns,
     TaskIsDone,
     TaskInTrash,
     OutsideCalendar,
@@ -218,6 +220,10 @@ impl fmt::Display for Refusal {
             Self::ActionIdReused => "that action ID was used for something else",
             Self::RepeatNeedsDueDate => "a repeating task needs a due date",
             Self::ReminderNeedsDueDate => "a reminder needs a due date",
+            Self::TurnsNeedRepeat => "only a repeating task can have people taking turns",
+            Self::CannotTakeTurns => {
+                "that person cannot change this project, so they cannot take turns"
+            }
             Self::TaskIsDone => "the task is already done",
             Self::TaskInTrash => "the task is in the trash",
             Self::OutsideCalendar => "the date is outside the supported calendar",

@@ -8,7 +8,7 @@ use jiff::{Timestamp, civil::Date};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-const KINDS_OF_ACTION: usize = 37;
+const KINDS_OF_ACTION: usize = 38;
 
 #[derive(Deserialize)]
 struct Story {
