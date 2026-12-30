@@ -62,7 +62,7 @@ Fastmail, Apple Calendar, DAVx⁵ on Android and other apps that support CalDAV 
 - A task that repeats shows its next time only. Finished tasks leave the calendar.
 - Add an event and it becomes a task in that project. A whole-day event, or one with a time in UTC, takes the time zone most of your dated tasks use.
 - Move an event to change the task's date and time, and edit its title to rename the task. The length is always Sysler's own, so stretching an event does nothing.
-- A task that repeats, or one in a project where you are a viewer, cannot be changed from the app. An event with a place, a description, guests, categories or a repeat is refused, because it would lose them as a task. So is one marked private, because everyone in the project can see a task.
+- A task that repeats, or one in a project where you are a viewer, cannot be changed from the app. An event with a place, a description, guests, categories or a repeat is refused, because it would lose them as a task. So is one marked private, because everyone in the project can see a task. Some apps, such as DAVx⁵, then remove the event from the phone without saying why.
 - Nothing can be deleted from the app, and an event cannot be moved to another project's calendar. Do both in Sysler.
 - If somebody else changed the task first, an app that says which version it saw is refused and fetches the new one.
 - The password opens the calendars and nothing else. It is shown once, and removing it stops the app at once.
