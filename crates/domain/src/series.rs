@@ -3,13 +3,16 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{Due, OutsideCalendar, RepeatRule, SeriesId, TaskId};
+use crate::{Due, OutsideCalendar, RepeatRule, SeriesId, TaskId, Turns};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Repeat {
     pub series: SeriesId,
     pub rule: RepeatRule,
     pub scheduled: Due,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub turns: Option<Turns>,
 }
 
 impl Repeat {
@@ -35,6 +38,7 @@ impl Repeat {
             series: self.series,
             rule: self.rule.moved(self.scheduled.date, to.date),
             scheduled: to.clone(),
+            turns: self.turns.clone(),
         }
     }
 

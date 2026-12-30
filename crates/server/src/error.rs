@@ -124,6 +124,8 @@ fn status_for(refusal: Refusal) -> StatusCode {
         | Refusal::ActionIdReused
         | Refusal::RepeatNeedsDueDate
         | Refusal::ReminderNeedsDueDate
+        | Refusal::TurnsNeedRepeat
+        | Refusal::CannotTakeTurns
         | Refusal::TaskIsDone
         | Refusal::TaskInTrash
         | Refusal::OutsideCalendar

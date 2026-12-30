@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 use crate::{
     ActionId, ChecklistItemId, ColumnId, Due, LabelId, NotesText, Placement, Priority, ProjectId,
-    Rank, RemindWhenUnassigned, Reminder, RepeatRule, Role, TaskId, Title, UserId,
+    Rank, RemindWhenUnassigned, Reminder, RepeatRule, Role, TaskId, Title, Turns, UserId,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -131,6 +131,10 @@ pub enum Action {
     SetRepeat {
         task: TaskId,
         repeat: Edit<Option<RepeatRule>>,
+    },
+    SetTurns {
+        task: TaskId,
+        turns: Edit<Option<Turns>>,
     },
     SetPriority {
         task: TaskId,
@@ -258,6 +262,7 @@ impl Action {
             Self::SetTitle { task, .. }
             | Self::SetDue { task, .. }
             | Self::SetRepeat { task, .. }
+            | Self::SetTurns { task, .. }
             | Self::SetPriority { task, .. }
             | Self::SetReminder { task, .. }
             | Self::CompleteTask { task, .. }

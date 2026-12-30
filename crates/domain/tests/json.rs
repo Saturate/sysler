@@ -174,3 +174,35 @@ fn tasks_and_projects_stored_before_boards_existed_still_load() {
     let project = from_value::<domain::Project>(project).unwrap();
     assert!(project.board.columns.is_empty());
 }
+
+#[test]
+fn a_repeat_stored_before_turns_existed_still_loads() {
+    let repeat = json!({
+        "series": TASK,
+        "rule": {"from": "completion", "every": 2, "unit": "weeks"},
+        "scheduled": {"date": "2027-01-05", "time": null, "zone": "Europe/Copenhagen"},
+    });
+    let repeat = from_value::<domain::Repeat>(repeat).unwrap();
+    assert_eq!(repeat.turns, None);
+}
+
+#[test]
+fn turns_need_two_different_people_and_one_whose_turn_it_is() {
+    const OTHER: &str = "00000000-0000-0000-0000-0000000000aa";
+    let turns = |order: Value, now: &str| {
+        json!({
+            "type": "set_turns", "task": TASK,
+            "turns": {"seen": null, "to": {"order": order, "now": now}},
+        })
+    };
+    assert!(!is_refused(turns(json!([TASK, OTHER]), OTHER)));
+    assert!(is_refused(turns(json!([TASK]), TASK)));
+    assert!(is_refused(turns(json!([TASK, OTHER, TASK]), TASK)));
+    assert!(is_refused(turns(
+        json!([TASK, OTHER]),
+        TASK.replace('1', "2").as_str()
+    )));
+    assert!(is_refused(
+        json!({"type": "set_turns", "task": TASK, "turns": {"seen": null}})
+    ));
+}

@@ -302,7 +302,10 @@ fn every_change() -> Vec<(&'static str, Value)> {
         ),
         (
             "update_task",
-            json!({"task": task, "title": "Water cactus"}),
+            json!({
+                "task": task, "title": "Water cactus", "repeat": {"every": 1, "unit": "weeks"},
+                "due": {"date": "2027-01-31", "zone": "Europe/Copenhagen"},
+            }),
         ),
         (
             "set_label",
@@ -329,6 +332,10 @@ fn every_change() -> Vec<(&'static str, Value)> {
         (
             "set_assignee",
             json!({"task": task, "person": uuid(EDITOR), "assigned": true}),
+        ),
+        (
+            "set_turns",
+            json!({"task": task, "people": [uuid(ALLAN), uuid(EDITOR)], "now": uuid(ALLAN)}),
         ),
         (
             "add_checklist_item",
@@ -495,6 +502,7 @@ async fn claude_has_a_tool_for_every_kind_of_action(pool: PgPool) {
         ("remove_checklist_item", json!({"task": id, "item": item})),
         ("merge_notes", json!({"task": id, "text": "Every week"})),
         ("move_task", json!({"task": id, "column": column})),
+        ("set_turns", json!({"task": id, "people": []})),
         ("move_task", json!({"task": id, "project": garden})),
         ("complete_task", json!({"task": id})),
         ("reopen_task", json!({"task": id})),
@@ -573,6 +581,46 @@ async fn claude_puts_a_step_first_or_right_after_another(pool: PgPool) {
             .collect();
         assert_eq!(texts, expected);
     }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn claude_lets_people_take_turns_and_says_who_is_next(pool: PgPool) {
+    let api = filled_home(pool).await;
+    let new = json!({
+        "project": uuid(HOME), "title": "Clean the bathroom", "assignees": [uuid(EDITOR)],
+        "due": {"date": "2027-01-31", "zone": "Europe/Copenhagen"},
+        "repeat": {"every": 2, "unit": "weeks"},
+    });
+    let task = must_call(&api, ALLAN, "create_task", new).await["task"]["id"].clone();
+    let people = json!([uuid(ALLAN), uuid(EDITOR)]);
+
+    let alone = json!({"task": task, "people": [uuid(ALLAN)]});
+    let alone = call(&api, ALLAN, "set_turns", alone).await;
+    assert!(complaint(&alone).contains("at least two people"));
+    let looks = json!({"task": task, "people": [uuid(ALLAN), uuid(VIEWER)]});
+    let looks = call(&api, ALLAN, "set_turns", looks).await;
+    assert!(complaint(&looks).contains("cannot take turns"));
+
+    let start = json!({"task": task, "people": people});
+    let started = must_call(&api, ALLAN, "set_turns", start).await["task"].clone();
+    assert_eq!(started["repeat"]["turns"]["now"], uuid(EDITOR));
+    assert_eq!(
+        started["next_turn_name"],
+        format!("{}@example.test", uuid(ALLAN))
+    );
+
+    let swap = json!({"task": task, "people": people, "now": uuid(ALLAN)});
+    let swapped = must_call(&api, ALLAN, "set_turns", swap).await["task"].clone();
+    assert_eq!(swapped["assignees"], json!([uuid(ALLAN)]));
+
+    must_call(&api, ALLAN, "complete_task", json!({"task": task})).await;
+    let left = json!({"project": uuid(HOME)});
+    let left = must_call(&api, ALLAN, "list_tasks", left).await;
+    let next = left["tasks"].as_array().unwrap();
+    let next = next
+        .iter()
+        .find(|task| task["title"] == "Clean the bathroom");
+    assert_eq!(next.unwrap()["assignees"], json!([uuid(EDITOR)]));
 }
 
 #[sqlx::test(migrator = "server::MIGRATOR")]

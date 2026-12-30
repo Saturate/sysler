@@ -15,7 +15,7 @@ use domain::{
     Action, ActionId, AppliesTo, Board, Cadence, CalendarId, Conflict, DayOfMonth, DayOfYear, Due,
     Edit, Every, LabelId, MinutesBefore, NagInterval, NotesText, Placement, Priority, Project,
     ProjectId, Rank, Refusal, RemindWhenUnassigned, Reminder, ReminderSettings, RepeatRule, State,
-    Status, Submission, Task, TaskId, Title, Unit, UserId, WeekdayName, Weekdays, Zone,
+    Status, Submission, Task, TaskId, Title, Turns, Unit, UserId, WeekdayName, Weekdays, Zone,
 };
 use jiff::{
     Timestamp,
@@ -357,6 +357,23 @@ struct AssigneeSwitch {
     #[schemars(with = "String", description = "Person ID of a project member")]
     person: UserId,
     assigned: bool,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TurnsInput {
+    #[schemars(with = "String", description = "ID of a repeating task")]
+    task: TaskId,
+    #[schemars(
+        with = "Vec<String>",
+        description = "Person IDs in the order they take turns, at least two. They must be able to edit the project. Leave it empty to stop taking turns"
+    )]
+    people: Vec<UserId>,
+    #[schemars(
+        with = "Option<String>",
+        description = "Person ID of whose turn it is. Leave out to keep it as it is, or to start with whoever has the task or else the first person"
+    )]
+    now: Option<UserId>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -726,6 +743,7 @@ struct TaskView {
     column_name: Option<Title>,
     label_names: Vec<Title>,
     assignee_names: Vec<String>,
+    next_turn_name: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1018,6 +1036,23 @@ impl Tools {
             assigned: switch.assigned,
         };
         reply(self.change(&parts, Some(task), vec![action]).await)
+    }
+
+    #[tool(
+        description = "Let people take turns on a repeating task, or change the order or whose turn it is. Each time it is done, the next one is assigned to the next person. When somebody does another person's turn, set now to them before completing the task",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn set_turns(
+        &self,
+        Extension(parts): Extension<Parts>,
+        Parameters(input): Parameters<TurnsInput>,
+    ) -> CallToolResult {
+        reply(self.share_turns(&parts, input).await)
     }
 
     #[tool(
@@ -1951,6 +1986,29 @@ impl Tools {
         self.change(parts, Some(id), actions).await
     }
 
+    async fn share_turns(&self, parts: &Parts, input: TurnsInput) -> Result<Changed, ApiError> {
+        let task = self.one(parts, input.task).await?.task;
+        let seen = task.repeat.and_then(|repeat| repeat.turns);
+        let to = if input.people.is_empty() {
+            None
+        } else {
+            let current = seen.as_ref().map(Turns::now);
+            let now = input.now.or_else(|| {
+                let mut likely = current.into_iter().chain(task.assignees);
+                likely
+                    .find(|user| input.people.contains(user))
+                    .or_else(|| input.people.first().copied())
+            });
+            let now = now.ok_or_else(|| invalid("say whose turn it is"))?;
+            Some(Turns::new(input.people, now).map_err(|error| invalid(&error.to_string()))?)
+        };
+        let action = Action::SetTurns {
+            task: input.task,
+            turns: Edit { seen, to },
+        };
+        self.change(parts, Some(input.task), vec![action]).await
+    }
+
     async fn relocate(&self, parts: &Parts, to: &Move) -> Result<Changed, ApiError> {
         let id = to.task;
         let current = self.one(parts, id).await?.task;
@@ -2099,6 +2157,13 @@ fn described(state: &State, viewer: UserId, task: &Task, people: &People) -> Tas
             .filter(|user| project.is_some_and(|project| project.role_of(**user).is_some()))
             .filter_map(|user| people.get(user).cloned())
             .collect(),
+        next_turn_name: task
+            .repeat
+            .as_ref()
+            .and_then(|repeat| repeat.turns.as_ref())
+            .zip(project)
+            .and_then(|(turns, project)| turns.next(project))
+            .and_then(|user| people.get(&user).cloned()),
         task: task.clone(),
     }
 }

@@ -83,6 +83,7 @@ pub enum Field {
     Title,
     Due,
     Repeat,
+    Turns,
     Priority,
     Reminder,
     ChecklistItem,

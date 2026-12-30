@@ -6,7 +6,8 @@ use crate::{
     Action, ActionId, AppliesTo, Change, ChecklistChange, ChecklistItem, ChecklistItemId,
     ChecklistMove, Column, ColumnId, Conflict, Due, Edit, Field, LabelId, Notes, Outcome,
     Placement, Project, ProjectChange, ProjectChangeKind, ProjectId, Refusal, Repeat, RepeatRule,
-    Role, SeriesId, State, Status, Submission, Swap, Task, TaskChangeKind, TaskEdit, Title, UserId,
+    Role, SeriesId, State, Status, Submission, Swap, Task, TaskChangeKind, TaskEdit, Title, Turns,
+    UserId,
 };
 
 impl State {
@@ -215,6 +216,10 @@ impl State {
             }
             Action::SetRepeat { task, repeat } => {
                 set_repeat(self.active(*task, submission.at)?, repeat, submission.id)
+            }
+            Action::SetTurns { task, turns } => {
+                let task = self.active(*task, submission.at)?;
+                set_turns(task, self.existing_project(task.project)?, turns)
             }
             Action::SetPriority { task, priority } => {
                 let task = self.active(*task, submission.at)?;
@@ -492,13 +497,12 @@ impl State {
             return Ok(outcome);
         };
         let upcoming = repeat.after(due, at)?;
+        let project = self.existing_project(task.project)?;
         let next = Task {
-            placement: self
-                .existing_project(task.project)?
-                .board
-                .first_open_place(),
+            placement: project.board.first_open_place(),
             ..task.following(upcoming.task_id_following(task.id), upcoming)
-        };
+        }
+        .with_the_next_turn(project);
         if self.tasks.contains_key(&next.id) {
             return Err(Refusal::IdTaken);
         }
@@ -679,6 +683,21 @@ fn leaving_behind_what_does_not_fit(
             outcome = outcome.editing(task, edit);
         }
     }
+    let Some(repeat) = &task.repeat else {
+        return outcome;
+    };
+    let Some(turns) = &repeat.turns else {
+        return outcome;
+    };
+    let still = turns.within(target);
+    let now = still.as_ref().map(Turns::now);
+    if still.as_ref() != Some(turns) {
+        outcome = turns_changed(outcome, task, repeat, still);
+    }
+    if let Some(now) = now.filter(|now| *now != turns.now()) {
+        let before = Some(turns.now()).filter(|user| target.role_of(*user).is_some());
+        outcome = handed_to(outcome, task, before, now);
+    }
     outcome
 }
 
@@ -742,6 +761,7 @@ fn set_repeat(
                     .map_or_else(|| SeriesId::from(action.as_uuid()), |repeat| repeat.series),
                 rule,
                 scheduled,
+                turns: task.repeat.as_ref().and_then(|repeat| repeat.turns.clone()),
             })
         }
     };
@@ -753,6 +773,68 @@ fn set_repeat(
         outcome = outcome.editing(task, TaskEdit::Repeat(swap));
     }
     Ok(outcome.overwriting(Field::Repeat, overwrites))
+}
+
+fn set_turns(
+    task: &Task,
+    project: &Project,
+    edit: &Edit<Option<Turns>>,
+) -> Result<Outcome, Refusal> {
+    let current = task
+        .repeat
+        .as_ref()
+        .and_then(|repeat| repeat.turns.as_ref());
+    if current == edit.to.as_ref() {
+        return Ok(Outcome::default());
+    }
+    if task.status != Status::Open {
+        return Err(Refusal::TaskIsDone);
+    }
+    let repeat = task.repeat.as_ref().ok_or(Refusal::TurnsNeedRepeat)?;
+    let mut outcome = turns_changed(Outcome::default(), task, repeat, edit.to.clone());
+    if let Some(turns) = &edit.to {
+        let is_new = |user: &UserId| !current.is_some_and(|turns| turns.order().contains(user));
+        let mut joining = turns.order().iter().filter(|user| is_new(user));
+        let is_handed_over = current.map(Turns::now) != Some(turns.now());
+        if !joining.all(|user| project.lets_change_tasks(*user))
+            || (is_handed_over && !project.lets_change_tasks(turns.now()))
+        {
+            return Err(Refusal::CannotTakeTurns);
+        }
+        if is_handed_over {
+            outcome = handed_to(outcome, task, task.assignees.iter().copied(), turns.now());
+        }
+    }
+    Ok(outcome.overwriting(Field::Turns, current != edit.seen.as_ref()))
+}
+
+fn turns_changed(outcome: Outcome, task: &Task, repeat: &Repeat, turns: Option<Turns>) -> Outcome {
+    let swap = Swap {
+        from: Some(repeat.clone()),
+        to: Some(Repeat {
+            turns,
+            ..repeat.clone()
+        }),
+    };
+    outcome.editing(task, TaskEdit::Repeat(swap))
+}
+
+fn handed_to(
+    mut outcome: Outcome,
+    task: &Task,
+    before: impl IntoIterator<Item = UserId>,
+    now: UserId,
+) -> Outcome {
+    let before = before.into_iter().filter(|user| *user != now);
+    let changes = before.map(|user| (user, false)).chain([(now, true)]);
+    for (user, to) in changes {
+        let from = task.assignees.contains(&user);
+        if from != to {
+            let assigned = Swap { from, to };
+            outcome = outcome.editing(task, TaskEdit::Assignee { user, assigned });
+        }
+    }
+    outcome
 }
 
 fn notes_changed(task: &Task, to: Notes, kept_both: bool) -> Outcome {

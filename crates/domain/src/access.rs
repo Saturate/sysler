@@ -32,6 +32,7 @@ impl State {
             Action::SetTitle { task, .. }
             | Action::SetDue { task, .. }
             | Action::SetRepeat { task, .. }
+            | Action::SetTurns { task, .. }
             | Action::SetPriority { task, .. }
             | Action::SetReminder { task, .. }
             | Action::CompleteTask { task, .. }

@@ -1518,6 +1518,28 @@
             "type": "object",
             "required": [
               "task",
+              "turns",
+              "type"
+            ],
+            "properties": {
+              "task": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "turns": {
+                "$ref": "#/components/schemas/Edit_Option_Turns"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_turns"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "task",
               "priority",
               "type"
             ],
@@ -2857,6 +2879,68 @@
         },
         "additionalProperties": false
       },
+      "Edit_Option_Turns": {
+        "type": "object",
+        "required": [
+          "seen",
+          "to"
+        ],
+        "properties": {
+          "seen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "order",
+                  "now"
+                ],
+                "properties": {
+                  "now": {
+                    "$ref": "#/components/schemas/UserId"
+                  },
+                  "order": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/UserId"
+                    },
+                    "minItems": 2
+                  }
+                }
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "order",
+                  "now"
+                ],
+                "properties": {
+                  "now": {
+                    "$ref": "#/components/schemas/UserId"
+                  },
+                  "order": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/UserId"
+                    },
+                    "minItems": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "Edit_Placement": {
         "type": "object",
         "required": [
@@ -3148,6 +3232,7 @@
           "title",
           "due",
           "repeat",
+          "turns",
           "priority",
           "reminder",
           "checklist_item",
@@ -3990,6 +4075,8 @@
           "action_id_reused",
           "repeat_needs_due_date",
           "reminder_needs_due_date",
+          "turns_need_repeat",
+          "cannot_take_turns",
           "task_is_done",
           "task_in_trash",
           "outside_calendar",
@@ -4090,7 +4177,8 @@
         "required": [
           "series",
           "rule",
-          "scheduled"
+          "scheduled",
+          "turns"
         ],
         "properties": {
           "rule": {
@@ -4101,6 +4189,16 @@
           },
           "series": {
             "$ref": "#/components/schemas/SeriesId"
+          },
+          "turns": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Turns"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -4552,7 +4650,8 @@
                 "required": [
                   "series",
                   "rule",
-                  "scheduled"
+                  "scheduled",
+                  "turns"
                 ],
                 "properties": {
                   "rule": {
@@ -4563,6 +4662,16 @@
                   },
                   "series": {
                     "$ref": "#/components/schemas/SeriesId"
+                  },
+                  "turns": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Turns"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -4578,7 +4687,8 @@
                 "required": [
                   "series",
                   "rule",
-                  "scheduled"
+                  "scheduled",
+                  "turns"
                 ],
                 "properties": {
                   "rule": {
@@ -4589,6 +4699,16 @@
                   },
                   "series": {
                     "$ref": "#/components/schemas/SeriesId"
+                  },
+                  "turns": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Turns"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -5568,6 +5688,25 @@
             "items": {
               "$ref": "#/components/schemas/Task"
             }
+          }
+        }
+      },
+      "Turns": {
+        "type": "object",
+        "required": [
+          "order",
+          "now"
+        ],
+        "properties": {
+          "now": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "order": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserId"
+            },
+            "minItems": 2
           }
         }
       },
