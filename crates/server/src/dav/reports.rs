@@ -14,7 +14,7 @@ use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 
 use super::{
     Calendar, Dav, DavError, WithEntries,
-    entry::{Entry, Period, name_of},
+    entry::{Entry, Period},
     limits::{Asked, ModestBody},
     multistatus,
     place::Place,
@@ -112,12 +112,11 @@ impl Dav {
                     project: shown.clone(),
                     sequence: changes.sequence,
                 };
-                let given = self.store.names_given_in(project).await?;
+                let names = self.store.names_in(project).await?;
                 let responses = changes.changed.iter().map(|task| {
-                    let given = given.get(task);
-                    match view.task(*task).and_then(|task| Entry::of(task, given)) {
+                    match view.task(*task).and_then(|task| Entry::of(task, &names)) {
                         Some(entry) => answer_about(&Shown::Entry(shown, &entry), user, &asked),
-                        None => gone(Place::Entry(project, name_of(*task, given)).to_string()),
+                        None => gone(Place::Entry(project, names.of(*task).file).to_string()),
                     }
                 });
                 (responses.collect(), calendar.sync_token())

@@ -30,13 +30,13 @@ use io_webdav::server::{
 use self::{
     entry::Entry,
     limits::{Asked, LARGEST_BODY, ModestBody},
-    place::{EntryName, Place},
+    place::Place,
     properties::{Shown, answer_about},
 };
 use crate::{
     app_passwords::{AppPasswords, NotOpened},
     basic_sign_in::typed_in,
-    store::{Store, StoreError},
+    store::{Names, Store, StoreError},
 };
 
 const WELL_KNOWN: &str = "/.well-known/caldav";
@@ -222,7 +222,7 @@ impl Dav {
 
     async fn entries(&self, user: UserId, id: ProjectId) -> Result<WithEntries, DavError> {
         let everything = self.store.changes_since(id, None).await?;
-        let given = self.store.names_given_in(id).await?;
+        let names = self.store.names_in(id).await?;
         let view = everything.state.viewed_by(user);
         let project = view.project(id).filter(|project| !project.archived);
         let calendar = Calendar {
@@ -233,43 +233,31 @@ impl Dav {
             calendar,
             entries: view
                 .tasks()
-                .filter_map(|task| Entry::of(task, given.get(&task.id)))
+                .filter_map(|task| Entry::of(task, &names))
                 .collect(),
         })
     }
 
-    async fn entry(
-        &self,
-        user: UserId,
-        project: ProjectId,
-        name: &EntryName,
-    ) -> Result<Entry, DavError> {
-        let task = self.task_named(user, project, name).await?;
-        let task = task.ok_or(DavError::NotFound)?;
-        let given = self.store.names_given_in(project).await?;
-        Entry::of(&task, given.get(&task.id)).ok_or(DavError::NotFound)
+    async fn entry(&self, user: UserId, project: ProjectId, name: &str) -> Result<Entry, DavError> {
+        let names = self.store.names_in(project).await?;
+        let task = self.task_called(user, project, &names, name).await?;
+        task.and_then(|task| Entry::of(&task, &names))
+            .ok_or(DavError::NotFound)
     }
 
-    async fn task_named(
+    async fn task_called(
         &self,
         user: UserId,
         project: ProjectId,
-        name: &EntryName,
+        names: &Names,
+        name: &str,
     ) -> Result<Option<Task>, DavError> {
-        let given = self.store.names_given_in(project).await?;
-        let named = given.iter().find(|(_, given)| given.name == name.as_str());
-        let id = match (named, name.as_task()) {
-            (Some((task, _)), _) => *task,
-            (None, Some(task)) if !given.contains_key(&task) => task,
-            (None, _) => return Ok(None),
+        let Some(id) = names.task_called(name) else {
+            return Ok(None);
         };
         let state = self.store.task_with_project(id).await?;
         let task = state.viewed_by(user).task(id);
-        let task = task.filter(|task| task.project == project).cloned();
-        if task.is_none() && named.is_some() {
-            return Err(DavError::NotFound);
-        }
-        Ok(task)
+        Ok(task.filter(|task| task.project == project).cloned())
     }
 }
 
@@ -320,7 +308,7 @@ impl From<NotOpened> for DavError {
 impl From<StoreError> for DavError {
     fn from(error: StoreError) -> Self {
         match error {
-            StoreError::Refused(Refusal::IdTaken) => Self::ChangedSince,
+            StoreError::Refused(Refusal::IdTaken | Refusal::ChangedSince) => Self::ChangedSince,
             StoreError::Refused(Refusal::NotFound) => Self::NotFound,
             StoreError::Refused(_) => Self::ReadOnly,
             StoreError::Busy => Self::Busy,

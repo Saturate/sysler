@@ -1,9 +1,9 @@
 use aws_lc_rs::digest::{SHA256, digest};
-use domain::{Due, Status, Task, TaskId};
+use domain::{Due, Status, Task};
 use jiff::{SignedDuration, Timestamp, tz::TimeZone};
 
-use super::place::{EntryName, Place};
-use crate::store::GivenName;
+use super::place::Place;
+use crate::store::Names;
 
 const HOW_LONG_A_TASK_LASTS: SignedDuration = SignedDuration::from_mins(30);
 const LONGEST_LINE: usize = 75;
@@ -30,20 +30,19 @@ struct When {
 }
 
 impl Entry {
-    pub fn of(task: &Task, given: Option<&GivenName>) -> Option<Self> {
+    pub fn of(task: &Task, names: &Names) -> Option<Self> {
         if task.status != Status::Open || task.trashed_at.is_some() {
             return None;
         }
         let When { lines, period } = When::of(task.due.as_ref()?)?;
         let [starts, ends] = lines;
-        let name = name_of(task.id, given);
-        let uid = given.map_or_else(|| task.id.as_uuid().to_string(), |given| given.uid.clone());
+        let name = names.of(task.id);
         let file = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
             "PRODID:-//Sysler//Tasks//EN",
             "BEGIN:VEVENT",
-            &format!("UID:{}", escaped(&uid)),
+            &format!("UID:{}", escaped(&name.uid)),
             &format!("DTSTAMP:{ALWAYS_THE_SAME_STAMP}"),
             &starts,
             &ends,
@@ -55,8 +54,8 @@ impl Entry {
         .map(folded)
         .concat();
         Some(Self {
-            place: Place::Entry(task.project, name),
-            uid,
+            place: Place::Entry(task.project, name.file),
+            uid: name.uid,
             version: version_of(&file),
             file,
             period,
@@ -65,10 +64,8 @@ impl Entry {
     }
 }
 
-pub fn name_of(task: TaskId, given: Option<&GivenName>) -> EntryName {
-    given
-        .and_then(|given| EntryName::new(&given.name))
-        .unwrap_or_else(|| EntryName::of(task))
+pub fn can_be_shown(due: &Due) -> bool {
+    When::of(due).is_some()
 }
 
 impl When {

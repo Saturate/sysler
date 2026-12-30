@@ -1,6 +1,6 @@
 use std::fmt;
 
-use domain::{ProjectId, TaskId, UserId};
+use domain::{ProjectId, UserId};
 use uuid::Uuid;
 
 const LONGEST_NAME: usize = 255;
@@ -12,11 +12,8 @@ pub enum Place {
     Person(UserId),
     Home,
     Calendar(ProjectId),
-    Entry(ProjectId, EntryName),
+    Entry(ProjectId, String),
 }
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct EntryName(String);
 
 impl Place {
     pub fn at(path: &str) -> Option<Self> {
@@ -30,8 +27,9 @@ impl Place {
             ["", "calendars", project] => Some(Self::Calendar(id(project)?.into())),
             ["", "calendars", project, file] => {
                 let file = without_escapes(file)?;
-                let name = EntryName::new(file.strip_suffix(FILE_ENDING)?)?;
-                Some(Self::Entry(id(project)?.into(), name))
+                let name = file.strip_suffix(FILE_ENDING)?;
+                is_a_safe_name(name)
+                    .then(|| Some(Self::Entry(id(project)?.into(), name.to_owned())))?
             }
             _ => None,
         }
@@ -46,29 +44,14 @@ impl Place {
     }
 }
 
-impl EntryName {
-    pub fn new(text: &str) -> Option<Self> {
-        let is_safe = !text.is_empty()
-            && text.len() <= LONGEST_NAME
-            && !text.starts_with('.')
-            && !text.contains(|letter: char| letter.is_control() || matches!(letter, '/' | '\\'));
-        is_safe.then(|| Self(text.to_owned()))
-    }
-
-    pub fn of(task: TaskId) -> Self {
-        Self(task.as_uuid().to_string())
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    pub fn as_task(&self) -> Option<TaskId> {
-        id(&self.0).map(TaskId::from)
-    }
+fn is_a_safe_name(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= LONGEST_NAME
+        && !text.starts_with('.')
+        && !text.contains(|letter: char| letter.is_control() || matches!(letter, '/' | '\\'))
 }
 
-pub fn id(text: &str) -> Option<Uuid> {
+fn id(text: &str) -> Option<Uuid> {
     let id = Uuid::try_parse(text).ok()?;
     (id.to_string() == text).then_some(id)
 }
@@ -87,7 +70,9 @@ fn without_escapes(text: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-impl fmt::Display for EntryName {
+struct Escaped<'a>(&'a str);
+
+impl fmt::Display for Escaped<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for byte in self.0.bytes() {
             if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
@@ -110,8 +95,9 @@ impl fmt::Display for Place {
             Self::Entry(project, name) => {
                 write!(
                     f,
-                    "/dav/calendars/{}/{name}{FILE_ENDING}",
-                    project.as_uuid()
+                    "/dav/calendars/{}/{}{FILE_ENDING}",
+                    project.as_uuid(),
+                    Escaped(name)
                 )
             }
         }

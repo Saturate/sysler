@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::{
     http::{
@@ -17,16 +17,21 @@ use uuid::Uuid;
 
 use super::{
     Dav, DavError,
-    entry::{Entry, without_characters_xml_forbids},
-    place::{EntryName, Place, id},
+    entry::{Entry, can_be_shown, without_characters_xml_forbids},
+    place::Place,
 };
 use crate::{
     events::{NotATask, SentEvent},
-    store::GivenName,
+    store::{Name, NewName},
 };
 
 const LONGEST_UID: usize = 255;
 const ZONE_WHEN_NOTHING_TELLS: &str = "UTC";
+
+enum UseOfUid {
+    Shown(Place),
+    Before(Vec<TaskId>),
+}
 
 struct WhatAppExpects {
     version: Option<WebdavEtagMatch>,
@@ -45,56 +50,75 @@ impl Dav {
             self.check_may_see(user, place).await?;
             return Err(DavError::NotAllowedHere);
         };
-        self.calendar(user, *project).await?;
+        let calendar = self.calendar(user, *project).await?;
+        if !calendar.project.lets_change_tasks(user) {
+            return Err(DavError::ReadOnly);
+        }
         let expects = WhatAppExpects::from_headers(headers)?;
-        let read = || {
-            let file = str::from_utf8(file).map_err(|_| NotATask::Unreadable)?;
-            SentEvent::read(file)
-        };
-        if let Some(task) = self.task_named(user, *project, name).await? {
-            let given = self.store.names_given_in(*project).await?;
-            let entry = Entry::of(&task, given.get(&task.id)).ok_or(DavError::NotFound)?;
-            expects.check_against(&entry)?;
-            if entry.repeats {
-                return Err(DavError::ReadOnly);
-            }
-            let sent = read()?;
-            if sent.uid != entry.uid {
-                return Err(NotATask::NotOneEvent.into());
-            }
-            let submissions = submitted_by(user, actions_for(&sent, &task)?);
-            self.store.submit_together(&submissions).await?;
-            return Ok(StatusCode::NO_CONTENT.into_response());
+        let names = self.store.names_in(*project).await?;
+        let task = self.task_called(user, *project, &names, name).await?;
+        let shown = task.and_then(|task| Some((Entry::of(&task, &names)?, task)));
+        match &shown {
+            Some((entry, _)) => expects.check_against(entry)?,
+            None if expects.version.is_some() => return Err(DavError::ChangedSince),
+            None => {}
         }
-        if expects.version.is_some() {
-            return Err(DavError::ChangedSince);
+        if shown.as_ref().is_some_and(|(entry, _)| entry.repeats) {
+            return Err(DavError::ReadOnly);
         }
-        self.add(user, *project, name, &read()?).await
+        let file = str::from_utf8(file).map_err(|_| NotATask::Unreadable)?;
+        let sent = SentEvent::read(file)?;
+        match shown {
+            Some((entry, task)) => self.change(user, &entry, &task, &sent).await,
+            None => {
+                let was_called_this = names.task_called(name);
+                self.add(user, *project, name, was_called_this, &sent).await
+            }
+        }
+    }
+
+    async fn change(
+        &self,
+        user: UserId,
+        entry: &Entry,
+        task: &Task,
+        sent: &SentEvent,
+    ) -> Result<Response, DavError> {
+        if sent.uid != entry.uid {
+            return Err(NotATask::NotOneEvent.into());
+        }
+        let submissions = submitted_by(user, actions_for(sent, task)?);
+        if !submissions.is_empty() {
+            self.store.change_if_still(task, &submissions).await?;
+        }
+        Ok(StatusCode::NO_CONTENT.into_response())
     }
 
     async fn add(
         &self,
         user: UserId,
         project: ProjectId,
-        name: &EntryName,
+        file: &str,
+        was_called_this: Option<TaskId>,
         sent: &SentEvent,
     ) -> Result<Response, DavError> {
-        let is_fit_to_keep = !sent.uid.trim().is_empty()
-            && sent.uid.len() <= LONGEST_UID
-            && !sent.uid.contains(char::is_control);
-        if !is_fit_to_keep {
+        if !can_be_kept(&sent.uid) {
             return Err(NotATask::Unreadable.into());
         }
-        if let Some(place) = self.place_of_uid(user, &sent.uid).await? {
-            let conflict = WebdavPrecondition::CalendarNoUidConflict(place.to_string());
-            return Err(DavError::Unmet(conflict));
+        let mut taken_from: Vec<TaskId> = was_called_this.into_iter().collect();
+        match self.use_of_uid(user, project, &sent.uid).await? {
+            UseOfUid::Shown(place) => {
+                let conflict = WebdavPrecondition::CalendarNoUidConflict(place.to_string());
+                return Err(DavError::Unmet(conflict));
+            }
+            UseOfUid::Before(tasks) => taken_from.extend(tasks),
         }
         let title = sent.title()?;
         let zone = match sent.zone() {
             Some(zone) => zone,
             None => self.usual_zone(user, project).await?,
         };
-        let due = sent.due_in(&zone).ok_or(NotATask::Unreadable)?;
+        let due = showable(sent.due_in(&zone)?)?;
         let task = TaskId::from(Uuid::new_v4());
         let actions = vec![
             Action::CreateTask {
@@ -111,31 +135,46 @@ impl Dav {
                 applies_to: AppliesTo::ThisOccurrence,
             },
         ];
-        let given = GivenName {
-            name: name.as_str().to_owned(),
+        let name = Name {
+            file: file.to_owned(),
             uid: sent.uid.clone(),
         };
+        let new_name = NewName {
+            project,
+            task,
+            name: &name,
+            taken_from: &taken_from,
+        };
         let submissions = submitted_by(user, actions);
-        self.store
-            .add_named(project, task, &given, &submissions)
-            .await?;
+        self.store.add_named(&new_name, &submissions).await?;
         Ok(StatusCode::CREATED.into_response())
     }
 
-    async fn place_of_uid(&self, user: UserId, uid: &str) -> Result<Option<Place>, DavError> {
-        let (projects, _) = self.store.projects_of(user).await?;
-        for used in self.store.uses_of_uid(uid).await? {
-            if projects.viewed_by(user).project(used.project).is_some() {
-                let name = EntryName::new(&used.name);
-                return Ok(name.map(|name| Place::Entry(used.project, name)));
+    async fn use_of_uid(
+        &self,
+        user: UserId,
+        project: ProjectId,
+        uid: &str,
+    ) -> Result<UseOfUid, DavError> {
+        let calendars = self.calendars(user).await?;
+        let shown: HashSet<ProjectId> = calendars.iter().map(|one| one.project.id).collect();
+        let given = self.store.uses_of_uid(uid).await?;
+        let own = Uuid::try_parse(uid).ok().map(TaskId::from);
+        for id in given.iter().map(|used| used.task).chain(own) {
+            let state = self.store.task_with_project(id).await?;
+            let task = state.viewed_by(user).task(id);
+            let Some(task) = task.filter(|task| shown.contains(&task.project)) else {
+                continue;
+            };
+            let names = self.store.names_in(task.project).await?;
+            if let Some(entry) = Entry::of(task, &names)
+                && entry.uid == uid
+            {
+                return Ok(UseOfUid::Shown(entry.place));
             }
         }
-        let Some(task) = id(uid).map(TaskId::from) else {
-            return Ok(None);
-        };
-        let state = self.store.task_with_project(task).await?;
-        let known = state.viewed_by(user).task(task);
-        Ok(known.map(|task| Place::Entry(task.project, EntryName::of(task.id))))
+        let here = given.iter().filter(|used| used.project == project);
+        Ok(UseOfUid::Before(here.map(|used| used.task).collect()))
     }
 
     async fn usual_zone(&self, user: UserId, project: ProjectId) -> Result<Zone, DavError> {
@@ -152,6 +191,19 @@ impl Dav {
             None => Zone::named(ZONE_WHEN_NOTHING_TELLS).map_err(|_| DavError::Internal),
         }
     }
+}
+
+fn can_be_kept(uid: &str) -> bool {
+    !uid.trim().is_empty()
+        && uid.len() <= LONGEST_UID
+        && !uid.contains(char::is_control)
+        && without_characters_xml_forbids(uid) == uid
+}
+
+fn showable(due: Due) -> Result<Due, NotATask> {
+    can_be_shown(&due)
+        .then_some(due)
+        .ok_or(NotATask::Unreadable)
 }
 
 fn most_used<'a>(dues: impl Iterator<Item = &'a Due>) -> Option<Zone> {
@@ -220,7 +272,8 @@ fn actions_for(sent: &SentEvent, task: &Task) -> Result<Vec<Action>, NotATask> {
         },
     });
     let current = task.due.as_ref().ok_or(NotATask::Unreadable)?;
-    let due = sent.due_unless(current)?.map(|to| Action::SetDue {
+    let moved_to = sent.due_unless(current)?.map(showable).transpose()?;
+    let due = moved_to.map(|to| Action::SetDue {
         task: task.id,
         due: Edit {
             seen: Some(current.clone()),

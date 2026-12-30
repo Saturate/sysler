@@ -23,8 +23,7 @@ use crate::{
     picture::{Picture, PictureId},
     theme::Theme,
 };
-pub use given_names::GivenName;
-use given_names::Naming;
+pub use given_names::{Name, Names, NewName};
 pub use reminding::{Address, Channel, NewDeviceResult, Reminding};
 use transfer::applied_to;
 pub use transfer::{Everything, ImportError};
@@ -118,6 +117,12 @@ enum Attempt<T> {
     TaskMovedMeanwhile,
 }
 
+enum Alongside<'a> {
+    Nothing,
+    OnlyIfStill(&'a Task),
+    Name(&'a NewName<'a>),
+}
+
 impl Store {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
@@ -132,17 +137,26 @@ impl Store {
         &self,
         submissions: &[Submission],
     ) -> Result<Vec<Outcome>, StoreError> {
-        self.submit_all(submissions, None).await
+        self.submit_all(submissions, &Alongside::Nothing).await
+    }
+
+    pub async fn change_if_still(
+        &self,
+        seen: &Task,
+        submissions: &[Submission],
+    ) -> Result<Vec<Outcome>, StoreError> {
+        self.submit_all(submissions, &Alongside::OnlyIfStill(seen))
+            .await
     }
 
     async fn submit_all(
         &self,
         submissions: &[Submission],
-        naming: Option<&Naming<'_>>,
+        alongside: &Alongside<'_>,
     ) -> Result<Vec<Outcome>, StoreError> {
         let mut last = StoreError::Busy;
         for _ in 0..ATTEMPTS {
-            match self.try_submit(submissions, naming).await {
+            match self.try_submit(submissions, alongside).await {
                 Ok(Attempt::Settled(result)) => return result.map_err(StoreError::Refused),
                 Ok(Attempt::TaskMovedMeanwhile) => last = StoreError::Busy,
                 Err(error) if is_unique_violation(&error) => {
@@ -157,9 +171,16 @@ impl Store {
     async fn try_submit(
         &self,
         submissions: &[Submission],
-        naming: Option<&Naming<'_>>,
+        alongside: &Alongside<'_>,
     ) -> Result<Attempt<Vec<Outcome>>, sqlx::Error> {
         let mut transaction = self.pool.begin().await?;
+        if let Alongside::OnlyIfStill(seen) = alongside {
+            lock_projects(&mut transaction, &BTreeSet::from([seen.project])).await?;
+            let now = load_tasks(&mut transaction, &[seen.id.as_uuid()]).await?;
+            if now.first() != Some(seen) {
+                return Ok(Attempt::Settled(Err(Refusal::ChangedSince)));
+            }
+        }
         let mut outcomes = Vec::new();
         for submission in submissions {
             match apply_one(&mut transaction, submission).await? {
@@ -168,8 +189,8 @@ impl Store {
                 Attempt::TaskMovedMeanwhile => return Ok(Attempt::TaskMovedMeanwhile),
             }
         }
-        if let Some(naming) = naming {
-            naming.save(&mut transaction).await?;
+        if let Alongside::Name(name) = alongside {
+            name.save(&mut transaction).await?;
         }
         transaction.commit().await?;
         Ok(Attempt::Settled(Ok(outcomes)))

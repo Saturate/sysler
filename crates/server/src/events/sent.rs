@@ -2,24 +2,15 @@ use calcard::{
     Entry, Parser,
     common::timezone::Tz,
     icalendar::{
-        ICalendar, ICalendarComponent, ICalendarComponentType, ICalendarParameterName,
-        ICalendarProperty, ICalendarStatus,
+        ICalendar, ICalendarComponent, ICalendarComponentType, ICalendarEntry,
+        ICalendarParameterName, ICalendarProperty, ICalendarStatus, ICalendarValue,
     },
 };
 use domain::{Due, Title, Zone};
 
-use super::{Clock, is_whole_day};
+use super::{Clock, is_private, is_whole_day};
 
-const WHAT_A_TASK_HAS_NO_ROOM_FOR: [ICalendarProperty; 8] = [
-    ICalendarProperty::Rrule,
-    ICalendarProperty::Rdate,
-    ICalendarProperty::RecurrenceId,
-    ICalendarProperty::Attendee,
-    ICalendarProperty::Location,
-    ICalendarProperty::Description,
-    ICalendarProperty::Url,
-    ICalendarProperty::Attach,
-];
+const FORMATTED_DESCRIPTION: &str = "X-ALT-DESC";
 
 pub struct SentEvent {
     pub uid: String,
@@ -50,10 +41,17 @@ impl SentEvent {
         }
         Ok(Self {
             uid: event.uid().ok_or(NotATask::Unreadable)?.to_owned(),
-            title: text(event, &ICalendarProperty::Summary).unwrap_or_default(),
+            title: event
+                .property(&ICalendarProperty::Summary)
+                .and_then(text)
+                .unwrap_or_default(),
             is_whole_day: is_whole_day(event),
             starts: start_of(event, &calendar).ok_or(NotATask::Unreadable)?,
         })
+    }
+
+    pub fn title(&self) -> Result<Title, NotATask> {
+        Title::new(&self.title).map_err(|_| NotATask::Unreadable)
     }
 
     pub fn title_unless(&self, shown: &str) -> Result<Option<Title>, NotATask> {
@@ -63,25 +61,34 @@ impl SentEvent {
         self.title().map(Some)
     }
 
-    pub fn title(&self) -> Result<Title, NotATask> {
-        Title::new(&self.title).map_err(|_| NotATask::Unreadable)
-    }
-
     pub fn zone(&self) -> Option<Zone> {
-        if self.is_whole_day || self.starts.zone.is_utc() {
+        let names_a_place = matches!(self.starts.zone, Tz::Tz(_)) && !self.starts.zone.is_utc();
+        if self.is_whole_day || !names_a_place {
             return None;
         }
         Zone::named(&self.starts.zone.name()?).ok()
     }
 
     pub fn due_unless(&self, current: &Due) -> Result<Option<Due>, NotATask> {
-        let due = self.due_in(&current.zone).ok_or(NotATask::Unreadable)?;
-        let is_same_moment = due.time.is_some() == current.time.is_some()
-            && due.instant().ok() == current.instant().ok();
-        Ok((!is_same_moment).then_some(due))
+        let is_same_moment = if self.is_whole_day {
+            current.time.is_none()
+                && self.starts.local().map(|local| local.date()) == Some(current.date)
+        } else {
+            current.time.is_some() && self.starts.instant(&current.zone) == current.instant().ok()
+        };
+        if is_same_moment {
+            return Ok(None);
+        }
+        self.due_in(&current.zone).map(Some)
     }
 
-    pub fn due_in(&self, zone: &Zone) -> Option<Due> {
+    pub fn due_in(&self, zone: &Zone) -> Result<Due, NotATask> {
+        let due = self.nearest_due_in(zone).ok_or(NotATask::Unreadable)?;
+        let is_exact = self.is_whole_day || due.instant().ok() == self.starts.instant(zone);
+        is_exact.then_some(due).ok_or(NotATask::Unreadable)
+    }
+
+    fn nearest_due_in(&self, zone: &Zone) -> Option<Due> {
         let local = if self.is_whole_day {
             self.starts.local()?
         } else {
@@ -96,46 +103,75 @@ impl SentEvent {
 }
 
 fn only_event(calendar: &ICalendar) -> Result<&ICalendarComponent, NotATask> {
-    let mut entries = calendar.components.iter().filter(|component| {
-        matches!(
-            component.component_type,
-            ICalendarComponentType::VEvent
-                | ICalendarComponentType::VTodo
-                | ICalendarComponentType::VJournal
-        )
-    });
-    match (entries.next(), entries.next()) {
-        (Some(event), None) if event.component_type == ICalendarComponentType::VEvent => Ok(event),
-        _ => Err(NotATask::NotOneEvent),
+    let mut event = None;
+    for component in &calendar.components {
+        match component.component_type {
+            ICalendarComponentType::VEvent if event.is_none() => event = Some(component),
+            ICalendarComponentType::VCalendar
+            | ICalendarComponentType::VTimezone
+            | ICalendarComponentType::Standard
+            | ICalendarComponentType::Daylight
+            | ICalendarComponentType::VAlarm => {}
+            _ => return Err(NotATask::NotOneEvent),
+        }
     }
+    event.ok_or(NotATask::NotOneEvent)
 }
 
 fn holds_more_than_a_task(event: &ICalendarComponent) -> bool {
-    let is_blank = |property| text(event, property).is_some_and(|text| text.trim().is_empty());
+    let is_blank = |entry| text(entry).is_some_and(|text| text.trim().is_empty());
     event.status() == Some(&ICalendarStatus::Cancelled)
-        || WHAT_A_TASK_HAS_NO_ROOM_FOR
+        || is_private(event)
+        || event
+            .entries
             .iter()
-            .any(|property| event.has_property(property) && !is_blank(property))
+            .any(|entry| !fits_a_task(&entry.name) && !is_blank(entry))
+}
+
+fn fits_a_task(property: &ICalendarProperty) -> bool {
+    match property {
+        ICalendarProperty::Rrule
+        | ICalendarProperty::Rdate
+        | ICalendarProperty::RecurrenceId
+        | ICalendarProperty::Attendee
+        | ICalendarProperty::Location
+        | ICalendarProperty::Geo
+        | ICalendarProperty::Description
+        | ICalendarProperty::StyledDescription
+        | ICalendarProperty::Comment
+        | ICalendarProperty::Contact
+        | ICalendarProperty::Categories
+        | ICalendarProperty::Conference
+        | ICalendarProperty::Url
+        | ICalendarProperty::Attach => false,
+        ICalendarProperty::Other(name) => !name.eq_ignore_ascii_case(FORMATTED_DESCRIPTION),
+        _ => true,
+    }
 }
 
 fn start_of(event: &ICalendarComponent, calendar: &ICalendar) -> Option<Clock> {
-    let expanded = calendar.expand_dates(Tz::Floating, 1);
-    let start = expanded.events.first()?.start;
-    let starts = Clock {
-        seconds: start.naive_local().and_utc().timestamp(),
-        zone: start.timezone(),
+    let entry = event.property(&ICalendarProperty::Dtstart)?;
+    let ICalendarValue::PartialDateTime(start) = entry.values.first()? else {
+        return None;
     };
-    let names_a_zone = event
-        .property(&ICalendarProperty::Dtstart)?
+    let start = start.to_date_time()?;
+    let named = entry
         .parameters(&ICalendarParameterName::Tzid)
         .next()
-        .is_some();
-    let is_in_an_unknown_zone = names_a_zone && starts.zone.is_floating();
-    (!is_in_an_unknown_zone).then_some(starts)
+        .map(|zone| zone.as_text());
+    let zone = match (start.offset, named) {
+        (Some(offset), _) => Tz::Fixed(offset),
+        (None, Some(name)) => calendar.build_tz_resolver().resolve(name?)?,
+        (None, None) => Tz::Floating,
+    };
+    Some(Clock {
+        seconds: start.date_time.and_utc().timestamp(),
+        zone,
+    })
 }
 
-fn text(event: &ICalendarComponent, property: &ICalendarProperty) -> Option<String> {
-    let Some(value) = event.property(property)?.values.first() else {
+fn text(entry: &ICalendarEntry) -> Option<String> {
+    let Some(value) = entry.values.first() else {
         return Some(String::new());
     };
     value.as_text().map(str::to_owned)

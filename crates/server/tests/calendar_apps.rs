@@ -1157,11 +1157,234 @@ async fn an_added_task_leaves_under_the_name_the_app_knows(pool: PgPool) {
         .found(&api, "REPORT", &calendar(HOME), 0, &changes_after(&token))
         .await;
     assert_eq!(changed.gone(), [place.as_str()]);
-    let late = app.save(&api, &place, None, &dentist()).await;
-    assert_eq!(late.status, StatusCode::NOT_FOUND);
-
     let gone = app
         .save(&api, &in_home("never.ics"), Some("\"a\""), &dentist())
         .await;
     assert_eq!(gone.status, StatusCode::PRECONDITION_FAILED);
+}
+
+const EVERY_SECOND_OF_THE_YEAR: &str = "BYDAY=MO,TU,WE,TH,FR,SA,SU";
+
+fn up_to(end: u32) -> String {
+    let numbers: Vec<String> = (0..end).map(|number| number.to_string()).collect();
+    numbers.join(",")
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn nothing_beside_the_event_is_worked_out_or_mistaken_for_it(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let before = plants(&api).await;
+    let busy = format!(
+        "BEGIN:VCALENDAR\r\nBEGIN:VFREEBUSY\r\nDTSTART:20300101T000000Z\r\nRRULE:FREQ=YEARLY;{EVERY_SECOND_OF_THE_YEAR};BYHOUR={};BYMINUTE={};BYSECOND={}\r\nEND:VFREEBUSY\r\n",
+        up_to(24),
+        up_to(60),
+        up_to(60)
+    );
+    let file = event_on("20270120", "Water plants").replacen("BEGIN:VCALENDAR\r\n", &busy, 1);
+    let begun = std::time::Instant::now();
+    let saved = app.save(&api, &entry(HOME, PLANTS), None, &file).await;
+    assert_eq!(saved.status, StatusCode::FORBIDDEN);
+    assert!(begun.elapsed() < std::time::Duration::from_secs(1));
+    assert_eq!(plants(&api).await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn of_two_saves_at_once_with_the_same_version_only_one_wins(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = entry(HOME, PLANTS);
+    for round in 0..10 {
+        let seen = version(&api, &app).await;
+        let one = event_on("20270120", &format!("One {round}"));
+        let two = event_on("20270121", &format!("Two {round}"));
+        let (first, second) = tokio::join!(
+            app.save(&api, &place, Some(&seen), &one),
+            app.save(&api, &place, Some(&seen), &two)
+        );
+        let mut statuses = [first.status, second.status];
+        statuses.sort();
+        assert_eq!(
+            statuses,
+            [StatusCode::NO_CONTENT, StatusCode::PRECONDITION_FAILED]
+        );
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_event_whose_task_is_gone_can_be_added_again(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    api.must(ALLAN, 20, create_project(PRIVATE, "Private"))
+        .await;
+    let id_of = |task: &Value| {
+        let id = task["id"].as_str().unwrap().replace('-', "");
+        u128::from_str_radix(&id, 16).unwrap()
+    };
+    let same_name = in_home("dentist.ics");
+    let other_name = in_home("dentist-again.ics");
+    let other_calendar = format!("{}dentist.ics", calendar(PRIVATE));
+    app.add(&api, &same_name, &dentist()).await;
+    for (action, place, project) in [
+        (30, &same_name, HOME),
+        (31, &other_name, HOME),
+        (32, &other_calendar, PRIVATE),
+    ] {
+        let mut open = api.tasks(ALLAN, HOME).await;
+        open.retain(|task| task["title"] == "Dentist" && task["status"]["state"] == "open");
+        let [task] = open.try_into().unwrap();
+        api.must(ALLAN, action, complete(id_of(&task))).await;
+        let added = app.add(&api, place, &dentist()).await;
+        assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
+        let shown = app
+            .found(&api, "REPORT", &calendar(project), 1, EVERY_EVENT)
+            .await;
+        assert!(shown.hrefs().contains(place));
+    }
+    let gone = app.get(&api, &same_name).await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_hears_that_a_task_left_even_when_its_id_is_used_again(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let (old, new) = (in_home("old.ics"), in_home("new.ics"));
+    app.add(&api, &old, &dentist()).await;
+    let token = app
+        .found(&api, "PROPFIND", &calendar(HOME), 0, WHAT_CALENDARS)
+        .await
+        .of(&calendar(HOME))
+        .text("sync-token");
+    let [task] = titled(&api, "Dentist").await.try_into().unwrap();
+    let id = u128::from_str_radix(&task["id"].as_str().unwrap().replace('-', ""), 16).unwrap();
+    api.must(ALLAN, 30, complete(id)).await;
+    app.add(&api, &new, &dentist()).await;
+    let changed = app
+        .found(&api, "REPORT", &calendar(HOME), 0, &changes_after(&token))
+        .await;
+    assert_eq!(changed.gone(), [old]);
+    assert!(changed.hrefs().contains(&new));
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn two_tasks_never_share_an_address_or_an_id(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    api.must(ALLAN, 20, create_project(PRIVATE, "Private"))
+        .await;
+    api.must(ALLAN, 21, share(PRIVATE, OUTSIDER, "owner")).await;
+    let theirs = app_of(&api, OUTSIDER).await;
+    let day = "DTSTART;VALUE=DATE:20270120";
+    let copied = new_event(&uuid(PLANTS), &[day, "SUMMARY:Copy"]);
+    let place = entry(PRIVATE, PLANTS);
+    let added = theirs.add(&api, &place, &copied).await;
+    assert_eq!(added.status, StatusCode::CREATED);
+    api.must(ALLAN, 22, move_task(PLANTS, HOME, PRIVATE)).await;
+
+    let shown = app
+        .found(&api, "REPORT", &calendar(PRIVATE), 1, EVERY_EVENT)
+        .await;
+    let [one, two] = shown.hrefs().try_into().unwrap();
+    assert_ne!(one, two);
+    let other = if one == place { two } else { one };
+    let file = app.get(&api, &other).await.body;
+    let file = file.as_str().unwrap();
+    assert!(!file.contains(&format!("UID:{}\r\n", uuid(PLANTS))));
+    let renamed = file.replace("Water plants", "Water the ferns");
+    let saved = app.save(&api, &other, None, &renamed).await;
+    assert_eq!(saved.status, StatusCode::NO_CONTENT, "{}", saved.body);
+    assert_eq!(plants(&api).await["title"], "Water the ferns");
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn changing_a_task_that_somebody_finished_is_a_missed_change(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let seen = version(&api, &app).await;
+    api.must(PARTNER, 20, complete(PLANTS)).await;
+    let file = event_on("20270120", "Water plants");
+    let saved = app
+        .save(&api, &entry(HOME, PLANTS), Some(&seen), &file)
+        .await;
+    assert_eq!(saved.status, StatusCode::PRECONDITION_FAILED);
+    assert_eq!(api.tasks(ALLAN, HOME).await.len(), 1);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn what_a_person_wrote_in_an_event_is_never_dropped_silently(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let day = "DTSTART;VALUE=DATE:20270120";
+    for lines in [
+        &["CONFERENCE;VALUE=URI:https://meet.example.test/x"][..],
+        &["COMMENT:Bring the papers"],
+        &["CONTACT:Jim"],
+        &["CATEGORIES:Family"],
+        &["GEO:55.6;12.5"],
+        &["CLASS:PRIVATE"],
+        &["X-ALT-DESC;FMTTYPE=text/html:<b>Papers</b>"],
+        &["DESCRIPTION:", "DESCRIPTION:Bring the papers"],
+    ] {
+        let file = new_event("a", &[&[day, "SUMMARY:Dentist"], lines].concat());
+        let added = app.add(&api, &in_home("a.ics"), &file).await;
+        assert_eq!(added.status, StatusCode::FORBIDDEN, "{lines:?}");
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn hours_around_a_clock_change_are_kept_or_refused_but_never_shifted(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let in_copenhagen = |time: &str| format!("DTSTART;TZID=Europe/Copenhagen:{time}");
+    for (name, start, shown) in [
+        (
+            "skipped",
+            in_copenhagen("20270328T023000"),
+            "20270328T013000Z",
+        ),
+        (
+            "twice",
+            in_copenhagen("20271031T023000"),
+            "20271031T003000Z",
+        ),
+        (
+            "first",
+            "DTSTART:20271031T003000Z".to_owned(),
+            "20271031T003000Z",
+        ),
+    ] {
+        let place = in_home(&format!("{name}.ics"));
+        let file = new_event(name, &[&start, "SUMMARY:Night"]);
+        let added = app.add(&api, &place, &file).await;
+        assert_eq!(added.status, StatusCode::CREATED, "{name}: {}", added.body);
+        let file = app.get(&api, &place).await.body;
+        let starts = format!("DTSTART:{shown}\r\n");
+        assert!(file.as_str().unwrap().contains(&starts), "{name}: {file}");
+    }
+    let second = new_event("second", &["DTSTART:20271031T013000Z", "SUMMARY:Night"]);
+    let added = app.add(&api, &in_home("second.ics"), &second).await;
+    assert_eq!(added.status, StatusCode::FORBIDDEN);
+
+    let ends_in_the_skipped_hour = new_event(
+        "end",
+        &[
+            &in_copenhagen("20270328T013000"),
+            "DTEND;TZID=Europe/Copenhagen:20270328T023000",
+            "SUMMARY:Night",
+        ],
+    );
+    let added = app
+        .add(&api, &in_home("end.ics"), &ends_in_the_skipped_hour)
+        .await;
+    assert_eq!(added.status, StatusCode::CREATED);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_event_that_could_not_be_shown_again_is_refused(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let too_late = ["DTSTART;VALUE=DATE:99991230", "SUMMARY:The end"];
+    let day = ["DTSTART;VALUE=DATE:20270120", "SUMMARY:Odd"];
+    for (name, file) in [
+        ("late", new_event("late", &too_late)),
+        ("odd", new_event("odd\u{fffe}id", &day)),
+    ] {
+        let added = app.add(&api, &in_home(&format!("{name}.ics")), &file).await;
+        assert_eq!(added.status, StatusCode::FORBIDDEN, "{name}");
+    }
+    let moved = event(PLANTS, &too_late);
+    let saved = app.save(&api, &entry(HOME, PLANTS), None, &moved).await;
+    assert_eq!(saved.status, StatusCode::FORBIDDEN);
 }

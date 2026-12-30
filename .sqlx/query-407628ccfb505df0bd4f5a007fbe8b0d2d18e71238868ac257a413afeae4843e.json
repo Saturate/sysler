@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE names_given_by_apps SET uid = NULL WHERE project_id = $1 AND uid = $2 AND task_id = ANY($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "407628ccfb505df0bd4f5a007fbe8b0d2d18e71238868ac257a413afeae4843e"
+}

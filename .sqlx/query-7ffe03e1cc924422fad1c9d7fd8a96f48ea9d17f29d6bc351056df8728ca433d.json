@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM names_given_by_apps WHERE project_id = $1 AND name = $2 AND task_id = ANY($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7ffe03e1cc924422fad1c9d7fd8a96f48ea9d17f29d6bc351056df8728ca433d"
+}
