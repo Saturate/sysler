@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 - 2026-12-30
+
+Show unfinished tasks from earlier days on today in your calendar app, with a setting to turn it off
+
+Add, move and rename tasks from your calendar app
+
 ## 0.5.0 - 2026-12-30
 
 Choose which projects your calendar apps show. Each calendar has the colour of its project
