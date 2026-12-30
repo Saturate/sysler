@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 - 2026-12-30
+
+Sysler speaks Danish. The app uses the language of your device until you pick one under Settings, and reminders come in it too
+
+Cards in the Clementine theme show who does the task, with initials in a colour per person
+
+On phones the flower is behind the list, so the first task is further up
+
+See a whole month, and go to the next or previous week and month
+
+The other cards no longer jump when you drop a card on a slow phone or computer
+
+People have the picture they have on your sign-in server
+
+See tasks with a date in Fastmail, Apple Calendar and other calendar apps. Make a password for the app under Settings
+
 ## 0.3.3 - 2026-12-29
 
 People are shown by their name from the sign-in server, or one they pick under Settings, and never as a long ID
