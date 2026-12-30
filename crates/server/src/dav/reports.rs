@@ -51,7 +51,7 @@ impl Dav {
         wanted: WebdavMultigetParams,
     ) -> Result<Response, DavError> {
         let asked = Asked::try_from(wanted.props)?;
-        let WithEntries { entries, .. } = self.entries(user, project).await?;
+        let WithEntries { calendar, entries } = self.entries(user, project).await?;
         let entries: HashMap<Place, &Entry> =
             entries.iter().map(|entry| (entry.place, entry)).collect();
         let mut answered = HashSet::new();
@@ -59,7 +59,7 @@ impl Dav {
             let entry = Place::meant_by(&href).and_then(|place| entries.get(&place));
             let address = entry.map_or(href, |entry| entry.place.to_string());
             answered.insert(address.clone()).then(|| match entry {
-                Some(entry) => answer_about(&Shown::Entry(entry), user, &asked),
+                Some(entry) => answer_about(&Shown::Entry(&calendar.project, entry), user, &asked),
                 None => gone(address),
             })
         });
@@ -74,11 +74,11 @@ impl Dav {
     ) -> Result<Response, DavError> {
         let wanted = Wanted::from_filter(&query.filter)?;
         let asked = Asked::try_from(query.props)?;
-        let WithEntries { entries, .. } = self.entries(user, project).await?;
+        let WithEntries { calendar, entries } = self.entries(user, project).await?;
         let responses = entries
             .iter()
             .filter(|entry| wanted.has(entry))
-            .map(|entry| answer_about(&Shown::Entry(entry), user, &asked));
+            .map(|entry| answer_about(&Shown::Entry(&calendar.project, entry), user, &asked));
         Ok(multistatus(responses.collect(), None))
     }
 
@@ -94,9 +94,9 @@ impl Dav {
             match &sync.sync_token {
                 None => {
                     let WithEntries { calendar, entries } = self.entries(user, project).await?;
-                    let responses = entries
-                        .iter()
-                        .map(|entry| answer_about(&Shown::Entry(entry), user, &asked));
+                    let responses = entries.iter().map(|entry| {
+                        answer_about(&Shown::Entry(&calendar.project, entry), user, &asked)
+                    });
                     (responses.collect::<Vec<_>>(), calendar.sync_token())
                 }
                 Some(token) => {
@@ -113,7 +113,7 @@ impl Dav {
                     };
                     let responses = changes.changed.iter().map(|task| {
                         match view.task(*task).and_then(Entry::of) {
-                            Some(entry) => answer_about(&Shown::Entry(&entry), user, &asked),
+                            Some(entry) => answer_about(&Shown::Entry(shown, &entry), user, &asked),
                             None => gone(Place::Entry(project, *task).to_string()),
                         }
                     });

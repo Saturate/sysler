@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use domain::UserId;
+use domain::{Project, UserId};
 use io_webdav::{
     rfc4791::calendar::{CALENDAR, CALENDAR_MULTIGET, CALENDAR_QUERY},
     rfc4918::{DAV, WebdavProperty},
@@ -20,6 +20,7 @@ use super::{
 const COLLECTION: WebdavProperty = of_dav("collection");
 const PRINCIPAL: WebdavProperty = of_dav("principal");
 const READ: WebdavProperty = of_dav("read");
+const WRITE_CONTENT: WebdavProperty = of_dav("write-content");
 const READ_OWN_RIGHTS: WebdavProperty = of_dav("read-current-user-privilege-set");
 const SYNC_COLLECTION: WebdavProperty = of_dav("sync-collection");
 const WHAT_A_CALENDAR_HOLDS: &str = "VEVENT";
@@ -52,7 +53,7 @@ pub enum Shown<'a> {
     Person,
     Home,
     Calendar(&'a Calendar),
-    Entry(&'a Entry),
+    Entry(&'a Project, &'a Entry),
 }
 
 pub fn answer_about(shown: &Shown<'_>, user: UserId, wanted: &Asked) -> WebdavResponseBody {
@@ -88,7 +89,15 @@ impl Shown<'_> {
             Self::Person => Place::Person(user),
             Self::Home => Place::Home,
             Self::Calendar(calendar) => Place::Calendar(calendar.project.id),
-            Self::Entry(entry) => entry.place,
+            Self::Entry(_, entry) => entry.place,
+        }
+    }
+
+    fn can_be_changed_by(&self, user: UserId) -> bool {
+        match self {
+            Self::Root | Self::Person | Self::Home => false,
+            Self::Calendar(calendar) => calendar.project.lets_change_tasks(user),
+            Self::Entry(project, entry) => project.lets_change_tasks(user) && !entry.repeats,
         }
     }
 
@@ -97,7 +106,10 @@ impl Shown<'_> {
         match name {
             WebdavPropName::CurrentUserPrincipal | WebdavPropName::Owner => return Some(person()),
             WebdavPropName::CurrentUserPrivilegeSet => {
-                let rights = vec![READ, READ_OWN_RIGHTS];
+                let mut rights = vec![READ, READ_OWN_RIGHTS];
+                if self.can_be_changed_by(user) {
+                    rights.push(WRITE_CONTENT);
+                }
                 return Some(WebdavPropContent::Privileges(rights));
             }
             _ => {}
@@ -124,7 +136,7 @@ impl Shown<'_> {
                 _ => None,
             },
             Self::Calendar(calendar) => calendar.property(name),
-            Self::Entry(entry) => entry.property(name),
+            Self::Entry(_, entry) => entry.property(name),
         }
     }
 }

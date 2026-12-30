@@ -13,6 +13,7 @@ pub struct Entry {
     pub file: String,
     pub version: String,
     pub period: Period,
+    pub repeats: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +55,7 @@ impl Entry {
             version: version_of(&file),
             file,
             period,
+            repeats: task.repeat.is_some(),
         })
     }
 }

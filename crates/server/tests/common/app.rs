@@ -61,6 +61,19 @@ impl App {
         api.send(request).await
     }
 
+    pub async fn save(&self, api: &Api, path: &str, seen: Option<&str>, file: &str) -> Reply {
+        let mut request = Request::builder()
+            .method(Method::PUT)
+            .uri(path)
+            .header("authorization", self.header())
+            .header("content-type", "text/calendar; charset=utf-8");
+        if let Some(version) = seen {
+            request = request.header("if-match", version);
+        }
+        let request = request.body(Body::from(file.to_owned())).unwrap();
+        api.send(request).await
+    }
+
     pub async fn found(&self, api: &Api, method: &str, path: &str, depth: u8, body: &str) -> Found {
         let reply = self.dav(api, method, path, depth, body).await;
         assert_eq!(reply.status, StatusCode::MULTI_STATUS, "{}", reply.body);

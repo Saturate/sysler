@@ -96,6 +96,10 @@ impl Project {
         self.members.get(&user).copied()
     }
 
+    pub fn lets_change_tasks(&self, user: UserId) -> bool {
+        self.role_of(user) >= Some(Role::Editor)
+    }
+
     pub fn members(&self) -> impl Iterator<Item = (UserId, Role)> {
         self.members.iter().map(|(user, role)| (*user, *role))
     }

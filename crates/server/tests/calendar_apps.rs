@@ -110,24 +110,36 @@ async fn an_app_finds_the_calendars_from_the_address_alone(pool: PgPool) {
     assert_eq!(shown.missing(), ["source"]);
 }
 
+fn rights(found: &common::app::Found, href: &str) -> Vec<String> {
+    found.of(href).grandchildren("current-user-privilege-set")
+}
+
 #[sqlx::test(migrator = "server::MIGRATOR")]
-async fn a_calendar_says_that_it_is_read_only_and_refuses_changes(pool: PgPool) {
+async fn an_app_is_told_what_it_may_change(pool: PgPool) {
     let (api, app) = home_with_a_dated_task(pool).await;
     let place = calendar(HOME);
-    let shown = app.found(&api, "PROPFIND", &place, 0, WHAT_CALENDARS).await;
-    let rights = shown.of(&place).grandchildren("current-user-privilege-set");
-    assert!(rights.contains(&"read".to_owned()));
-    assert!(
-        !rights
-            .iter()
-            .any(|right| right.starts_with("write") || right == "all")
-    );
-
     let task = entry(HOME, PLANTS);
-    for method in ["PUT", "DELETE"] {
-        let reply = app.dav(&api, method, &task, 0, "BEGIN:VCALENDAR").await;
-        assert_eq!(reply.status, StatusCode::FORBIDDEN, "{method}");
+    let shown = app.found(&api, "PROPFIND", &place, 1, WHAT_CALENDARS).await;
+    for href in [&place, &task] {
+        assert!(rights(&shown, href).contains(&"write-content".to_owned()));
+        assert!(!rights(&shown, href).contains(&"unbind".to_owned()));
     }
+    let home = app
+        .found(&api, "PROPFIND", HOME_SET, 0, WHAT_CALENDARS)
+        .await;
+    assert!(!rights(&home, HOME_SET).contains(&"write-content".to_owned()));
+
+    api.must(ALLAN, 20, repeat_daily(PLANTS)).await;
+    let shown = app.found(&api, "PROPFIND", &place, 1, WHAT_CALENDARS).await;
+    assert!(!rights(&shown, &task).contains(&"write-content".to_owned()));
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_can_neither_delete_a_task_nor_recolour_a_project(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = calendar(HOME);
+    let reply = app.dav(&api, "DELETE", &entry(HOME, PLANTS), 0, "").await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
     assert_eq!(api.tasks(ALLAN, HOME).await.len(), 1);
     let colour = r#"<A:propertyupdate xmlns:A="DAV:"><A:set><A:prop><D:calendar-color xmlns:D="http://apple.com/ns/ical/">#FF0000</D:calendar-color></A:prop></A:set></A:propertyupdate>"#;
     let coloured = app.found(&api, "PROPPATCH", &place, 0, colour).await;
@@ -679,4 +691,265 @@ async fn a_calendar_has_the_colour_of_its_project(pool: PgPool) {
     let found = app.found(&api, "PROPFIND", &calendar(HOME), 0, body).await;
     let colour = found.of(&calendar(HOME)).text("calendar-color");
     assert!(colour.starts_with('#') && colour.len() == 7, "{colour}");
+}
+
+fn event(task: u128, lines: &[&str]) -> String {
+    let uid = format!("UID:{}", uuid(task));
+    let start = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", &uid];
+    let end = ["END:VEVENT", "END:VCALENDAR", ""];
+    [&start[..], lines, &end[..]].concat().join("\r\n")
+}
+
+fn event_on(day: &str, title: &str) -> String {
+    let (start, title) = (
+        format!("DTSTART;VALUE=DATE:{day}"),
+        format!("SUMMARY:{title}"),
+    );
+    event(PLANTS, &[&start, &title])
+}
+
+async fn version(api: &Api, app: &App) -> String {
+    let reply = app.get(api, &entry(HOME, PLANTS)).await;
+    reply.headers["etag"].to_str().unwrap().to_owned()
+}
+
+async fn plants(api: &Api) -> Value {
+    api.task(ALLAN, PLANTS).await.body
+}
+
+fn at(date: &str, time: Option<&str>) -> Value {
+    json!({"date": date, "time": time, "zone": "Europe/Copenhagen"})
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn moving_and_renaming_an_entry_changes_the_task(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = entry(HOME, PLANTS);
+    let seen = version(&api, &app).await;
+    let file = event_on("20270120", "Water plants\\, all of them");
+    let saved = app.save(&api, &place, Some(&seen), &file).await;
+    assert_eq!(saved.status, StatusCode::NO_CONTENT, "{}", saved.body);
+    let task = plants(&api).await;
+    assert_eq!(task["title"], "Water plants, all of them");
+    assert_eq!(task["due"], at("2027-01-20", None));
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_is_not_given_a_version_for_a_file_sysler_wrote_differently(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = entry(HOME, PLANTS);
+    let file = event_on("20270120", "Water plants");
+    let saved = app.save(&api, &place, None, &file).await;
+    assert_eq!(saved.status, StatusCode::NO_CONTENT);
+    assert!(!saved.headers.contains_key("etag"));
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_time_from_any_zone_is_kept_in_the_zone_of_the_task(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = entry(HOME, PLANTS);
+    for (start, date, time) in [
+        ("DTSTART:20270120T073000Z", "2027-01-20", "08:30:00"),
+        (
+            "DTSTART;TZID=America/New_York:20270121T200000",
+            "2027-01-22",
+            "02:00:00",
+        ),
+        (
+            "DTSTART;TZID=Europe/Copenhagen:20270701T090000",
+            "2027-07-01",
+            "09:00:00",
+        ),
+        ("DTSTART:20270123T101500", "2027-01-23", "10:15:00"),
+    ] {
+        let file = event(PLANTS, &[start, "DURATION:PT2H", "SUMMARY:Water plants"]);
+        let saved = app.save(&api, &place, None, &file).await;
+        assert_eq!(
+            saved.status,
+            StatusCode::NO_CONTENT,
+            "{start}: {}",
+            saved.body
+        );
+        assert_eq!(plants(&api).await["due"], at(date, Some(time)), "{start}");
+    }
+    let whole_day = event_on("20270124", "Water plants");
+    app.save(&api, &place, None, &whole_day).await;
+    assert_eq!(plants(&api).await["due"], at("2027-01-24", None));
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_zone_nobody_knows_is_refused_and_not_guessed(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let before = plants(&api).await;
+    let start = "DTSTART;TZID=Nowhere/Land:20270121T200000";
+    let file = event(PLANTS, &[start, "SUMMARY:Water plants"]);
+    let saved = app.save(&api, &entry(HOME, PLANTS), None, &file).await;
+    assert_eq!(saved.status, StatusCode::FORBIDDEN);
+    assert_eq!(plants(&api).await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn saving_what_the_app_was_given_changes_nothing(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = entry(HOME, PLANTS);
+    let in_the_hour_that_is_skipped = due(
+        PLANTS,
+        at("2027-01-15", None),
+        "2027-03-28",
+        Some("02:30:00"),
+    );
+    api.must(ALLAN, 20, in_the_hour_that_is_skipped).await;
+    let title = "One, two; three\\four\nfive ".to_owned() + &"æ".repeat(300);
+    api.must(ALLAN, 21, rename(PLANTS, "Water plants", &title))
+        .await;
+    let before = plants(&api).await;
+    let given = app.get(&api, &place).await;
+    let file = given.body.as_str().unwrap();
+    let saved = app.save(&api, &place, None, file).await;
+    assert_eq!(saved.status, StatusCode::NO_CONTENT, "{}", saved.body);
+    assert_eq!(plants(&api).await, before);
+    assert_eq!(given.headers["etag"], version(&api, &app).await.as_str());
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_that_missed_a_change_is_told_and_overwrites_nothing(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let seen = version(&api, &app).await;
+    api.must(
+        PARTNER,
+        20,
+        rename(PLANTS, "Water plants", "Water the ferns"),
+    )
+    .await;
+    let file = event_on("20270120", "Water plants");
+    let place = entry(HOME, PLANTS);
+    let saved = app.save(&api, &place, Some(&seen), &file).await;
+    assert_eq!(saved.status, StatusCode::PRECONDITION_FAILED);
+    let task = plants(&api).await;
+    assert_eq!(task["title"], "Water the ferns");
+    assert_eq!(task["due"], at("2027-01-15", None));
+
+    let unreadable = app.save(&api, &place, Some("garbage"), &file).await;
+    assert_eq!(unreadable.status, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_repeating_task_cannot_be_changed_from_an_app(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    api.must(ALLAN, 20, repeat_daily(PLANTS)).await;
+    let before = plants(&api).await;
+    let file = event_on("20270120", "Water plants");
+    let saved = app.save(&api, &entry(HOME, PLANTS), None, &file).await;
+    assert_eq!(saved.status, StatusCode::FORBIDDEN);
+    assert_eq!(plants(&api).await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_viewer_sees_a_read_only_calendar_and_cannot_save(pool: PgPool) {
+    let (api, _) = home_with_a_dated_task(pool).await;
+    api.must(ALLAN, 20, share(HOME, VIEWER, "viewer")).await;
+    let app = app_of(&api, VIEWER).await;
+    let place = calendar(HOME);
+    let task = entry(HOME, PLANTS);
+    let shown = app.found(&api, "PROPFIND", &place, 1, WHAT_CALENDARS).await;
+    for href in [&place, &task] {
+        let rights = rights(&shown, href);
+        assert_eq!(rights, ["read", "read-current-user-privilege-set"]);
+    }
+    let before = plants(&api).await;
+    let file = event_on("20270120", "Mine now");
+    let saved = app.save(&api, &task, None, &file).await;
+    assert_eq!(saved.status, StatusCode::FORBIDDEN);
+    assert_eq!(plants(&api).await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn saving_in_a_project_one_cannot_see_is_like_saving_in_none(pool: PgPool) {
+    let (api, _) = home_with_a_dated_task(pool).await;
+    let app = app_of(&api, OUTSIDER).await;
+    let file = event_on("20270120", "Mine now");
+    let hidden = app.save(&api, &entry(HOME, PLANTS), None, &file).await;
+    let missing = app.save(&api, &entry(0x999, PLANTS), None, &file).await;
+    assert_eq!(hidden.status, StatusCode::NOT_FOUND);
+    assert_eq!((hidden.status, hidden.body), (missing.status, missing.body));
+    assert_eq!(plants(&api).await["title"], "Water plants");
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn what_a_task_has_no_room_for_is_refused_and_not_half_saved(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let before = plants(&api).await;
+    let place = entry(HOME, PLANTS);
+    let day = "DTSTART;VALUE=DATE:20270120";
+    for line in [
+        "RRULE:FREQ=DAILY",
+        "RDATE;VALUE=DATE:20270122",
+        "RECURRENCE-ID;VALUE=DATE:20270120",
+        "ATTENDEE:mailto:someone@example.test",
+        "LOCATION:The garden",
+        "DESCRIPTION:Not the cactus",
+        "STATUS:CANCELLED",
+    ] {
+        let file = event(PLANTS, &[day, "SUMMARY:Water plants", line]);
+        let saved = app.save(&api, &place, None, &file).await;
+        assert_eq!(saved.status, StatusCode::FORBIDDEN, "{line}");
+    }
+    let too_long = "x".repeat(20_000);
+    for file in [
+        String::new(),
+        "nothing like a calendar".to_owned(),
+        event(PLANTS, &["SUMMARY:No date"]),
+        event(PLANTS, &[day]),
+        event(PLANTS, &[day, "SUMMARY:   "]),
+        event_on("20270120", &too_long),
+        event(0x999, &[day, "SUMMARY:Another task"]),
+        event_on("20270120", "Twice").repeat(2),
+        event_on("20270120", "A calendar task").replace("VEVENT", "VTODO"),
+    ] {
+        let saved = app.save(&api, &place, None, &file).await;
+        assert_eq!(saved.status, StatusCode::FORBIDDEN, "{file:.200}");
+    }
+    assert_eq!(plants(&api).await, before);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn alarms_and_blank_fields_an_app_adds_by_itself_do_no_harm(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let file = event(
+        PLANTS,
+        &[
+            "DTSTART;VALUE=DATE:20270120",
+            "SUMMARY:Water plants",
+            "DESCRIPTION:",
+            "LOCATION:",
+            "STATUS:CONFIRMED",
+            "SEQUENCE:3",
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            "DESCRIPTION:Reminder",
+            "TRIGGER:-PT15M",
+            "END:VALARM",
+        ],
+    );
+    let saved = app.save(&api, &entry(HOME, PLANTS), None, &file).await;
+    assert_eq!(saved.status, StatusCode::NO_CONTENT, "{}", saved.body);
+    let task = plants(&api).await;
+    assert_eq!(task["due"], at("2027-01-20", None));
+    assert_eq!(task["reminder"], Value::Null);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn an_app_cannot_save_in_a_project_left_out_or_archived(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let place = entry(HOME, PLANTS);
+    let file = event_on("20270120", "Water the ferns");
+    show_in_apps(&api, ALLAN, HOME, false).await;
+    let left_out = app.save(&api, &place, None, &file).await;
+    assert_eq!(left_out.status, StatusCode::NOT_FOUND);
+    show_in_apps(&api, ALLAN, HOME, true).await;
+    let archive = json!({"type": "archive_project", "project": uuid(HOME), "archived": true});
+    api.must(ALLAN, 30, archive).await;
+    let archived = app.save(&api, &place, None, &file).await;
+    assert_eq!(archived.status, StatusCode::NOT_FOUND);
+    assert_eq!(plants(&api).await["title"], "Water plants");
 }

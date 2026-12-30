@@ -4,6 +4,7 @@ mod limits;
 mod place;
 mod properties;
 mod reports;
+mod saving;
 
 use axum::{
     Router,
@@ -16,7 +17,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::any,
 };
-use domain::{Project, ProjectId, TaskId, UserId};
+use domain::{Project, ProjectId, Task, TaskId, UserId};
 use io_webdav::server::{
     body::WebdavBodyParseError,
     header::{WebdavDepth, parse_depth},
@@ -40,7 +41,7 @@ use crate::{
 
 const WELL_KNOWN: &str = "/.well-known/caldav";
 const WHAT_IT_SPEAKS: &str = "1, 3, calendar-access";
-const METHODS: &str = "OPTIONS, GET, HEAD, PROPFIND, PROPPATCH, REPORT";
+const METHODS: &str = "OPTIONS, GET, HEAD, PUT, PROPFIND, PROPPATCH, REPORT";
 const XML: &str = "application/xml; charset=utf-8";
 const DAV: HeaderName = HeaderName::from_static("dav");
 const DEPTH: HeaderName = HeaderName::from_static("depth");
@@ -67,6 +68,7 @@ pub enum DavError {
     Wait(u64),
     NotFound,
     ReadOnly,
+    ChangedSince,
     NotAllowedHere,
     Unmet(WebdavPrecondition),
     Unreadable(String),
@@ -110,6 +112,10 @@ impl Dav {
         let body = to_bytes(body, LARGEST_BODY)
             .await
             .map_err(|_| DavError::TooLarge)?;
+        if parts.method == Method::PUT {
+            self.check_may_see(user, &place).await?;
+            return self.save(user, &place, &parts.headers, &body).await;
+        }
         let body = ModestBody::new(&body)?;
         self.check_may_see(user, &place).await?;
         match parts.method.as_str() {
@@ -120,7 +126,7 @@ impl Dav {
             }
             "PROPPATCH" => refuse_properties(&place, &body),
             "REPORT" => self.report(user, &place, &body).await,
-            "PUT" | "DELETE" => Err(DavError::ReadOnly),
+            "DELETE" => Err(DavError::ReadOnly),
             _ => Err(DavError::NotAllowedHere),
         }
     }
@@ -173,14 +179,20 @@ impl Dav {
             Place::Calendar(project) if looks_inside => {
                 let WithEntries { calendar, entries } = self.entries(user, project).await?;
                 let mut responses = vec![about(Shown::Calendar(&calendar))];
-                responses.extend(entries.iter().map(|entry| about(Shown::Entry(entry))));
+                responses.extend(
+                    entries
+                        .iter()
+                        .map(|entry| about(Shown::Entry(&calendar.project, entry))),
+                );
                 responses
             }
             Place::Calendar(project) => {
                 vec![about(Shown::Calendar(&self.calendar(user, project).await?))]
             }
             Place::Entry(project, task) => {
-                vec![about(Shown::Entry(&self.entry(user, project, task).await?))]
+                let calendar = self.calendar(user, project).await?;
+                let entry = self.entry(user, project, task).await?;
+                vec![about(Shown::Entry(&calendar.project, &entry))]
             }
         };
         Ok(multistatus(responses, None))
@@ -227,6 +239,11 @@ impl Dav {
         project: ProjectId,
         task: TaskId,
     ) -> Result<Entry, DavError> {
+        let task = self.task(user, project, task).await?;
+        Entry::of(&task).ok_or(DavError::NotFound)
+    }
+
+    async fn task(&self, user: UserId, project: ProjectId, task: TaskId) -> Result<Task, DavError> {
         let state = self.store.task_with_project(task).await?;
         let view = state.viewed_by(user);
         let is_shown = view
@@ -234,7 +251,7 @@ impl Dav {
             .is_some_and(|project| !project.archived);
         view.task(task)
             .filter(|task| is_shown && task.project == project)
-            .and_then(Entry::of)
+            .cloned()
             .ok_or(DavError::NotFound)
     }
 }
@@ -319,6 +336,7 @@ impl IntoResponse for DavError {
                 .into_response(),
             Self::NotFound => StatusCode::NOT_FOUND.into_response(),
             Self::ReadOnly => (StatusCode::FORBIDDEN, "read-only\n").into_response(),
+            Self::ChangedSince => StatusCode::PRECONDITION_FAILED.into_response(),
             Self::NotAllowedHere => {
                 (StatusCode::METHOD_NOT_ALLOWED, [(ALLOW, METHODS)]).into_response()
             }
