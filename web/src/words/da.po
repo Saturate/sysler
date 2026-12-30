@@ -865,6 +865,10 @@ msgstr "Projektets indstillinger"
 msgid "Projects"
 msgstr "Projekter"
 
+#: src/screens/CalendarAppSettings.tsx
+msgid "Projects your calendar apps show"
+msgstr "Projekter i dine kalenderapps"
+
 #: src/screens/TrashScreen.tsx
 msgid "Put back"
 msgstr "Gendan"

@@ -11,6 +11,7 @@ use io_webdav::{
 
 use super::{
     Calendar,
+    colour::colour_of,
     entry::{Entry, without_characters_xml_forbids},
     limits::Asked,
     place::Place,
@@ -23,7 +24,7 @@ const READ_OWN_RIGHTS: WebdavProperty = of_dav("read-current-user-privilege-set"
 const SYNC_COLLECTION: WebdavProperty = of_dav("sync-collection");
 const WHAT_A_CALENDAR_HOLDS: &str = "VEVENT";
 
-const ALL: [WebdavPropName; 14] = [
+const ALL: [WebdavPropName; 15] = [
     WebdavPropName::ResourceType,
     WebdavPropName::DisplayName,
     WebdavPropName::Owner,
@@ -34,6 +35,7 @@ const ALL: [WebdavPropName; 14] = [
     WebdavPropName::CalendarUserAddressSet,
     WebdavPropName::SupportedCalendarComponentSet,
     WebdavPropName::SupportedReportSet,
+    WebdavPropName::CalendarColor,
     WebdavPropName::Getctag,
     WebdavPropName::SyncToken,
     WebdavPropName::GetEtag,
@@ -136,6 +138,7 @@ impl Calendar {
             WebdavPropName::DisplayName => {
                 WebdavPropContent::Text(without_characters_xml_forbids(self.project.name.as_str()))
             }
+            WebdavPropName::CalendarColor => WebdavPropContent::Text(colour_of(self.project.id)),
             WebdavPropName::SupportedCalendarComponentSet => {
                 WebdavPropContent::Components(vec![WHAT_A_CALENDAR_HOLDS.to_owned()])
             }

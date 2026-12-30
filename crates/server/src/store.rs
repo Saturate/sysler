@@ -322,6 +322,43 @@ impl Store {
         Ok(())
     }
 
+    pub async fn left_out_of_apps(&self, user: UserId) -> Result<BTreeSet<ProjectId>, StoreError> {
+        let projects = sqlx::query_scalar!(
+            "SELECT project_id FROM projects_left_out_of_apps WHERE user_id = $1",
+            user.as_uuid()
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(projects.into_iter().map(ProjectId::from).collect())
+    }
+
+    pub async fn show_in_apps(
+        &self,
+        user: UserId,
+        project: ProjectId,
+        is_shown: bool,
+    ) -> Result<(), StoreError> {
+        let (user, project) = (user.as_uuid(), project.as_uuid());
+        let query = if is_shown {
+            sqlx::query!(
+                "DELETE FROM projects_left_out_of_apps WHERE user_id = $1 AND project_id = $2",
+                user,
+                project
+            )
+        } else {
+            sqlx::query!(
+                r#"
+                INSERT INTO projects_left_out_of_apps (user_id, project_id) VALUES ($1, $2)
+                ON CONFLICT DO NOTHING
+                "#,
+                user,
+                project
+            )
+        };
+        query.execute(&self.pool).await?;
+        Ok(())
+    }
+
     pub async fn changes_since(
         &self,
         project: ProjectId,

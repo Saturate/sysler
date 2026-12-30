@@ -145,6 +145,81 @@
         }
       }
     },
+    "/v1/app-projects": {
+      "get": {
+        "tags": [],
+        "operationId": "list_app_projects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppProject"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app-projects/{project}": {
+      "put": {
+        "tags": [],
+        "operationId": "change_app_project",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppProjectChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProject"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/calendars": {
       "get": {
         "tags": [],
@@ -1877,6 +1952,33 @@
             "type": "string"
           }
         }
+      },
+      "AppProject": {
+        "type": "object",
+        "required": [
+          "project",
+          "is_shown"
+        ],
+        "properties": {
+          "is_shown": {
+            "type": "boolean"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectId"
+          }
+        }
+      },
+      "AppProjectChoice": {
+        "type": "object",
+        "required": [
+          "is_shown"
+        ],
+        "properties": {
+          "is_shown": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "AppliesTo": {
         "type": "string",

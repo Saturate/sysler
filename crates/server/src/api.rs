@@ -78,6 +78,8 @@ const MOST_SEARCH_RESULTS: usize = 100;
         list_app_passwords,
         make_app_password,
         remove_app_password,
+        list_app_projects,
+        change_app_project,
         list_events,
         show_today,
         read_quick_add,
@@ -207,6 +209,18 @@ struct ProjectSync {
     removed: Vec<TaskId>,
 }
 
+#[derive(Serialize, ToSchema)]
+struct AppProject {
+    project: ProjectId,
+    is_shown: bool,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct AppProjectChoice {
+    is_shown: bool,
+}
+
 #[derive(Clone)]
 struct AppState {
     app_passwords: AppPasswords,
@@ -294,6 +308,8 @@ pub fn router(
             get(list_app_passwords).post(make_app_password),
         )
         .route("/v1/app-passwords/{app}", delete(remove_app_password))
+        .route("/v1/app-projects", get(list_app_projects))
+        .route("/v1/app-projects/{project}", put(change_app_project))
         .route("/v1/events", get(list_events))
         .route("/v1/today", get(show_today))
         .route("/v1/export", get(download))
@@ -666,6 +682,48 @@ async fn remove_app_password(
     let Path(app) = app?;
     app_passwords.remove(caller.user, app).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    get, path = "/v1/app-projects",
+    responses((status = 200, body = Vec<AppProject>), (status = "4XX", body = ErrorBody))
+)]
+async fn list_app_projects(
+    State(store): State<Store>,
+    caller: CalendarUser,
+) -> Result<Json<Vec<AppProject>>, ApiError> {
+    let (state, _) = store.projects_of(caller.user).await?;
+    let left_out = store.left_out_of_apps(caller.user).await?;
+    let view = state.viewed_by(caller.user);
+    let projects = view.projects().filter(|project| !project.archived);
+    Ok(Json(
+        projects
+            .map(|&Project { id, .. }| AppProject {
+                project: id,
+                is_shown: !left_out.contains(&id),
+            })
+            .collect(),
+    ))
+}
+
+#[utoipa::path(
+    put, path = "/v1/app-projects/{project}", params(("project" = ProjectId, Path)),
+    request_body = AppProjectChoice,
+    responses((status = 200, body = AppProject), (status = "4XX", body = ErrorBody))
+)]
+async fn change_app_project(
+    State(store): State<Store>,
+    caller: CalendarUser,
+    project: Result<Path<ProjectId>, PathRejection>,
+    body: Result<Json<AppProjectChoice>, JsonRejection>,
+) -> Result<Json<AppProject>, ApiError> {
+    let (Path(project), Json(AppProjectChoice { is_shown })) = (project?, body?);
+    let (state, _) = store.projects_of(caller.user).await?;
+    if state.viewed_by(caller.user).project(project).is_none() {
+        return Err(ApiError::Refused(Refusal::NotFound));
+    }
+    store.show_in_apps(caller.user, project, is_shown).await?;
+    Ok(Json(AppProject { project, is_shown }))
 }
 
 #[utoipa::path(

@@ -1,10 +1,12 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { type SubmitEvent, useCallback, useEffect, useState } from 'react'
-import type { AppPasswordView, MadeAppPassword } from '../api/schema'
+import type { AppPasswordView, AppProject, MadeAppPassword, Project } from '../api/schema'
 import type { AppPasswords } from '../device/appPasswords'
+import { dotColour } from '../look/colours'
 import { Confirm } from '../parts/Confirm'
 import { shortDate } from '../parts/dates'
+import { withVariables } from '../parts/style'
 import { reasonOf } from './reasonOf'
 
 const MAX_NAME = 500
@@ -12,18 +14,26 @@ const ADDRESS = '/dav/'
 
 interface Props {
   readonly appPasswords: AppPasswords
+  readonly projects: readonly Project[]
 }
 
-export function CalendarAppSettings({ appPasswords }: Props) {
+export function CalendarAppSettings({ appPasswords, projects }: Props) {
   const [apps, setApps] = useState<readonly AppPasswordView[]>()
+  const [choices, setChoices] = useState<readonly AppProject[]>([])
   const [made, setMade] = useState<MadeAppPassword>()
   const [trouble, setTrouble] = useState<string>()
 
   const load = useCallback(
     () =>
-      appPasswords.all().then(setApps, () => {
-        setTrouble(t`Calendar apps can only be changed with a connection.`)
-      }),
+      Promise.all([appPasswords.all(), appPasswords.projects()]).then(
+        ([allApps, allChoices]) => {
+          setApps(allApps)
+          setChoices(allChoices)
+        },
+        () => {
+          setTrouble(t`Calendar apps can only be changed with a connection.`)
+        },
+      ),
     [appPasswords],
   )
 
@@ -71,6 +81,17 @@ export function CalendarAppSettings({ appPasswords }: Props) {
           </li>
         ))}
       </ul>
+      {apps !== undefined && apps.length > 0 && (
+        <ShownProjects
+          projects={projects}
+          choices={choices}
+          onChoose={(project, isShown) => {
+            void attempt(async () => {
+              await appPasswords.showProject(project, isShown)
+            })
+          }}
+        />
+      )}
       {made !== undefined && (
         <HowToConnect
           made={made}
@@ -89,6 +110,37 @@ export function CalendarAppSettings({ appPasswords }: Props) {
         />
       )}
     </section>
+  )
+}
+
+interface ShownProjectsProps {
+  readonly projects: readonly Project[]
+  readonly choices: readonly AppProject[]
+  readonly onChoose: (project: string, isShown: boolean) => void
+}
+
+function ShownProjects({ projects, choices, onChoose }: ShownProjectsProps) {
+  return (
+    <fieldset className="shown-projects">
+      <legend><Trans>Projects your calendar apps show</Trans></legend>
+      {projects.map(({ id, name }) => {
+        const choice = choices.find(({ project }) => project === id)
+        if (choice === undefined) return null
+        return (
+          <label key={id} className="option">
+            <input
+              type="checkbox"
+              checked={choice.is_shown}
+              onChange={({ target }) => {
+                onChoose(id, target.checked)
+              }}
+            />
+            <i className="dot" style={withVariables({ '--d': dotColour(id) })} />
+            {name}
+          </label>
+        )
+      })}
+    </fieldset>
   )
 }
 

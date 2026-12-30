@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { bearerOf, everythingKeptBy, signIn, taskDueToday } from './people'
+import { bearerOf, everythingKeptBy, signIn, submit, taskDueToday } from './people'
 
 const NAMES_OF_CALENDARS = '<propfind xmlns="DAV:"><prop><displayname/></prop></propfind>'
 
@@ -8,7 +8,10 @@ test('a calendar app opens with a password that is shown once and stops when it 
   request,
 }) => {
   await signIn(page, 'allan')
-  await taskDueToday(request, await bearerOf(page), 'Water the plants')
+  const projectName = `Trip ${crypto.randomUUID().slice(0, 4)}`
+  const bearer = await bearerOf(page)
+  await taskDueToday(request, bearer, 'Water the plants')
+  await submit(request, bearer, { type: 'create_project', project: crypto.randomUUID(), name: projectName })
   await page.goto('/#/settings')
   const name = `Fastmail ${crypto.randomUUID().slice(0, 4)}`
   const apps = page.getByRole('region', { name: 'Calendar apps' })
@@ -35,6 +38,15 @@ test('a calendar app opens with a password that is shown once and stops when it 
   await page.reload()
   const app = apps.getByRole('listitem').filter({ hasText: name })
   await expect(app).toContainText('Last used')
+
+  const project = apps.getByRole('checkbox', { name: projectName })
+  await expect(project).toBeChecked()
+  expect(await (await open()).text()).toContain(projectName)
+  await project.click()
+  await expect(project).not.toBeChecked()
+  expect(await (await open()).text()).not.toContain(projectName)
+  await page.reload()
+  await expect(project).not.toBeChecked()
 
   await apps.getByRole('button', { name: `Remove the app ${name}` }).click()
   await apps.getByRole('button', { name: 'Yes, remove' }).click()

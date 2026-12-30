@@ -51,13 +51,20 @@ The server sends reminders through [ntfy](https://ntfy.sh), to the web app on yo
 
 Fastmail, Apple Calendar, DAVx⁵ on Android and other apps that support CalDAV can show your tasks. Make a password for the app under Settings, then add a CalDAV account in the app with the address `https://your-sysler/dav/` and the username and password you got.
 
-- Every project is a calendar, and every open task with a date is an event in it. A task with a time lasts half an hour, and one without lasts the whole day.
+| App | Where to add it |
+|---|---|
+| Fastmail | Settings → Calendars → Add calendars from → Other CalDAV |
+| Android | In [DAVx⁵](https://www.davx5.com), add an account with a base URL and username, then tick the calendars you want |
+| iPhone and iPad | Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add CalDAV Account. An account added from the Mail settings [can stay inactive](https://support.stalw.art/t/ios-26-6-caldav-account-remains-inactive-after-successful-discovery-and-options-on-principal-url/1405) |
+
+- Every project is a calendar, in the colour it has in the web app. Choose which ones your apps show under Settings.
+- In a project, every open task with a date is an event. A task with a time lasts half an hour, and one without lasts the whole day.
 - A task that repeats shows its next time only. Finished tasks leave the calendar.
 - The app cannot change anything yet.
 - The password opens the calendars and nothing else. It is shown once, and removing it stops the app at once.
 - After ten wrong passwords in a row, further wrong ones have to wait a minute. The right one always works.
 
-`GET`, `POST` and `DELETE /v1/app-passwords` do the same as Settings. Making one takes `sysler:read`, `sysler:write` and `sysler:calendar`. Claude has no tool for it, because the password would stay in the conversation.
+`GET`, `POST` and `DELETE /v1/app-passwords` do the same as Settings, and so do `GET /v1/app-projects` and `PUT /v1/app-projects/{project}` with `{"is_shown": false}`. Making a password takes `sysler:read`, `sysler:write` and `sysler:calendar`. Claude has no tool for it, because the password would stay in the conversation.
 
 ## Your other calendars
 

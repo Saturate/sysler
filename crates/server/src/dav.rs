@@ -1,3 +1,4 @@
+mod colour;
 mod entry;
 mod limits;
 mod place;
@@ -130,7 +131,10 @@ impl Dav {
             Place::Person(person) if person == user => Ok(()),
             Place::Person(_) => Err(DavError::NotFound),
             Place::Calendar(project) => self.calendar(user, project).await.map(|_| ()),
-            Place::Entry(project, task) => self.entry(user, project, task).await.map(|_| ()),
+            Place::Entry(project, task) => {
+                self.calendar(user, project).await?;
+                self.entry(user, project, task).await.map(|_| ())
+            }
         }
     }
 
@@ -184,9 +188,10 @@ impl Dav {
 
     async fn calendars(&self, user: UserId) -> Result<Vec<Calendar>, DavError> {
         let (state, sequences) = self.store.projects_of(user).await?;
+        let left_out = self.store.left_out_of_apps(user).await?;
         let projects = state.viewed_by(user).projects();
         Ok(projects
-            .filter(|project| !project.archived)
+            .filter(|project| !project.archived && !left_out.contains(&project.id))
             .map(|project| Calendar {
                 sequence: sequences.get(&project.id).copied().unwrap_or_default(),
                 project: project.clone(),

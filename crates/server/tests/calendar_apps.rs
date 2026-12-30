@@ -616,3 +616,67 @@ async fn an_app_may_declare_a_namespace_on_every_property_as_apple_does(pool: Pg
     let found = app.found(&api, "PROPFIND", HOME_SET, 1, &body).await;
     assert_eq!(found.of(&calendar(HOME)).text("displayname"), "Home");
 }
+
+async fn show_in_apps(api: &Api, user: u128, project: u128, is_shown: bool) -> StatusCode {
+    let path = format!("/v1/app-projects/{}", uuid(project));
+    let body = json!({"is_shown": is_shown});
+    let reply = api
+        .call(user, axum::http::Method::PUT, &path, Some(body))
+        .await;
+    reply.status
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_project_left_out_is_gone_from_the_apps_of_that_person_only(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let partner = app_of(&api, PARTNER).await;
+    let shown = api.get(ALLAN, "/v1/app-projects").await;
+    let everything = shown.body.as_array().unwrap();
+    assert!(everything.iter().all(|one| one["is_shown"] == true));
+
+    assert_eq!(show_in_apps(&api, ALLAN, HOME, false).await, StatusCode::OK);
+    let listed = api.get(ALLAN, "/v1/app-projects").await;
+    let home = json!({"project": uuid(HOME), "is_shown": false});
+    assert!(listed.body.as_array().unwrap().contains(&home));
+    let home_set = app
+        .found(&api, "PROPFIND", HOME_SET, 1, WHAT_CALENDARS)
+        .await;
+    assert!(!home_set.hrefs().contains(&calendar(HOME)));
+    let missing = [calendar(0xdead), entry(0xdead, PLANTS)];
+    let left_out = [calendar(HOME), entry(HOME, PLANTS)];
+    for (left_out, missing) in left_out.iter().zip(&missing) {
+        for (method, body) in [("PROPFIND", VERSIONS), ("REPORT", EVERY_EVENT), ("GET", "")] {
+            let hidden = app.dav(&api, method, left_out, 0, body).await;
+            let unknown = app.dav(&api, method, missing, 0, body).await;
+            assert_eq!(hidden.status, StatusCode::NOT_FOUND, "{method}");
+            assert_eq!((hidden.status, hidden.body), (unknown.status, unknown.body));
+        }
+    }
+    let theirs = partner.get(&api, &entry(HOME, PLANTS)).await;
+    assert_eq!(theirs.status, StatusCode::OK);
+
+    assert_eq!(show_in_apps(&api, ALLAN, HOME, true).await, StatusCode::OK);
+    let back = app.get(&api, &entry(HOME, PLANTS)).await;
+    assert_eq!(back.status, StatusCode::OK);
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn choosing_a_project_one_cannot_see_is_like_choosing_one_that_does_not_exist(pool: PgPool) {
+    let (api, _) = home_with_a_dated_task(pool).await;
+    let outsider = 0xbad;
+    for project in [HOME, 0xdead] {
+        assert_eq!(
+            show_in_apps(&api, outsider, project, false).await,
+            StatusCode::NOT_FOUND
+        );
+    }
+}
+
+#[sqlx::test(migrator = "server::MIGRATOR")]
+async fn a_calendar_has_the_colour_of_its_project(pool: PgPool) {
+    let (api, app) = home_with_a_dated_task(pool).await;
+    let body = r#"<propfind xmlns="DAV:"><prop><I:calendar-color xmlns:I="http://apple.com/ns/ical/"/></prop></propfind>"#;
+    let found = app.found(&api, "PROPFIND", &calendar(HOME), 0, body).await;
+    let colour = found.of(&calendar(HOME)).text("calendar-color");
+    assert!(colour.starts_with('#') && colour.len() == 7, "{colour}");
+}

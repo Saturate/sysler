@@ -66,7 +66,7 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
       <p><Trans>Your theme is the same on all your devices. Light or dark is for this one.</Trans></p>
       <ReminderSettings reminders={reminders} />
       <CalendarSettings links={household.calendars} state={state} />
-      <CalendarAppSettings appPasswords={household.appPasswords} />
+      <CalendarAppSettings appPasswords={household.appPasswords} projects={state.projects} />
       <h2 className="apart"><Trans>Tasks and projects</Trans></h2>
       <ul className="links">
         <li>

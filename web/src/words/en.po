@@ -865,6 +865,10 @@ msgstr "Project settings"
 msgid "Projects"
 msgstr "Projects"
 
+#: src/screens/CalendarAppSettings.tsx
+msgid "Projects your calendar apps show"
+msgstr "Projects your calendar apps show"
+
 #: src/screens/TrashScreen.tsx
 msgid "Put back"
 msgstr "Put back"

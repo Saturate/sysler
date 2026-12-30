@@ -152,6 +152,8 @@ main{view-transition-name:screen}
 .stack{margin-top:18px;max-width:34rem}
 .stack .button{margin-top:14px}
 .stack .setting input{flex:1 1 14rem;min-width:0}
+.shown-projects{border:0;margin:18px 0;padding:0;min-width:0}
+.shown-projects legend{padding:0;margin-bottom:6px}
 .option{display:flex;gap:8px;align-items:center;min-height:32px}
 .option input{accent-color:var(--accent);width:18px;height:18px;margin:0}
 .links{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px}
