@@ -13,6 +13,7 @@ function isNewAction(value: unknown): value is NewAction {
 
 export class PretendServer {
   me: Person
+  others: readonly Person[] = []
   theme: Theme | null = null
   language: Language | null = null
   events: EventList = { calendars: [], events: [], incomplete: [] }
@@ -48,7 +49,7 @@ export class PretendServer {
         this.#pickName(await request.json())
         return Response.json({ ...this.me, theme: this.theme, language: this.language })
       case '/v1/people':
-        return Response.json([this.me])
+        return Response.json([this.me, ...this.others])
       case '/v1/projects':
         return Response.json(
           this.visible().projects.map((seen) => ({ ...seen, sequence: this.#sequenceOf(seen.id) })),

@@ -35,6 +35,8 @@ function finalAnswer(code: ErrorCode | undefined): Final | undefined {
     case 'action_id_reused':
     case 'repeat_needs_due_date':
     case 'reminder_needs_due_date':
+    case 'turns_need_repeat':
+    case 'cannot_take_turns':
     case 'task_is_done':
     case 'task_in_trash':
     case 'outside_calendar':

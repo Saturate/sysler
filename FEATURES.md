@@ -42,7 +42,7 @@ Checked on 2026-12-29 by reading documentation, source code and issues. We did n
 | Repeats | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Repeats counted from when it was done | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ✅ |
 | Several people on one task | ✅ | ✅ | ❌ | 🟡 | ❌ | ❌ | ❌ |
-| People take turns | ❌ | ➖ | ➖ | ✅ | ➖ | ➖ | ❔ |
+| People take turns | ✅ | ➖ | ➖ | ✅ | ➖ | ➖ | ❔ |
 | Labels | ✅ | ✅ | ✅ | ✅ | ➖ | ❌ | ✅ |
 | Checklists | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | 🟡 |
 | Subtasks | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
@@ -162,7 +162,6 @@ Nothing here is promised. Numbers are 👍 on the linked issue in another projec
 
 | | 👍 elsewhere |
 |---|---|
-| People take turns on a repeating task | Donetick has it |
 | Boards across projects, and periods on a timeline | |
 | Project folders | [52](https://github.com/super-productivity/super-productivity/issues/516) |
 | Subtasks as full tasks | [47](https://github.com/super-productivity/super-productivity/issues/2657) |

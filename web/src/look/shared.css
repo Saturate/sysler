@@ -74,6 +74,8 @@ a{color:inherit;text-decoration:none}
 .app .single .list>*{max-width:660px}
 .single .steps li{gap:12px;padding:5px 0}
 .remove{color:var(--soft);padding:4px 0;text-decoration:underline;text-underline-offset:4px}
+.turns{margin:0;padding:0;list-style:none}
+.turns .now{font-weight:700}
 .line{display:flex;gap:12px;align-items:center}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:26px 36px;margin-top:30px}
 .fields fieldset{border:0;margin:0;padding:0;min-width:0}

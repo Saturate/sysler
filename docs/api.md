@@ -34,6 +34,15 @@ The server sends reminders through [ntfy](https://ntfy.sh), to the web app on yo
 - Completing, deleting or moving the task cancels the reminder.
 - If the server, ntfy or a push service was down, one reminder is sent afterwards, marked late.
 
+## Taking turns
+
+`set_turns` gives a repeating task an `order` of at least two people who can change the project, and `now`, whose turn it is. That person becomes the only assignee. The turns are under `repeat` on the task, and go away with it.
+
+- When the task is done, the next one is assigned to the next person in the order. It does not matter who completed it, or how late.
+- When somebody does another person's turn, set `now` to them before completing the task. The person after them is next.
+- `set_assignee` lets somebody help once, without changing whose turn it is.
+- Whoever has left the project, or can only look at it, is passed over. A turn they already have stays theirs until somebody takes it.
+
 ## Quick add
 
 `POST /v1/quick-add` turns a line of Danish or English into a proposal for a task. It saves nothing: show the proposal, then send it as ordinary actions.

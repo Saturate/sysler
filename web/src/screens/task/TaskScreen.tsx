@@ -7,6 +7,7 @@ import type { HouseholdState } from '../../device/household'
 import { AddLine } from '../../parts/AddLine'
 import { Dragging, Handle, useMovable } from '../../parts/dragging'
 import { EditableText } from '../../parts/EditableText'
+import { nameOf } from '../../parts/people'
 import { mayEdit, type Save, type Submit } from '../../parts/TaskRow'
 import { Tick } from '../../parts/Tick'
 import { Page } from '../Page'
@@ -14,6 +15,7 @@ import { itemItFollows } from '../placing'
 import { addressOf, go } from '../route'
 import { NotesField } from './NotesField'
 import { ReminderFields } from './ReminderFields'
+import { TurnFields } from './TurnFields'
 import { DueFields, RepeatFields } from './WhenFields'
 
 const PRIORITIES = ['high', 'normal', 'low'] as const satisfies readonly Priority[]
@@ -94,6 +96,7 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
       <div className="fields">
         <DueFields task={task} zone={zone} isDisabled={isReadOnly} submit={submit} />
         <RepeatFields task={task} isDisabled={isReadOnly || isDone} submit={submit} />
+        <TurnFields task={task} project={project} state={state} isDisabled={isReadOnly} submit={submit} />
         <ReminderFields task={task} project={project} isDisabled={isReadOnly} submit={submit} />
         <fieldset disabled={isReadOnly}>
           <legend><Trans>Priority</Trans></legend>
@@ -264,7 +267,7 @@ function People({ task, project, state, isDisabled, submit }: PeopleProps) {
                 submit({ type: 'set_assignee', task: task.id, user, assigned: target.checked })
               }}
             />
-            {user === state.me?.id ? t`You` : (state.people.get(user) ?? t`Someone`)}
+            {nameOf(user, state)}
           </label>
         ))}
       </div>
