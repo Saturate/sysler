@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { bearerOf, signIn, submit, taskDueToday } from './people'
+import { addTasksWhere, bearerOf, signIn, submit, taskDueToday } from './people'
 
 test('two devices change things without a connection and end up the same', async ({ browser, request }) => {
   const [phone, laptop] = [await browser.newContext(), await browser.newContext()]
@@ -70,7 +70,9 @@ test('the app opens without a connection, and sends what was changed before it w
 
 test('a task can be written, understood and taken back without a connection', async ({ context, page, request }) => {
   await signIn(page, 'allan')
-  await taskDueToday(request, await bearerOf(page), `Bins ${crypto.randomUUID()}`)
+  const authorization = await bearerOf(page)
+  const bins = await taskDueToday(request, authorization, `Bins ${crypto.randomUUID()}`)
+  await addTasksWhere(page, request, authorization, bins)
   await page.reload()
   await expect(page.getByLabel('Add a task')).toBeVisible()
   await context.setOffline(true)
