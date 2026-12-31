@@ -38,7 +38,6 @@ export function NotesField({ task, isDisabled, submit }: Props) {
   if (draft !== undefined) {
     return (
       <section aria-label={t`Notes`}>
-        <h2 className="apart"><Trans>Notes</Trans></h2>
         <textarea
           className="notes"
           aria-label={t`Text of the note`}
@@ -64,14 +63,13 @@ export function NotesField({ task, isDisabled, submit }: Props) {
 
   return (
     <section aria-label={t`Notes`}>
-      <h2 className="apart"><Trans>Notes</Trans></h2>
       {others.length === 0 ? (
         <>
           {current.text.trim() !== '' && <Markdown text={current.text} />}
           {!isDisabled && (
             <button
               type="button"
-              className="button"
+              className="quiet"
               onClick={() => {
                 change({ seen: current.text, text: current.text, basedOn: current.written_by, isMerge: false })
               }}

@@ -114,9 +114,21 @@ msgstr "{name}, archived"
 msgid "{name}, settings"
 msgstr "{name}, settings"
 
+#: src/screens/task/Facts.tsx
+msgid "{names}, then {then}"
+msgstr "{names}, then {then}"
+
 #: src/App.tsx
 msgid "{unsentAtSignOut, plural, one {# of your changes has not been sent. Signing out now loses it.} other {# of your changes have not been sent. Signing out now loses them.}}"
 msgstr "{unsentAtSignOut, plural, one {# of your changes has not been sent. Signing out now loses it.} other {# of your changes have not been sent. Signing out now loses them.}}"
+
+#: src/screens/task/Facts.tsx
+msgid "+ Add"
+msgstr "+ Add"
+
+#: src/screens/task/Facts.tsx
+msgid "+ More"
+msgstr "+ More"
 
 #: src/device/DeviceStatus.tsx
 msgid "A change to “{title}” was not made: {reason}."
@@ -176,6 +188,10 @@ msgstr "Add {name}"
 #: src/screens/CalendarAppSettings.tsx
 msgid "Add a CalDAV account in {name} with these three. The password is shown only now."
 msgstr "Add a CalDAV account in {name} with these three. The password is shown only now."
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Add a checklist"
+msgstr "Add a checklist"
 
 #: src/parts/QuickAdd.tsx
 msgid "Add a task"
@@ -313,6 +329,10 @@ msgstr "Changes not sent"
 msgid "Checklist"
 msgstr "Checklist"
 
+#: src/parts/Opener.tsx
+msgid "Close"
+msgstr "Close"
+
 #: src/screens/ProjectScreen.tsx
 msgid "Columns"
 msgstr "Columns"
@@ -344,6 +364,10 @@ msgstr "Create a project"
 #: src/screens/SettingsScreen.tsx
 msgid "Dark"
 msgstr "Dark"
+
+#: src/screens/task/Facts.tsx
+msgid "Details"
+msgstr "Details"
 
 #: src/screens/task/WhenFields.tsx
 msgid "Does not repeat"
@@ -383,6 +407,7 @@ msgstr "Drag the column {name}"
 msgid "Dropped on {place}."
 msgstr "Dropped on {place}."
 
+#: src/screens/task/Facts.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Due"
 msgstr "Due"
@@ -503,7 +528,7 @@ msgstr "From {from}"
 msgid "Give this one to {name}"
 msgstr "Give this one to {name}"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "High"
 msgstr "High"
 
@@ -561,7 +586,7 @@ msgid "label {knownNames}"
 msgstr "label {knownNames}"
 
 #: src/screens/ProjectScreen.tsx
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Labels"
 msgstr "Labels"
 
@@ -609,7 +634,7 @@ msgstr "Light or dark"
 msgid "Loading your tasks"
 msgstr "Loading your tasks"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Low"
 msgstr "Low"
 
@@ -633,6 +658,10 @@ msgstr "Making it"
 #: src/screens/Shell.tsx
 msgid "Month"
 msgstr "Month"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "More"
+msgstr "More"
 
 #. placeholder {0}: task.title
 #: src/parts/MovableTask.tsx
@@ -706,7 +735,7 @@ msgid "New date for the selected tasks"
 msgstr "New date for the selected tasks"
 
 #: src/screens/ProjectScreen.tsx
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "New label"
 msgstr "New label"
 
@@ -728,6 +757,7 @@ msgstr "Next month"
 msgid "next time"
 msgstr "next time"
 
+#: src/parts/dayChoices.ts
 #: src/parts/Turner.tsx
 msgid "Next week"
 msgstr "Next week"
@@ -739,6 +769,10 @@ msgstr "No"
 #: src/screens/ProjectScreen.tsx
 msgid "No column does that"
 msgstr "No column does that"
+
+#: src/screens/task/WhenFields.tsx
+msgid "No date"
+msgstr "No date"
 
 #: src/screens/CalendarPanel.tsx
 msgid "No events today."
@@ -767,7 +801,7 @@ msgstr "No title"
 msgid "Nobody"
 msgstr "Nobody"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Normal"
 msgstr "Normal"
 
@@ -871,6 +905,10 @@ msgstr "Password"
 msgid "People"
 msgstr "People"
 
+#: src/screens/task/WhenFields.tsx
+msgid "Pick a day"
+msgstr "Pick a day"
+
 #: src/screens/task/ReminderFields.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Pick a due date first."
@@ -892,7 +930,7 @@ msgstr "Previous month"
 msgid "Previous week"
 msgstr "Previous week"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Priority"
 msgstr "Priority"
 
@@ -902,7 +940,7 @@ msgstr "Private link, ending in .ics"
 
 #: src/parts/QuickAdd.tsx
 #: src/screens/ProjectScreen.tsx
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Project"
 msgstr "Project"
 
@@ -951,6 +989,7 @@ msgstr "Remind once"
 msgid "Remind when it is due"
 msgstr "Remind when it is due"
 
+#: src/screens/task/Facts.tsx
 #: src/screens/task/ReminderFields.tsx
 msgid "Reminder"
 msgstr "Reminder"
@@ -1016,6 +1055,7 @@ msgstr "Remove the column {name}"
 msgid "Remove the label {name}"
 msgstr "Remove the label {name}"
 
+#: src/screens/task/Facts.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Repeat"
 msgstr "Repeat"
@@ -1407,6 +1447,10 @@ msgstr "This version is empty."
 msgid "This week"
 msgstr "This week"
 
+#: src/parts/dayChoices.ts
+msgid "This weekend"
+msgstr "This weekend"
+
 #: src/screens/task/TaskScreen.tsx
 msgid "Title"
 msgstr "Title"
@@ -1419,6 +1463,7 @@ msgstr "To do"
 msgid "today"
 msgstr "today"
 
+#: src/parts/dayChoices.ts
 #: src/parts/Turner.tsx
 #: src/screens/Shell.tsx
 #: src/screens/TodayScreen.tsx
@@ -1430,6 +1475,7 @@ msgstr "Today"
 msgid "tomorrow"
 msgstr "tomorrow"
 
+#: src/parts/dayChoices.ts
 #: src/screens/WeekScreen.tsx
 msgid "Tomorrow"
 msgstr "Tomorrow"
@@ -1528,7 +1574,11 @@ msgstr "Where your reminders go can only be changed with a connection."
 msgid "Which app"
 msgstr "Which app"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
+msgid "Who"
+msgstr "Who"
+
+#: src/screens/task/Facts.tsx
 msgid "Who does it"
 msgstr "Who does it"
 

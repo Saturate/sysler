@@ -326,8 +326,6 @@ test('the whole app works with a keyboard, and shows where you are', async ({ pa
       reached.add(at.name)
       expect.soft(at.isShown, `${look}: ${at.name} shows that it has the focus`).toBe(true)
     }
-    const radios = await page.evaluate(() => document.querySelectorAll('input[type=radio]:not(:checked)').length)
-    expect(radios).toBe(2)
     expect.soft([...offered].filter((name) => !reached.has(name)), look).toEqual([])
   }
   await page.goto('/#/')
@@ -448,7 +446,7 @@ for (const theme of ['freesia', 'clementine']) {
     request,
   }) => {
     test.skip(browserName !== 'chromium', 'only Chromium lets a test move a finger')
-    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 480 } })
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 380 } })
     const page = await context.newPage()
     const { places } = await household(page, request)
     await wear(page, `${theme} light`)
@@ -459,7 +457,7 @@ for (const theme of ['freesia', 'clementine']) {
       await page.reload()
       await expect(title).toBeVisible()
       const top = await topOf()
-      await swipeUp(page, { x: 150, y: 400 })
+      await swipeUp(page, { x: 150, y: 310 })
       await expect.poll(async () => top - (await topOf()), `"/${place}" scrolls`).toBeGreaterThan(40)
       if (!place.startsWith('board')) continue
       await page.reload()
@@ -514,3 +512,76 @@ for (const look of ['freesia light', 'clementine light']) {
     expect(heading.top - before.bottom).toBeGreaterThan(1.5 * (list.top - heading.bottom))
   })
 }
+
+const DETAILS = ['Due', 'Repeat', 'Reminder', 'Who', 'Project', 'Priority', 'Labels']
+
+for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
+  test(`every detail of a task opens where it can be read and used on a ${size}`, async ({ page, request }) => {
+    test.setTimeout(60_000)
+    const { task } = await household(page, request)
+    await page.setViewportSize(viewport)
+    for (const look of LOOKS) {
+      await wear(page, look)
+      await page.goto(`/#/task/${task}`)
+      const details = page.getByRole('list', { name: 'Details' })
+      await expect(details).toBeVisible()
+      const more = page.getByRole('button', { name: '+ More' })
+      if (await more.isVisible()) await more.click()
+      for (const name of DETAILS) {
+        await details.getByRole('button', { name: new RegExp(`^${name} `) }).click()
+        const panel = page.getByRole('dialog', { name })
+        await expect.soft(panel, `${look} ${name}`).toBeInViewport({ ratio: 0.99 })
+        expect.soft(await hardToRead(page, LEAST_FOR_TEXT, LEAST_FOR_SHAPES), `${look} ${name}`).toEqual([])
+        const cut = await panel.evaluate((one) => one.scrollWidth - one.clientWidth)
+        expect.soft(cut, `${look} ${name} is not wider than its panel`).toBeLessThanOrEqual(0)
+        await page.keyboard.press('Escape')
+        await expect(panel).toBeHidden()
+      }
+    }
+  })
+}
+
+test('the details of a task are beside a long note on a computer and above it on a phone', async ({ page, request }) => {
+  const { task } = await household(page, request)
+  const top = (place: string) => page.locator(place).evaluate((one) => one.getBoundingClientRect().top)
+  for (const look of ['freesia light', 'clementine light']) {
+    await page.setViewportSize(DESK)
+    await wear(page, look)
+    await page.goto(`/#/task/${task}`)
+    await expect(page.getByRole('list', { name: 'Details' })).toBeVisible()
+    const side = await page.evaluate(() => {
+      const [facts, writing] = ['.facts', '.writing'].map((one) => document.querySelector(one)?.getBoundingClientRect())
+      return facts !== undefined && writing !== undefined && facts.left >= writing.right
+    })
+    expect.soft(side, look).toBe(true)
+    await page.setViewportSize(PHONE)
+    expect.soft(await top('.facts'), look).toBeLessThan(await top('.writing'))
+  }
+})
+
+test('on a phone a task changes hands without losing the panel, and a press beside it only closes it', async ({ page, request }) => {
+  const { task } = await household(page, request)
+  await page.setViewportSize(PHONE)
+  await wear(page, 'freesia light')
+  await page.goto(`/#/task/${task}`)
+  await page.getByRole('button', { name: '+ More' }).click()
+  await page.getByRole('button', { name: /^Who / }).click()
+  const you = page.getByRole('checkbox', { name: 'You' })
+  await you.click()
+  await expect(you).toBeChecked()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: /^Who You/ }).click()
+  await you.click()
+  await expect(you).not.toBeChecked()
+  const panel = page.getByRole('dialog', { name: 'Who' })
+  await expect(panel).toBeVisible()
+  const undo = await page.locator('.undo').boundingBox()
+  const sheet = await panel.boundingBox()
+  expect((undo?.y ?? 0) + (undo?.height ?? 0)).toBeLessThan(sheet?.y ?? 0)
+  const tick = page.locator('.headline .tick')
+  const { x = 0, y = 0 } = (await tick.boundingBox()) ?? {}
+  await page.mouse.click(x + 5, y + 5)
+  await expect(panel).toBeHidden()
+  await expect(tick).not.toBeChecked()
+})

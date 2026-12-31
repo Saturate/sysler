@@ -68,6 +68,16 @@ export function describeDue(due: Due, today: string, zone: string): string {
   return t`${day} at ${time}` + elsewhere
 }
 
+const HALF_A_YEAR = 180
+
+export function briefDue(due: Due, today: string, zone: string): string {
+  const near = [t`today`, t`tomorrow`][daysBetween(today, due.date)]
+  const isThisYear = due.date.slice(0, 4) === today.slice(0, 4) || Math.abs(daysBetween(today, due.date)) < HALF_A_YEAR
+  const day =
+    near ?? written(due.date, { weekday: 'short', day: 'numeric', month: 'short', ...(isThisYear ? {} : { year: 'numeric' }) })
+  return [day, ...(due.time == null ? [] : [clock(due.time)]), ...(due.time == null || due.zone === zone ? [] : [`(${due.zone})`])].join(' ')
+}
+
 function timesOn(day: string, starts: Moment, ends: Moment): { readonly from?: string; readonly to?: string } {
   if (starts.time == null) return {}
   return {

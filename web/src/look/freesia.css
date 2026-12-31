@@ -18,6 +18,8 @@
  .today .add{margin-top:20px}.today .list h2{margin:26px 0 4px}
  .today{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:84px}
  .task{gap:14px}
+ .facts{margin:7px;padding:7px 20px;border:1px solid var(--accent);outline:7px solid var(--card)}
+ .dots{margin-top:12px}
  .headline .tick{margin-top:14px}
  .today .task{padding:10px 0;border-bottom:1px solid var(--line)}
  .name{font-size:1.1562rem;line-height:1.3}
@@ -70,3 +72,4 @@
  .week h1{text-wrap:balance}
  .view+.plant{width:390px;right:-120px;top:48px;opacity:.13}
  .days,.board{grid-template-columns:repeat(var(--n),250px);overflow-x:auto;margin-right:-22px}}}
+@container (max-width:900px){[data-theme=freesia] .facts{margin:14px 0 0;padding:0;border:0;outline:0;box-shadow:none}}

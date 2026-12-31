@@ -4,6 +4,8 @@ import { Trans } from '@lingui/react/macro'
 import { useId, useState } from 'react'
 import type { AppliesTo, Task, Unit } from '../../api/schema'
 import { capitalised, describeRepeat, weekdayName, WEEKDAYS } from '../../parts/describe'
+import { dayChoices } from '../../parts/dayChoices'
+import { Options } from '../../parts/Options'
 import type { Submit } from '../../parts/TaskRow'
 import { choiceFor, type Kind, KINDS, MOST, type RepeatChoice, ruleFor, UNITS } from './repeatChoice'
 
@@ -41,26 +43,37 @@ const UNIT_OF: Record<Exclude<Kind, 'never' | 'after_done'>, Unit> = {
 interface Props {
   readonly task: Task
   readonly zone: string
+  readonly today: string
   readonly isDisabled: boolean
   readonly submit: Submit
+  readonly onSaved: () => void
 }
 
-export function DueFields({ task, zone, isDisabled, submit }: Props) {
+export function DueFields({ task, zone, today, isDisabled, submit, onSaved }: Props) {
   const [draft, setDraft] = useState<{ readonly date: string; readonly time: string }>()
   const saved = { date: task.due?.date ?? '', time: task.due?.time?.slice(0, 5) ?? '' }
   const { date, time } = draft ?? saved
   const isChanged = date !== saved.date || time !== saved.time
   const dueZone = task.due?.zone ?? zone
+  const canBeCleared = task.due != null && task.repeat == null
 
-  function save(appliesTo: AppliesTo) {
-    const to = date === '' ? null : { date, time: time === '' ? null : time, zone: dueZone }
+  function save(appliesTo: AppliesTo, day = date) {
+    const to = day === '' ? null : { date: day, time: time === '' ? null : time, zone: dueZone }
     submit({ type: 'set_due', task: task.id, due: { seen: task.due ?? null, to }, applies_to: appliesTo })
     setDraft(undefined)
+    onSaved()
+  }
+
+  function pick(day: string) {
+    if (day === saved.date) onSaved()
+    else if (task.repeat == null) save('this_occurrence', day)
+    else setDraft({ date: day, time })
   }
 
   return (
     <fieldset disabled={isDisabled}>
       <legend><Trans>Due</Trans></legend>
+      <Options label={t`Pick a day`} options={canBeCleared ? [...dayChoices(today), { id: '', name: t`No date` }] : dayChoices(today)} current={date} onPick={pick} />
       <div className="choice">
         <input
           type="date"
@@ -82,7 +95,7 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
         {dueZone !== zone && time !== '' && <span>{dueZone}</span>}
       </div>
       {isChanged && (
-        <div className="choice" role="group" aria-label={t`Save the new date`}>
+        <div className="choice" role="group" aria-label={t`Save the new date`} data-unsaved>
           {task.repeat == null ? (
             <button
               type="button"
@@ -130,7 +143,7 @@ export function DueFields({ task, zone, isDisabled, submit }: Props) {
   )
 }
 
-export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) {
+export function RepeatFields({ task, isDisabled, submit, onSaved }: Omit<Props, 'zone' | 'today'>) {
   const [draft, setDraft] = useState<RepeatChoice>()
   const everyId = useId()
   const rule = task.repeat?.rule
@@ -203,11 +216,12 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
         </div>
       )}
       {choice.kind === 'weekly' && (
-        <div className="choice">
+        <div className="choice seven">
           {WEEKDAYS.map((day) => (
             <label key={day}>
               <input
                 type="checkbox"
+                aria-label={capitalised(weekdayName(day))}
                 checked={choice.days.includes(day)}
                 onChange={({ target }) => {
                   change({
@@ -215,13 +229,13 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
                   })
                 }}
               />
-              {capitalised(weekdayName(day))}
+              {weekdayName(day, 'narrow')}
             </label>
           ))}
         </div>
       )}
       {draft !== undefined && (
-        <div className="choice">
+        <div className="choice" data-unsaved>
           <button
             type="button"
             className="button main"
@@ -230,6 +244,7 @@ export function RepeatFields({ task, isDisabled, submit }: Omit<Props, 'zone'>) 
               const to = ruleFor(choice, date, rule)
               submit({ type: 'set_repeat', task: task.id, repeat: { seen: rule ?? null, to } })
               setDraft(undefined)
+              onSaved()
             }}
           >
             <Trans>Save</Trans>

@@ -16,7 +16,7 @@ function lengthOf(minutes: number): Length {
   return minutes >= HOUR && minutes % HOUR === 0 ? [minutes / HOUR, 'hour'] : [minutes, 'minute']
 }
 
-function before(minutes: number): string {
+export function before(minutes: number): string {
   const [count, unit] = lengthOf(minutes)
   switch (unit) {
     case 'day':
@@ -28,7 +28,7 @@ function before(minutes: number): string {
   }
 }
 
-function untilItIsDone(minutes: number): string {
+export function untilItIsDone(minutes: number): string {
   const [count, unit] = lengthOf(minutes)
   switch (unit) {
     case 'day':

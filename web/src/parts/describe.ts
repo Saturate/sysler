@@ -24,7 +24,7 @@ export function listed(words: readonly string[]): string {
 const A_MONDAY = '2024-01-01'
 const LEAP_YEAR = 2024
 
-export function weekdayName(day: WeekdayName, length: 'long' | 'short' = 'long'): string {
+export function weekdayName(day: WeekdayName, length: 'long' | 'short' | 'narrow' = 'long'): string {
   return written(addDays(A_MONDAY, WEEKDAYS.indexOf(day)), { weekday: length })
 }
 
