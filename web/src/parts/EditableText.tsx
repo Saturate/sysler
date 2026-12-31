@@ -1,3 +1,6 @@
+import { usePictures } from '../look/look'
+import { Drawn } from './Drawn'
+import { hasPicture } from './pictures'
 import { useDraft } from './useDraft'
 
 const MAX_CHARS = 500
@@ -20,9 +23,11 @@ export function EditableText({ label, value, isDisabled = false, maxChars = MAX_
     const text = to.trim()
     if (text !== '' && text !== seen) onSave({ seen, to: text })
   })
+  const pictures = usePictures()
   const shown = draft?.to ?? value
+  const isDrawn = pictures === 'icons' && hasPicture(shown)
   return (
-    <div className="growing" data-text={shown}>
+    <div className={isDrawn ? 'growing with-pictures' : 'growing'} data-text={shown}>
       <textarea
         className="text"
         rows={1}
@@ -42,6 +47,11 @@ export function EditableText({ label, value, isDisabled = false, maxChars = MAX_
           event.currentTarget.blur()
         }}
       />
+      {isDrawn && (
+        <span className="over-text" aria-hidden="true">
+          <Drawn text={shown} />
+        </span>
+      )}
     </div>
   )
 }

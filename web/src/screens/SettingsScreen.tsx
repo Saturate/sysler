@@ -6,7 +6,7 @@ import type { Household, HouseholdState } from '../device/household'
 import type { ReminderChannels } from '../device/reminderChannels'
 import type { Theme } from '../api/schema'
 import { LANGUAGE_NAMES, LANGUAGES, pickLanguage, useLanguage } from '../look/language'
-import { chooseMode, type Mode, MODES, pickTheme, useLook } from '../look/look'
+import { chooseMode, choosePictures, type Mode, MODES, PICTURES, type Pictures, pickTheme, useLook } from '../look/look'
 import { THEMES } from '../look/themes'
 import { EditableText } from '../parts/EditableText'
 import { CalendarAppSettings } from './CalendarAppSettings'
@@ -17,6 +17,7 @@ import { addressOf } from './route'
 
 const LONGEST_NAME = 60
 const THEME_NAMES: Record<Theme, string> = { freesia: 'Freesia', clementine: 'Clementine' }
+const PICTURE_NAMES: Record<Pictures, MessageDescriptor> = { icons: msg`Draw them as icons`, emojis: msg`Leave them as they are` }
 const MODE_NAMES: Record<Mode, MessageDescriptor> = { device: msg`Same as this device`, light: msg`Light`, dark: msg`Dark` }
 
 interface Props {
@@ -28,7 +29,7 @@ interface Props {
 }
 
 export function SettingsScreen({ household, reminders, state, notices, onSignOut }: Props) {
-  const { theme, mode } = useLook()
+  const { theme, mode, pictures } = useLook()
   const language = useLanguage()
   const archived = state.projects.filter((project) => project.archived)
   return (
@@ -63,7 +64,14 @@ export function SettingsScreen({ household, reminders, state, notices, onSignOut
         chosen={mode}
         onChoose={chooseMode}
       />
-      <p><Trans>Your theme is the same on all your devices. Light or dark is for this one.</Trans></p>
+      <Choices
+        name={t`Emojis in your text`}
+        options={PICTURES}
+        nameOf={(option) => i18n._(PICTURE_NAMES[option])}
+        chosen={pictures}
+        onChoose={choosePictures}
+      />
+      <p><Trans>Your theme is the same on all your devices. Light or dark, and how emojis look, is for this one.</Trans></p>
       <ReminderSettings reminders={reminders} />
       <CalendarSettings links={household.calendars} state={state} />
       <CalendarAppSettings appPasswords={household.appPasswords} projects={state.projects} />

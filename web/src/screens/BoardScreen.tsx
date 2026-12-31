@@ -8,6 +8,7 @@ import { BulkBar } from '../parts/BulkBar'
 import { Dragging, DropPlace, Handle, useMovable } from '../parts/dragging'
 import type { Spot } from '../parts/makingRoom'
 import { MovableTask } from '../parts/MovableTask'
+import { Drawn } from '../parts/Drawn'
 import { QuickAdd } from '../parts/QuickAdd'
 import { useSelection } from '../parts/selection'
 import { withVariables } from '../parts/style'
@@ -54,7 +55,7 @@ export function BoardScreen({ id, ...rest }: Props) {
   }
   return (
     <Page name="boards" title={project.name} notices={notices}>
-      <h1>{project.name}</h1>
+      <h1><Drawn text={project.name} /></h1>
       {projects.length > 1 && (
         <nav className="switch" aria-label={t`Projects`}>
           {projects.map((one) => (
@@ -63,7 +64,7 @@ export function BoardScreen({ id, ...rest }: Props) {
               href={addressOf({ screen: 'board', project: one.id })}
               aria-current={one.id === project.id ? 'page' : undefined}
             >
-              {one.name}
+              <Drawn text={one.name} />
             </a>
           ))}
         </nav>
@@ -237,7 +238,7 @@ function MovableColumn({ lane, index, children }: Omit<ColumnProps, 'isMovable'>
 function ColumnName({ lane }: { readonly lane: Lane }) {
   return (
     <>
-      {lane.name}
+      <Drawn text={lane.name} />
       {lane.open.length > 0 && (
         <span className="count" aria-hidden="true">
           {lane.open.length}

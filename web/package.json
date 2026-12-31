@@ -23,6 +23,7 @@
     "@lingui/core": "6.13.0",
     "@lingui/react": "6.13.0",
     "idb": "8.0.4",
+    "lucide-react": "1.96.0",
     "oauth4webapi": "3.8.9",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import type { Project } from '../api/schema'
 import { dotColour } from '../look/colours'
 import { useLook } from '../look/look'
+import { Drawn } from '../parts/Drawn'
 import { withVariables } from '../parts/style'
 import { addressOf, pageOf, type Route } from './route'
 
@@ -29,7 +30,7 @@ function Link({ place, at, children }: { readonly place: Place; readonly at: Rou
   return (
     <a href={addressOf(place.route)} aria-current={isHere ? 'page' : undefined}>
       {children}
-      {place.name}
+      <Drawn text={place.name} />
     </a>
   )
 }

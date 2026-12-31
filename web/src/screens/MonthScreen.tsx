@@ -10,6 +10,7 @@ import { capitalised, weekdayName, WEEKDAYS } from '../parts/describe'
 import { Dragging, DropPlace, Handle, useMovable } from '../parts/dragging'
 import { moveDue } from '../parts/moveDue'
 import { monthOf } from '../parts/period'
+import { Drawn } from '../parts/Drawn'
 import { QuickAdd } from '../parts/QuickAdd'
 import { useSelection } from '../parts/selection'
 import { withVariables } from '../parts/style'
@@ -157,7 +158,7 @@ function Entry({ task }: { readonly task: Task }) {
       <i className="dot" style={withVariables({ '--d': dotColour(task.project) })} />
       <a draggable={false} href={addressOf({ screen: 'task', task: task.id })}>
         {task.due?.time != null && <small>{clock(task.due.time)} </small>}
-        {task.title}
+        <Drawn text={task.title} />
       </a>
     </>
   )

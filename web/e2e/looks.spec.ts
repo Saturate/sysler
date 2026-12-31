@@ -629,3 +629,32 @@ test('Enter inside a panel of quick add stays in the panel, and Add gives the te
   await expect(page.getByRole('checkbox', { name: title })).toBeVisible()
   await expect(field).toBeFocused()
 })
+
+test('a title with an emoji is drawn right on top of its text, and is written with the emoji', async ({ page, request }) => {
+  const { task, title: before } = await household(page, request)
+  const authorization = await bearerOf(page)
+  const title = '❤️ Ugemøde om alt det, vi skal nå i den kommende uge, og hvem der henter og bringer 🛒'
+  await submit(request, authorization, { type: 'set_title', task, title: { seen: before, to: title } })
+  for (const look of ['freesia light', 'clementine light']) {
+    await wear(page, look)
+    for (const viewport of [DESK, PHONE]) {
+      await page.setViewportSize(viewport)
+      await page.goto(`/#/task/${task}`)
+      const field = page.getByRole('textbox', { name: 'Title' })
+      const drawing = page.locator('.headline .over-text')
+      const words = await drawing.evaluate((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const { x, bottom } = range.getBoundingClientRect()
+        return { x, bottom }
+      })
+      const box = await field.boundingBox()
+      expect(Math.abs(words.x - (box?.x ?? 0)), look).toBeLessThan(8)
+      expect(words.bottom, look).toBeLessThanOrEqual((box?.y ?? 0) + (box?.height ?? 0) + 2)
+      await field.focus()
+      await expect(drawing).toBeHidden()
+      await expect(field).toHaveValue(title)
+      await field.blur()
+    }
+  }
+})
