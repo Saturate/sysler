@@ -60,6 +60,15 @@ export async function taskDueToday(request: APIRequestContext, authorization: st
   return task
 }
 
+export async function addTasksWhere(page: Page, request: APIRequestContext, authorization: string, task: string): Promise<void> {
+  const answer = await request.get(`/v1/tasks/${task}`, { headers: { authorization } })
+  const saved: unknown = await answer.json()
+  if (typeof saved !== 'object' || saved === null || !('project' in saved)) throw new Error('a task is in a project')
+  await page.evaluate((project) => {
+    localStorage.setItem('sysler-last-project', project)
+  }, String(saved.project))
+}
+
 export interface BoardOfThree {
   readonly project: string
   readonly name: string

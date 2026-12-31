@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
-import { bearerOf, signIn, submit, taskDueToday } from './people'
+import { addTasksWhere, bearerOf, signIn, submit, taskDueToday } from './people'
 
 const ZONE = 'Europe/Copenhagen'
 const PHONE = { width: 390, height: 844 }
@@ -91,7 +91,8 @@ test('on a phone the month opens the day you touch, and a task added there is du
   await page.setViewportSize(PHONE)
   await signIn(page, 'allan')
   const month = dayFromNow(70).slice(0, 7)
-  const { title } = await taskOn(page, request, `${month}-12`)
+  const { task, title, authorization } = await taskOn(page, request, `${month}-12`)
+  await addTasksWhere(page, request, authorization, task)
   await page.goto(`/#/month/${month}-01`)
   await page.reload()
   const opened = page.getByRole('region', { name: 'The day you picked' })
