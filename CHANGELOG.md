@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 - 2026-12-31
+
+The details of a task are beside its note, one line each, and open when you press them. Pick today, tomorrow, the weekend or next week with one press
+
+Long names stay inside their card in the Freesia theme
+
+Pick the date, person, priority and project of a new task with buttons while you write it
+
+Emojis in titles and notes are drawn as icons that suit the theme. You can turn it off in Settings
+
+Headings in notes look like headings and sit close to the text below them
+
+Take turns on a repeating task: when one of you has done it, the next one goes to the next person
+
 ## 0.6.0 - 2026-12-30
 
 Show unfinished tasks from earlier days on today in your calendar app, with a setting to turn it off
