@@ -6,7 +6,7 @@ const UNSAVED = '[data-unsaved]'
 
 interface Props {
   readonly label: string
-  readonly name?: string
+  readonly name?: string | undefined
   readonly className: string
   readonly face: ReactNode
   readonly children: (close: () => void) => ReactNode

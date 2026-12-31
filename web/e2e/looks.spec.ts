@@ -585,3 +585,47 @@ test('on a phone a task changes hands without losing the panel, and a press besi
   await expect(panel).toBeHidden()
   await expect(tick).not.toBeChecked()
 })
+
+for (const [size, viewport] of Object.entries({ desk: DESK, phone: PHONE })) {
+  test(`the buttons of quick add open where they can be read and used on a ${size}`, async ({ page, request }) => {
+    test.setTimeout(60_000)
+    const { places } = await household(page, request)
+    await page.setViewportSize(viewport)
+    for (const look of LOOKS) {
+      await wear(page, look)
+      for (const place of places.filter((one) => one === '' || one === 'week' || one.startsWith('board'))) {
+        await open(page, place)
+        const adding = page.locator('.adding').first()
+        await adding.getByRole('textbox').fill('paint the fence')
+        for (const name of ['Due', 'Who', 'Priority']) {
+          const where = `${look} /${place.split('/')[0] ?? ''} ${name}`
+const button = name === 'Due' ? /^(Date$|Due: )/ : name
+          await adding.getByRole('button', { name: button, exact: true }).click()
+          const panel = page.getByRole('dialog', { name })
+          await expect.soft(panel, where).toBeInViewport({ ratio: 0.99 })
+          expect.soft(await hardToRead(page, LEAST_FOR_TEXT, LEAST_FOR_SHAPES), where).toEqual([])
+          await page.keyboard.press('Escape')
+          await expect(panel).toBeHidden()
+        }
+      }
+    }
+  })
+}
+
+test('Enter inside a panel of quick add stays in the panel, and Add gives the text field back', async ({ page, request }) => {
+  await household(page, request)
+  const field = page.getByRole('textbox', { name: 'Add a task' })
+  const title = `paint the shed ${crypto.randomUUID().slice(0, 8)}`
+  await field.fill(title)
+  await page.getByRole('button', { name: 'Who', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'You' }).press('Enter')
+  await expect(page.getByRole('checkbox', { name: 'You' })).toBeChecked()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /^Due: / }).click()
+  await page.getByLabel('Due date').press('Enter')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(field).toHaveValue(title)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: title })).toBeVisible()
+  await expect(field).toBeFocused()
+})

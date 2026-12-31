@@ -1,24 +1,20 @@
-import { i18n, type MessageDescriptor } from '@lingui/core'
-import { msg, t } from '@lingui/core/macro'
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useRef, useState } from 'react'
-import type { Priority, Project, Task } from '../../api/schema'
+import type { Project, Task } from '../../api/schema'
 import type { HouseholdState } from '../../device/household'
 import { AddLine } from '../../parts/AddLine'
 import { briefDue, dayIn } from '../../parts/dates'
 import { capitalised, describeRepeat, listed } from '../../parts/describe'
-import { Flag } from '../../parts/Flag'
 import { Opener } from '../../parts/Opener'
 import { Options } from '../../parts/Options'
 import { nameInText, nameOf, nextInTurn } from '../../parts/people'
+import { PriorityName, PriorityOptions } from '../../parts/PriorityOptions'
 import { remindedAt } from '../../parts/remindedAt'
 import { mayEdit, type Submit } from '../../parts/TaskRow'
 import { before, ReminderFields, untilItIsDone } from './ReminderFields'
 import { TurnFields } from './TurnFields'
 import { DueFields, RepeatFields } from './WhenFields'
-
-const PRIORITIES = ['high', 'normal', 'low'] as const satisfies readonly Priority[]
-const PRIORITY_NAMES: Record<Priority, MessageDescriptor> = { high: msg`High`, normal: msg`Normal`, low: msg`Low` }
 
 interface Props {
   readonly task: Task
@@ -82,31 +78,13 @@ export function Facts({ task, project, state, zone, submit }: Props) {
         name={t`Priority`}
         isReadOnly={isReadOnly}
         isNamed
-        value={
-          priority === 'normal' ? undefined : (
-            <>
-              <Flag priority={priority} /> {i18n._(PRIORITY_NAMES[priority])}
-            </>
-          )
-        }
+        value={priority === 'normal' ? undefined : <PriorityName priority={priority} />}
       >
         {(close) => (
-          <Options
-            label={t`Priority`}
+          <PriorityOptions
             current={priority}
-            options={PRIORITIES.map((id) => ({
-              id,
-              name: (
-                <>
-                  <Flag priority={id} /> {i18n._(PRIORITY_NAMES[id])}
-                </>
-              ),
-            }))}
-            onPick={(picked) => {
-              const to = PRIORITIES.find((known) => known === picked)
-              if (to !== undefined && to !== priority) {
-                submit({ type: 'set_priority', task: task.id, priority: { seen: priority, to } })
-              }
+            onPick={(to) => {
+              if (to !== priority) submit({ type: 'set_priority', task: task.id, priority: { seen: priority, to } })
               close()
             }}
           />

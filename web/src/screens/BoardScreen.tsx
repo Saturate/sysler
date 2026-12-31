@@ -149,6 +149,7 @@ function ProjectBoard({ project, household, state, zone, submit, save, explain }
             {isEditable && lane.column !== project.board.done_column && (
               <QuickAdd
                 household={household}
+                state={state}
                 projects={[project]}
                 today={day}
                 dueWithoutDate={null}

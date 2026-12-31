@@ -365,6 +365,10 @@ msgstr "Create a project"
 msgid "Dark"
 msgstr "Dark"
 
+#: src/parts/QuickAdd.tsx
+msgid "Date"
+msgstr "Date"
+
 #: src/screens/task/Facts.tsx
 msgid "Details"
 msgstr "Details"
@@ -407,18 +411,25 @@ msgstr "Drag the column {name}"
 msgid "Dropped on {place}."
 msgstr "Dropped on {place}."
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/Facts.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Due"
 msgstr "Due"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Due date"
 msgstr "Due date"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Due time"
 msgstr "Due time"
+
+#: src/parts/QuickAdd.tsx
+msgid "Due: {dueName}"
+msgstr "Due: {dueName}"
 
 #: src/screens/ProjectScreen.tsx
 msgid "Earlier"
@@ -528,7 +539,7 @@ msgstr "From {from}"
 msgid "Give this one to {name}"
 msgstr "Give this one to {name}"
 
-#: src/screens/task/Facts.tsx
+#: src/parts/PriorityOptions.tsx
 msgid "High"
 msgstr "High"
 
@@ -634,7 +645,7 @@ msgstr "Light or dark"
 msgid "Loading your tasks"
 msgstr "Loading your tasks"
 
-#: src/screens/task/Facts.tsx
+#: src/parts/PriorityOptions.tsx
 msgid "Low"
 msgstr "Low"
 
@@ -770,6 +781,7 @@ msgstr "No"
 msgid "No column does that"
 msgstr "No column does that"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "No date"
 msgstr "No date"
@@ -801,7 +813,7 @@ msgstr "No title"
 msgid "Nobody"
 msgstr "Nobody"
 
-#: src/screens/task/Facts.tsx
+#: src/parts/PriorityOptions.tsx
 msgid "Normal"
 msgstr "Normal"
 
@@ -905,6 +917,7 @@ msgstr "Password"
 msgid "People"
 msgstr "People"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Pick a day"
 msgstr "Pick a day"
@@ -930,6 +943,8 @@ msgstr "Previous month"
 msgid "Previous week"
 msgstr "Previous week"
 
+#: src/parts/PriorityOptions.tsx
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/Facts.tsx
 msgid "Priority"
 msgstr "Priority"
@@ -1574,13 +1589,19 @@ msgstr "Where your reminders go can only be changed with a connection."
 msgid "Which app"
 msgstr "Which app"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/Facts.tsx
 msgid "Who"
 msgstr "Who"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/Facts.tsx
 msgid "Who does it"
 msgstr "Who does it"
+
+#: src/parts/QuickAdd.tsx
+msgid "Who: {names}"
+msgstr "Who: {names}"
 
 #: src/screens/ProjectScreen.tsx
 msgid "Whoever set the reminder"

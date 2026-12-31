@@ -72,6 +72,7 @@ export function TodayScreen({ household, state, zone, submit, notices }: Props) 
           )}
           <QuickAdd
             household={household}
+            state={state}
             projects={state.projects.filter(({ id, archived }) => !archived && mayEdit(state, id))}
             today={day}
             dueWithoutDate={day}

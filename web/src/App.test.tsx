@@ -353,6 +353,72 @@ it('shows what quick add understood before saving, and undoes all of it', async 
   })
 })
 
+it('lets a pressed button win over what quick add read, and forgets it for the next task', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  type('Add a task', 'paint the fence tomorrow at 18 !high')
+  fireEvent.click(screen.getByRole('button', { name: /^Due: Tomorrow 18:00/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Next week/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'High' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Low' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Who' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'You' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  const added = (title: string) => server.visible().tasks.find((one) => one.title === title)
+  await vi.waitFor(() => {
+    expect(added('paint the fence')).toMatchObject({ priority: 'low', assignees: [server.me.id], due: { time: '18:00:00' } })
+  })
+  expect(new Date(added('paint the fence')?.due?.date ?? '').getUTCDay()).toBe(1)
+
+  type('Add a task', 'mop the floor')
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await vi.waitFor(() => {
+    expect(added('mop the floor')).toMatchObject({ priority: 'normal', assignees: [] })
+  })
+})
+
+it('moves only the first time of a repeating task when another day is picked', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  type('Add a task', 'water plants every monday at 18')
+  fireEvent.click(screen.getByRole('button', { name: /^Due: / }))
+  const day = '2031-01-01'
+  type('Due date', '')
+  expect(screen.getByLabelText('Due time')).toHaveProperty('value', '18:00')
+  type('Due date', day)
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await vi.waitFor(() => {
+    const added = server.visible().tasks.find((one) => one.title === 'water plants')
+    expect(added?.due).toMatchObject({ date: day, time: '18:00:00' })
+    expect(added?.repeat?.rule).toMatchObject({ from: 'due', cadence: { type: 'weekly' } })
+    expect(new Date(added?.repeat?.scheduled.date ?? '').getUTCDay()).toBe(1)
+  })
+})
+
+it('forgets the pressed buttons when the text is erased', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  type('Add a task', 'paint the fence')
+  fireEvent.click(screen.getByRole('button', { name: 'Who' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'You' }))
+  expect(screen.getByRole('button', { name: /^Who: / })).toBeTruthy()
+  type('Add a task', '')
+  type('Add a task', 'mop the floor')
+  expect(screen.getByRole('button', { name: 'Who' })).toBeTruthy()
+})
+
+it('adds a task without a repeat when its date is taken away', async () => {
+  await show()
+  await screen.findByRole('checkbox', { name: /Bins/ })
+  type('Add a task', 'water plants every monday')
+  fireEvent.click(screen.getByRole('button', { name: /^Due: / }))
+  fireEvent.click(screen.getByRole('button', { name: 'No date' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await vi.waitFor(() => {
+    expect(server.visible().tasks.find((one) => one.title === 'water plants')).toMatchObject({ due: null, repeat: null })
+  })
+})
+
 it('a task added on Today without a date is due today, so it does not disappear', async () => {
   await show()
   await screen.findByRole('checkbox', { name: /Bins/ })
