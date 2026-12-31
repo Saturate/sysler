@@ -13,6 +13,7 @@
  main{padding:36px 40px 40px 24px;position:relative;min-width:0;overflow-x:clip}
  h1{font:italic 500 3.125rem/1.05 "Cormorant Garamond",serif;letter-spacing:-.01em}
  h2{font:italic 500 1.6875rem/1.2 "Cormorant Garamond",serif}
+ .prose :is(h3,h4,h5,h6){font:italic 500 1.4375rem/1.25 "Cormorant Garamond",serif;font-synthesis:none}
  .add{border-bottom:1px solid var(--accent);padding:9px 0}
  .today .add{margin-top:20px}.today .list h2{margin:26px 0 4px}
  .today{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:84px}
