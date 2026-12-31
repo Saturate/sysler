@@ -473,3 +473,26 @@ for (const theme of ['freesia', 'clementine']) {
     await context.close()
   })
 }
+
+for (const look of ['freesia light', 'clementine light']) {
+  test(`${look}: a long name stays inside its card`, async ({ page, request }) => {
+    await signIn(page, 'partner')
+    const authorization = await bearerOf(page)
+    const [project, task] = [crypto.randomUUID(), crypto.randomUUID()]
+    const title = `Mow the lawn ${task.slice(0, 8)}`
+    await submit(request, authorization, { type: 'create_project', project, name: 'The summer house in Blokhus with everybody' })
+    await submit(request, authorization, { type: 'create_task', task, project, title })
+    const due = { date: dayFromNow(0), time: '12:00:00', zone: ZONE }
+    await submit(request, authorization, { type: 'set_due', task, applies_to: 'this_occurrence', due: { seen: null, to: due } })
+    await wear(page, look)
+    await page.goto('/#/week')
+    const card = page.locator('.day .task', { hasText: title })
+    await expect(card).toContainText('Blokhus')
+    const outside = await card.evaluate((one) => {
+      const words = document.createRange()
+      words.selectNodeContents(one.querySelector('.meta') ?? one)
+      return words.getBoundingClientRect().right - one.getBoundingClientRect().right
+    })
+    expect(outside).toBeLessThanOrEqual(0)
+  })
+}

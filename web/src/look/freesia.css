@@ -21,7 +21,7 @@
  .today .task{padding:10px 0;border-bottom:1px solid var(--line)}
  .name{font-size:1.1562rem;line-height:1.3}
  .meta{display:flex;flex-wrap:wrap;column-gap:.3em;color:var(--soft);font-size:1rem}
- .meta span{white-space:nowrap}.meta span:not(:last-child)::after{content:","}.meta span+span::before{content:""}
+ .meta span:not(:last-child)::after{content:","}.meta span+span::before{content:""}
  .high{color:var(--late)}
  .tick{width:26px;height:26px;margin-top:-1px;color:var(--accent)}
  .flower{width:26px;height:26px;overflow:visible}
