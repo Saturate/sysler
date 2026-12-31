@@ -365,6 +365,10 @@ msgstr "Opret et projekt"
 msgid "Dark"
 msgstr "Mørkt"
 
+#: src/parts/QuickAdd.tsx
+msgid "Date"
+msgstr "Dato"
+
 #: src/screens/task/Facts.tsx
 msgid "Details"
 msgstr "Detaljer"
@@ -407,18 +411,25 @@ msgstr "Træk kolonnen {name}"
 msgid "Dropped on {place}."
 msgstr "Lagt på {place}."
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/Facts.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Due"
 msgstr "Frist"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Due date"
 msgstr "Dato for frist"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Due time"
 msgstr "Klokkeslæt for frist"
+
+#: src/parts/QuickAdd.tsx
+msgid "Due: {dueName}"
+msgstr "Frist: {dueName}"
 
 #: src/screens/ProjectScreen.tsx
 msgid "Earlier"
@@ -528,7 +539,7 @@ msgstr "Fra {from}"
 msgid "Give this one to {name}"
 msgstr "Giv den til {name} denne gang"
 
-#: src/screens/task/Facts.tsx
+#: src/parts/PriorityOptions.tsx
 msgid "High"
 msgstr "Høj"
 
@@ -634,7 +645,7 @@ msgstr "Lyst eller mørkt"
 msgid "Loading your tasks"
 msgstr "Henter dine opgaver"
 
-#: src/screens/task/Facts.tsx
+#: src/parts/PriorityOptions.tsx
 msgid "Low"
 msgstr "Lav"
 
@@ -770,6 +781,7 @@ msgstr "Nej"
 msgid "No column does that"
 msgstr "Ingen kolonne"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "No date"
 msgstr "Ingen dato"
@@ -801,7 +813,7 @@ msgstr "Uden titel"
 msgid "Nobody"
 msgstr "Ingen"
 
-#: src/screens/task/Facts.tsx
+#: src/parts/PriorityOptions.tsx
 msgid "Normal"
 msgstr "Normal"
 
@@ -905,6 +917,7 @@ msgstr "Adgangskode"
 msgid "People"
 msgstr "Personer"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Pick a day"
 msgstr "Vælg en dag"
@@ -930,6 +943,8 @@ msgstr "Forrige måned"
 msgid "Previous week"
 msgstr "Forrige uge"
 
+#: src/parts/PriorityOptions.tsx
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/Facts.tsx
 msgid "Priority"
 msgstr "Prioritet"
@@ -1574,13 +1589,19 @@ msgstr "Du kan kun ændre, hvor dine påmindelser sendes hen, når du er online.
 msgid "Which app"
 msgstr "Hvilken app"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/Facts.tsx
 msgid "Who"
 msgstr "Hvem"
 
+#: src/parts/QuickAdd.tsx
 #: src/screens/task/Facts.tsx
 msgid "Who does it"
 msgstr "Hvem gør det"
+
+#: src/parts/QuickAdd.tsx
+msgid "Who: {names}"
+msgstr "Hvem: {names}"
 
 #: src/screens/ProjectScreen.tsx
 msgid "Whoever set the reminder"

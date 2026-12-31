@@ -113,6 +113,15 @@ a{color:inherit;text-decoration:none}
 .choice.seven input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .seven label:has(:checked){background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
 .seven label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+.adding .panel{left:0;right:auto;width:300px}
+.chip{min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.chip[aria-expanded=true]{border-color:var(--accent)}
+.adding .choice{gap:8px}
+.adding>.choice{position:relative}
+.adding .opener{position:static}
+:is(.days,.board) .panel{position:fixed;inset:0;margin:auto;height:fit-content}
+:is(.days,.board) .veil{display:block}
+.column.movable:has(.panel){translate:none}
 @container (max-width:900px){
  .sheet{grid-template:"top" auto "facts" auto "writing" auto/minmax(0,1fr)}
  .app .facts{position:static;display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;background:none}
@@ -128,6 +137,7 @@ a{color:inherit;text-decoration:none}
  .app:has(.panel) .undo{top:12px;bottom:auto}
  .options button{min-height:44px}
  main:has(.panel){z-index:2}
+ .app .panel{margin:0}
 }
 .button.apart{margin-top:32px}
 .button:disabled{opacity:.5;cursor:default}

@@ -108,6 +108,7 @@ export function MonthScreen({ picked, household, state, zone, submit, save, noti
           <h2>{capitalised(dayName)}</h2>
           <QuickAdd
             household={household}
+            state={state}
             projects={state.projects.filter(({ id, archived }) => !archived && mayEdit(state, id))}
             today={today}
             dueWithoutDate={day}

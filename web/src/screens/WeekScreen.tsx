@@ -102,6 +102,7 @@ export function WeekScreen({ startsOn, household, state, zone, submit, save, not
               </h2>
               <QuickAdd
                 household={household}
+                state={state}
                 projects={state.projects.filter(({ id, archived }) => !archived && mayEdit(state, id))}
                 today={today}
                 dueWithoutDate={date}

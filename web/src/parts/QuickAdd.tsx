@@ -1,17 +1,23 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { type SubmitEvent, useId, useState } from 'react'
-import type { Action, Due, Project } from '../api/schema'
-import type { Household } from '../device/household'
+import { type KeyboardEvent, type SubmitEvent, useId, useRef, useState } from 'react'
+import type { Action, Due, Priority, Project } from '../api/schema'
+import type { Household, HouseholdState } from '../device/household'
 import type { QuickAddReply } from '../rules/rules'
-import { describeDue } from './dates'
-import { describeRepeat, listed } from './describe'
+import { briefDue, clock, describeDue } from './dates'
+import { dayChoices } from './dayChoices'
+import { capitalised, describeRepeat, listed } from './describe'
+import { Opener } from './Opener'
+import { Options } from './Options'
+import { nameInText, nameOf } from './people'
+import { PriorityName, PriorityOptions } from './PriorityOptions'
 import type { Submit } from './TaskRow'
 
 const LAST_PROJECT = 'sysler-last-project'
 
 interface Props {
   readonly household: Household
+  readonly state: HouseholdState
   readonly projects: readonly Project[]
   readonly today: string
   readonly dueWithoutDate: string | null
@@ -23,12 +29,31 @@ interface Props {
 
 type Proposal = Omit<QuickAddReply, 'understood'>
 
-export function actionsFor(proposal: Proposal, project: string, task: string): readonly Action[] {
-  const { title, due, repeat, priority, labels } = proposal
+interface Picked {
+  readonly due?: Due | null
+  readonly priority?: Priority
+}
+
+const NOTHING_PICKED: Picked = {}
+const NOBODY: readonly string[] = []
+
+function datesFor({ due, repeat }: Proposal, read: Due | null, task: string): readonly Action[] {
+  if (due == null) return []
+  const setDue = (seen: Due | null, to: Due): Action => ({ type: 'set_due', task, due: { seen, to }, applies_to: 'this_occurrence' })
+  if (repeat == null) return [setDue(null, due)]
+  const first = { ...due, date: read?.date ?? due.date }
+  return [
+    setDue(null, first),
+    { type: 'set_repeat', task, repeat: { seen: null, to: repeat } },
+    ...(first.date === due.date ? [] : [setDue(first, due)]),
+  ]
+}
+
+function actionsFor(proposal: Proposal, read: Due | null, project: string, task: string): readonly Action[] {
+  const { title, priority, labels } = proposal
   return [
     { type: 'create_task', task, project, title },
-    ...(due == null ? [] : [{ type: 'set_due', task, due: { seen: null, to: due }, applies_to: 'this_occurrence' } as const]),
-    ...(repeat == null ? [] : [{ type: 'set_repeat', task, repeat: { seen: null, to: repeat } } as const]),
+    ...datesFor(proposal, read, task),
     ...(priority == null || priority === 'normal'
       ? []
       : [{ type: 'set_priority', task, priority: { seen: 'normal', to: priority } } as const]),
@@ -58,33 +83,57 @@ function preview({ due, repeat, priority, labels }: Proposal, day: string, zone:
 }
 
 export function QuickAdd(props: Props) {
-  const { household, projects, today, dueWithoutDate, alsoFor, label, zone, submit } = props
+  const { household, state, projects, today, dueWithoutDate, alsoFor, label, zone, submit } = props
   const [text, setText] = useState('')
   const [isPlain, setIsPlain] = useState(false)
+  const [picked, setPicked] = useState(NOTHING_PICKED)
+  const [helpers, setHelpers] = useState(NOBODY)
   const [chosen, setChosen] = useState(() => localStorage.getItem(LAST_PROJECT))
   const about = useId()
+  const input = useRef<HTMLInputElement>(null)
   const project = projects.find(({ id }) => id === chosen) ?? projects[0]
   if (project === undefined) return null
 
   const understood = household.understand(text, project.id, zone)
   const usual: Due | null = dueWithoutDate === null ? null : { date: dueWithoutDate, time: null, zone }
-  const proposal: Proposal | undefined =
+  const read: Proposal =
     understood === undefined || isPlain
       ? { title: text.trim(), due: usual, labels: [] }
       : { ...understood, due: understood.due ?? usual }
+  const wanted: Proposal = { ...read, ...picked }
+  const proposal: Proposal = wanted.due == null ? { ...wanted, repeat: null } : wanted
+  const dueName = proposal.due == null ? undefined : capitalised(briefDue(proposal.due, today, zone))
+  const people = helpers.filter((user) => project.members[user] !== undefined)
+  const names = listed(people.map((user) => nameInText(user, state)))
+  const pick = (more: Partial<Picked>) => {
+    setPicked({ ...picked, ...more })
+  }
+
+  function write(next: string) {
+    setText(next)
+    if (next.trim() !== '') return
+    setPicked(NOTHING_PICKED)
+    setHelpers(NOBODY)
+    setIsPlain(false)
+  }
 
   function add(event: SubmitEvent) {
     event.preventDefault()
-    if (project === undefined || proposal === undefined || text.trim() === '') return
+    if (project === undefined || text.trim() === '') return
     const task = crypto.randomUUID()
-    submit(...actionsFor(proposal, project.id, task), ...(alsoFor?.(task) ?? []))
-    setText('')
-    setIsPlain(false)
+    submit(
+      ...actionsFor(proposal, read.due ?? null, project.id, task),
+      ...people.map((user): Action => ({ type: 'set_assignee', task, user, assigned: true })),
+      ...(alsoFor?.(task) ?? []),
+    )
+    write('')
+    input.current?.focus()
   }
 
   return (
     <form className="adding" onSubmit={add}>
       <input
+        ref={input}
         className="add"
         aria-label={label ?? t`Add a task`}
         aria-describedby={about}
@@ -94,7 +143,7 @@ export function QuickAdd(props: Props) {
         enterKeyHint="done"
         value={text}
         onChange={({ target }) => {
-          setText(target.value)
+          write(target.value)
         }}
       />
       <p id={about} role="status" className="understood">
@@ -106,20 +155,81 @@ export function QuickAdd(props: Props) {
       </p>
       {text.trim() !== '' && (
         <div className="choice">
-          {projects.length > 1 && <select
-            aria-label={t`Project`}
-            value={project.id}
-            onChange={({ target }) => {
-              setChosen(target.value)
-              localStorage.setItem(LAST_PROJECT, target.value)
-            }}
+          <Opener
+            label={t`Due`}
+            name={dueName === undefined ? undefined : t`Due: ${dueName}`}
+            className="chip"
+            face={dueName ?? t`Date`}
           >
-            {projects.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>}
+            {(close) => (
+              <PickDue
+                due={proposal.due ?? null}
+                today={today}
+                zone={zone}
+                onPick={(due) => {
+                  pick({ due })
+                }}
+                onDone={close}
+              />
+            )}
+          </Opener>
+          <Opener
+            label={t`Who`}
+            name={people.length === 0 ? undefined : t`Who: ${names}`}
+            className="chip"
+            face={people.length === 0 ? t`Who` : capitalised(names)}
+          >
+            {() => (
+              <fieldset onKeyDown={tickWithEnter}>
+                <legend><Trans>Who does it</Trans></legend>
+                <div className="choice">
+                  {Object.keys(project.members).map((user) => (
+                    <label key={user}>
+                      <input
+                        type="checkbox"
+                        checked={people.includes(user)}
+                        onChange={({ target }) => {
+                          setHelpers(target.checked ? [...people, user] : people.filter((other) => other !== user))
+                        }}
+                      />
+                      {nameOf(user, state)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </Opener>
+          <Opener
+            label={t`Priority`}
+            className="chip"
+            face={proposal.priority == null || proposal.priority === 'normal' ? t`Priority` : <PriorityName priority={proposal.priority} />}
+          >
+            {(close) => (
+              <PriorityOptions
+                current={proposal.priority ?? 'normal'}
+                onPick={(priority) => {
+                  pick({ priority })
+                  close()
+                }}
+              />
+            )}
+          </Opener>
+          {projects.length > 1 && (
+            <Opener label={t`Project`} className="chip" face={project.name}>
+              {(close) => (
+                <Options
+                  label={t`Project`}
+                  options={projects}
+                  current={project.id}
+                  onPick={(id) => {
+                    setChosen(id)
+                    localStorage.setItem(LAST_PROJECT, id)
+                    close()
+                  }}
+                />
+              )}
+            </Opener>
+          )}
           {understood !== undefined && understood.understood.length > 0 && (
             <label>
               <input
@@ -138,5 +248,69 @@ export function QuickAdd(props: Props) {
         </div>
       )}
     </form>
+  )
+}
+
+function tickWithEnter(event: KeyboardEvent) {
+  if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+  event.preventDefault()
+  event.target.click()
+}
+
+interface PickDueProps {
+  readonly due: Due | null
+  readonly today: string
+  readonly zone: string
+  readonly onPick: (due: Due | null) => void
+  readonly onDone: () => void
+}
+
+function PickDue({ due, today, zone, onPick, onDone }: PickDueProps) {
+  const [halfWritten, setHalfWritten] = useState<Due>()
+  const { date, time = null } = halfWritten ?? due ?? { date: '' }
+  const pick = (day: string, at: string | null) => {
+    const next = { date: day, time: at, zone: due?.zone ?? zone }
+    setHalfWritten(day === '' ? next : undefined)
+    if (day !== '') onPick(next)
+  }
+  return (
+    <fieldset
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+        event.preventDefault()
+        onDone()
+      }}
+    >
+      <legend><Trans>Due</Trans></legend>
+      <Options
+        label={t`Pick a day`}
+        options={due === null ? dayChoices(today) : [...dayChoices(today), { id: '', name: t`No date` }]}
+        current={date}
+        onPick={(day) => {
+          if (day === '') onPick(null)
+          else pick(day, time)
+          onDone()
+        }}
+      />
+      <div className="choice">
+        <input
+          type="date"
+          aria-label={t`Due date`}
+          value={date}
+          onChange={({ target }) => {
+            pick(target.value, time)
+          }}
+        />
+        <input
+          type="time"
+          aria-label={t`Due time`}
+          value={time === null ? '' : clock(time)}
+          disabled={due === null}
+          onChange={({ target }) => {
+            pick(date, target.value === '' ? null : target.value)
+          }}
+        />
+      </div>
+    </fieldset>
   )
 }
