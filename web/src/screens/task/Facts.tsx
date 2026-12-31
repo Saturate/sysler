@@ -1,11 +1,13 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import { Bell, CalendarDays, Flag, Folder, type LucideIcon, Repeat, Tag, User } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 import type { Project, Task } from '../../api/schema'
 import type { HouseholdState } from '../../device/household'
 import { AddLine } from '../../parts/AddLine'
 import { briefDue, dayIn } from '../../parts/dates'
 import { capitalised, describeRepeat, listed } from '../../parts/describe'
+import { Drawn } from '../../parts/Drawn'
 import { Opener } from '../../parts/Opener'
 import { Options } from '../../parts/Options'
 import { nameInText, nameOf, nextInTurn } from '../../parts/people'
@@ -38,11 +40,12 @@ export function Facts({ task, project, state, zone, submit }: Props) {
 
   return (
     <ul ref={list} tabIndex={-1} className={showsAll ? 'facts all' : 'facts'} aria-label={t`Details`}>
-      <Fact name={t`Due`} isReadOnly={isReadOnly} value={due == null ? undefined : capitalised(briefDue(due, today, zone))}>
+      <Fact name={t`Due`} icon={CalendarDays} isReadOnly={isReadOnly} value={due == null ? undefined : capitalised(briefDue(due, today, zone))}>
         {(close) => <DueFields task={task} zone={zone} today={today} isDisabled={isReadOnly} submit={submit} onSaved={close} />}
       </Fact>
       <Fact
         name={t`Repeat`}
+        icon={Repeat}
         isReadOnly={isReadOnly}
         value={repeat == null ? undefined : capitalised(describeRepeat(repeat.rule))}
       >
@@ -50,10 +53,10 @@ export function Facts({ task, project, state, zone, submit }: Props) {
           <RepeatFields task={task} isDisabled={isReadOnly || task.status.state === 'done'} submit={submit} onSaved={close} />
         )}
       </Fact>
-      <Fact name={t`Reminder`} isReadOnly={isReadOnly} isNamed value={whenReminded(task, project, isReadOnly, today, zone)}>
+      <Fact name={t`Reminder`} icon={Bell} isReadOnly={isReadOnly} value={whenReminded(task, project, isReadOnly, today, zone)}>
         {() => <ReminderFields {...part} />}
       </Fact>
-      <Fact name={t`Who`} isReadOnly={isReadOnly} value={whoDoes(task, project, state)}>
+      <Fact name={t`Who`} icon={User} isReadOnly={isReadOnly} value={whoDoes(task, project, state)}>
         {() => (
           <>
             <People {...part} state={state} />
@@ -61,12 +64,14 @@ export function Facts({ task, project, state, zone, submit }: Props) {
           </>
         )}
       </Fact>
-      <Fact name={t`Project`} isReadOnly={isReadOnly} value={project.name}>
+      <Fact name={t`Project`} icon={Folder} isReadOnly={isReadOnly} value={<Drawn text={project.name} />}>
         {(close) => (
           <Options
             label={t`Project`}
             current={project.id}
-            options={state.projects.filter((one) => one.id === project.id || (!one.archived && mayEdit(state, one.id)))}
+            options={state.projects
+              .filter((one) => one.id === project.id || (!one.archived && mayEdit(state, one.id)))
+              .map(({ id, name }) => ({ id, name: <Drawn text={name} /> }))}
             onPick={(to) => {
               if (to !== project.id) submit({ type: 'move_task', task: task.id, project: { seen: project.id, to } })
               close()
@@ -76,8 +81,8 @@ export function Facts({ task, project, state, zone, submit }: Props) {
       </Fact>
       <Fact
         name={t`Priority`}
+        icon={Flag}
         isReadOnly={isReadOnly}
-        isNamed
         value={priority === 'normal' ? undefined : <PriorityName priority={priority} />}
       >
         {(close) => (
@@ -90,7 +95,7 @@ export function Facts({ task, project, state, zone, submit }: Props) {
           />
         )}
       </Fact>
-      <Fact name={t`Labels`} isReadOnly={isReadOnly} value={labels.length === 0 ? undefined : labels.join(', ')}>
+      <Fact name={t`Labels`} icon={Tag} isReadOnly={isReadOnly} value={labels.length === 0 ? undefined : <Drawn text={labels.join(', ')} />}>
         {() => <Labels {...part} />}
       </Fact>
       {!isReadOnly && !showsAll && (
@@ -131,23 +136,23 @@ function whoDoes(task: Task, project: Project, state: HouseholdState): string | 
 
 interface FactProps {
   readonly name: string
+  readonly icon: LucideIcon
   readonly value: ReactNode
   readonly isReadOnly: boolean
-  readonly isNamed?: boolean
   readonly children: (close: () => void) => ReactNode
 }
 
-function Fact({ name, value, isReadOnly, isNamed = false, children }: FactProps) {
+function Fact({ name, icon: Icon, value, isReadOnly, children }: FactProps) {
   const isUnset = value === undefined
   if (isUnset && isReadOnly) return null
   const face = (
     <>
+      <Icon className="sign" />
       <span className="key">{name}</span> <span className="value">{value ?? t`+ Add`}</span>
     </>
   )
-  const kind = ['fact', ...(isUnset ? ['unset'] : []), ...(isNamed ? ['named'] : [])].join(' ')
   return (
-    <li className={kind}>
+    <li className={isUnset ? 'fact unset' : 'fact'}>
       {isReadOnly ? (
         <div className="face-of-fact">{face}</div>
       ) : (
@@ -204,7 +209,7 @@ function Labels({ task, project, isDisabled, submit }: PartProps) {
                 submit({ type: 'set_label', task: task.id, label, on: target.checked })
               }}
             />
-            {name}
+            <Drawn text={name} />
           </label>
         ))}
       </div>

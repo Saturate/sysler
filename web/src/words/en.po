@@ -407,6 +407,10 @@ msgstr "Drag {title}"
 msgid "Drag the column {name}"
 msgstr "Drag the column {name}"
 
+#: src/screens/SettingsScreen.tsx
+msgid "Draw them as icons"
+msgstr "Draw them as icons"
+
 #: src/parts/dragging.tsx
 msgid "Dropped on {place}."
 msgstr "Dropped on {place}."
@@ -438,6 +442,10 @@ msgstr "Earlier"
 #: src/screens/task/NotesField.tsx
 msgid "Edit the note"
 msgstr "Edit the note"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Emojis in your text"
+msgstr "Emojis in your text"
 
 #: src/screens/task/WhenFields.tsx
 msgid "Every"
@@ -624,6 +632,10 @@ msgstr "Leave {name} out"
 #: src/screens/task/TurnFields.tsx
 msgid "Leave out"
 msgstr "Leave out"
+
+#: src/screens/SettingsScreen.tsx
+msgid "Leave them as they are"
+msgstr "Leave them as they are"
 
 #: src/device/RemindersStopped.tsx
 msgid "Leave them off"
@@ -1670,5 +1682,5 @@ msgid "Your tasks in a calendar app"
 msgstr "Your tasks in a calendar app"
 
 #: src/screens/SettingsScreen.tsx
-msgid "Your theme is the same on all your devices. Light or dark is for this one."
-msgstr "Your theme is the same on all your devices. Light or dark is for this one."
+msgid "Your theme is the same on all your devices. Light or dark, and how emojis look, is for this one."
+msgstr "Your theme is the same on all your devices. Light or dark, and how emojis look, is for this one."

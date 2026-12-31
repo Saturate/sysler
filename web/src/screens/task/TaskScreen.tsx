@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import { Ellipsis } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { Task } from '../../api/schema'
 import type { HouseholdState } from '../../device/household'
@@ -86,7 +87,7 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
               />
             </h1>
             {!isReadOnly && (
-              <Opener label={t`More`} name={t`More`} className="dots" face="⋯">
+              <Opener label={t`More`} name={t`More`} className="dots" face={<Ellipsis className="sign" />}>
                 {() => (
                   <button
                     type="button"

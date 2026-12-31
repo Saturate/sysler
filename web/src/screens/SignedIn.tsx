@@ -8,6 +8,7 @@ import type { Household } from '../device/household'
 import type { ReminderChannels } from '../device/reminderChannels'
 import { useHousehold } from '../device/useHousehold'
 import { whatWasDone } from '../device/whatWasDone'
+import { Drawn } from '../parts/Drawn'
 import type { Submit } from '../parts/TaskRow'
 import { BoardScreen } from './BoardScreen'
 import { NewProjectScreen } from './NewProjectScreen'
@@ -171,7 +172,7 @@ export function SignedIn({ household, reminders, zone, notices: fromApp, onSignI
       <div role="status" className={done === undefined ? undefined : 'undo'}>
         {done !== undefined && (
           <>
-            <span>{done.what}</span>
+            <span><Drawn text={done.what} /></span>
             <button
               type="button"
               className="button"

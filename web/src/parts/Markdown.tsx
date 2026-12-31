@@ -1,4 +1,5 @@
 import ReactMarkdown from 'react-markdown'
+import { drawn } from './Drawn'
 
 const ALLOWED = [
   'p',
@@ -34,17 +35,23 @@ export function Markdown({ text }: { readonly text: string }) {
         components={{
           a: ({ href, children }) =>
             href === undefined ? (
-              <span>{children}</span>
+              <span>{drawn(children)}</span>
             ) : (
               <a href={href} target="_blank" rel="noopener noreferrer nofollow">
-                {children}
+                {drawn(children)}
               </a>
             ),
-          h1: 'h3',
-          h2: 'h4',
-          h3: 'h5',
-          h4: 'h6',
-          h5: 'h6',
+          h1: ({ children }) => <h3>{drawn(children)}</h3>,
+          h2: ({ children }) => <h4>{drawn(children)}</h4>,
+          h3: ({ children }) => <h5>{drawn(children)}</h5>,
+          h4: ({ children }) => <h6>{drawn(children)}</h6>,
+          h5: ({ children }) => <h6>{drawn(children)}</h6>,
+          h6: ({ children }) => <h6>{drawn(children)}</h6>,
+          p: ({ children }) => <p>{drawn(children)}</p>,
+          li: ({ children }) => <li>{drawn(children)}</li>,
+          strong: ({ children }) => <strong>{drawn(children)}</strong>,
+          em: ({ children }) => <em>{drawn(children)}</em>,
+          del: ({ children }) => <del>{drawn(children)}</del>,
         }}
       >
         {text}

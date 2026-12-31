@@ -6,9 +6,13 @@ import { THEMES, themeNamed } from './themes'
 export const MODES = ['device', 'light', 'dark'] as const
 export type Mode = (typeof MODES)[number]
 
+export const PICTURES = ['icons', 'emojis'] as const
+export type Pictures = (typeof PICTURES)[number]
+
 interface Look {
   readonly picked: Theme | undefined
   readonly mode: Mode
+  readonly pictures: Pictures
 }
 
 const KEY = 'sysler-look'
@@ -18,8 +22,12 @@ const DEFAULT_THEME = themeNamed(__THEME__) ?? THEMES[0]
 const listeners = new Set<() => void>()
 
 function savedLook(): Look {
-  const [theme, mode] = (localStorage.getItem(KEY) ?? '').split(' ')
-  return { picked: themeNamed(theme), mode: MODES.find((known) => known === mode) ?? 'device' }
+  const [theme, mode, pictures] = (localStorage.getItem(KEY) ?? '').split(' ')
+  return {
+    picked: themeNamed(theme),
+    mode: MODES.find((known) => known === mode) ?? 'device',
+    pictures: PICTURES.find((known) => known === pictures) ?? 'icons',
+  }
 }
 
 let look: Look | undefined
@@ -34,15 +42,19 @@ function tellListeners(): void {
 }
 
 function change(next: Look): void {
-  const { picked, mode } = current()
-  if (next.picked === picked && next.mode === mode) return
+  const { picked, mode, pictures } = current()
+  if (next.picked === picked && next.mode === mode && next.pictures === pictures) return
   look = next
-  localStorage.setItem(KEY, `${next.picked ?? NONE_PICKED} ${next.mode}`)
+  localStorage.setItem(KEY, `${next.picked ?? NONE_PICKED} ${next.mode} ${next.pictures}`)
   tellListeners()
 }
 
 export function chooseMode(mode: Mode): void {
   change({ ...current(), mode })
+}
+
+export function choosePictures(pictures: Pictures): void {
+  change({ ...current(), pictures })
 }
 
 export function pickTheme(theme: Theme): void {
@@ -86,9 +98,20 @@ function subscribeToDevice(listener: () => void): () => void {
   }
 }
 
-export function useLook(): { readonly theme: Theme; readonly mode: Mode; readonly shown: 'light' | 'dark' } {
-  const { picked, mode } = useSyncExternalStore(subscribe, current)
+export function usePictures(): Pictures {
+  return useSyncExternalStore(subscribe, () => current().pictures)
+}
+
+interface ShownLook {
+  readonly theme: Theme
+  readonly mode: Mode
+  readonly shown: 'light' | 'dark'
+  readonly pictures: Pictures
+}
+
+export function useLook(): ShownLook {
+  const { picked, mode, pictures } = useSyncExternalStore(subscribe, current)
   const isDeviceDark = useSyncExternalStore(subscribeToDevice, () => darkDevice().matches)
   const deviceMode = isDeviceDark ? 'dark' : 'light'
-  return { theme: picked ?? DEFAULT_THEME, mode, shown: mode === 'device' ? deviceMode : mode }
+  return { theme: picked ?? DEFAULT_THEME, mode, pictures, shown: mode === 'device' ? deviceMode : mode }
 }

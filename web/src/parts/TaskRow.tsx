@@ -7,6 +7,7 @@ import { dotColour } from '../look/colours'
 import { addressOf } from '../screens/route'
 import { describeRepeat, listed } from './describe'
 import { dueLabel, lateBy } from './dates'
+import { Drawn } from './Drawn'
 import { Faces } from './Faces'
 import { canChange, nameInText, nextInTurn } from './people'
 import type { Selection } from './selection'
@@ -97,14 +98,14 @@ export function TaskRow(props: Props) {
       )}
       <div className="body">
         <span className="name">
-          <a draggable={false} href={addressOf({ screen: 'task', task: task.id })}>{task.title}</a>
+          <a draggable={false} href={addressOf({ screen: 'task', task: task.id })}><Drawn text={task.title} /></a>
         </span>
         <div className="meta">
           {isCard && when}
           {project !== undefined && isProjectShown && (
             <span className="proj">
               <i className="dot" style={withVariables({ '--d': dotColour(project.id) })} />
-              {project.name}
+              <Drawn text={project.name} />
             </span>
           )}
           {task.repeat != null && <span>{describeRepeat(task.repeat.rule)}</span>}
@@ -115,7 +116,7 @@ export function TaskRow(props: Props) {
             </span>
           )}
           {task.labels.map((label) => (
-            <span key={label}>{project?.board.labels[label]}</span>
+            <span key={label}><Drawn text={project?.board.labels[label] ?? ''} /></span>
           ))}
           {task.priority === 'high' && <span className="high"><Trans>Important</Trans></span>}
         </div>
@@ -131,7 +132,7 @@ export function TaskRow(props: Props) {
                     submit({ type: 'set_checklist_item_done', task: task.id, item: item.id, done })
                   }}
                 />
-                <span className="name">{item.text}</span>
+                <span className="name"><Drawn text={item.text} /></span>
               </li>
             ))}
           </ul>

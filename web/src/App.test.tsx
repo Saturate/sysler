@@ -205,7 +205,7 @@ it('light or dark follows the device until chosen, and stays on this device', as
   await openSettings()
   fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
   expect(document.querySelector('.app')?.getAttribute('data-mode')).toBe('dark')
-  expect(localStorage.getItem('sysler-look')).toBe('default dark')
+  expect(localStorage.getItem('sysler-look')).toBe('default dark icons')
 })
 
 it('shows the default of the installation until the person picks a theme, which the server keeps', async () => {
@@ -498,6 +498,21 @@ it('changes everything about a task from its own page', async () => {
     })
   })
   expect(onServer()?.labels).toHaveLength(1)
+})
+
+it('draws emojis as icons until a person on this device wants them left alone, and never changes the text', async () => {
+  await sendToServer({ type: 'set_title', task, title: { seen: onServer()?.title ?? '', to: '❤️ Bins' } })
+  await show()
+  const link = await screen.findByRole('link', { name: '❤️ Bins' })
+  expect(link.querySelector('svg')).toBeTruthy()
+  expect(link.textContent).toBe('❤️ Bins')
+  await openSettings()
+  fireEvent.click(screen.getByRole('radio', { name: 'Leave them as they are' }))
+  location.hash = '#/'
+  dispatchEvent(new HashChangeEvent('hashchange'))
+  const plain = await screen.findByRole('link', { name: '❤️ Bins' })
+  expect(plain.querySelector('svg')).toBeNull()
+  expect(onServer()?.title).toBe('❤️ Bins')
 })
 
 it('moves a task to tomorrow with one press, and keeps its time', async () => {

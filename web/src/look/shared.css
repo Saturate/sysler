@@ -84,7 +84,7 @@ a{color:inherit;text-decoration:none}
 .app .facts{grid-area:facts;align-self:start;position:sticky;top:20px;background:var(--card)}
 .fact{position:relative}
 .fact+.fact{border-top:1px solid var(--line)}
-.face-of-fact{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;width:100%;padding:11px 0;overflow-wrap:anywhere}
+.face-of-fact{display:grid;grid-template-columns:18px 84px minmax(0,1fr);gap:10px;width:100%;padding:11px 0;overflow-wrap:anywhere}
 .key,.unset .value{color:var(--soft)}
 .face-of-fact:hover .value,.face-of-fact[aria-expanded=true] .value{color:var(--accent)}
 .more{display:none}
@@ -99,15 +99,22 @@ a{color:inherit;text-decoration:none}
 .panel p{margin:0 0 6px}
 .headline .opener{flex:none}
 .headline .panel{left:auto;right:0;width:max-content;padding:6px 16px}
-.dots{min-width:38px;min-height:38px;color:var(--soft);font-size:1.5rem;line-height:1;text-align:center}
+.dots{min-width:38px;min-height:38px;font-size:1.25rem;line-height:1;text-align:center}
 .wide{width:100%;min-height:38px}
 .options button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:36px}
 .options small{color:var(--soft);font-size:1em}
 .options [aria-pressed=true]{color:var(--accent);font-weight:700}
 .options [aria-pressed=true]::after{content:"✓"/"";order:1}
-.flag{width:12px;height:14px;margin-right:4px;vertical-align:-1px;fill:none;stroke:var(--soft);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
-.high-flag{fill:var(--late);stroke:var(--late)}
-.low-flag{fill:var(--soft)}
+.sign{width:1.125em;height:1.125em;vertical-align:-.2em;stroke-width:1.75;color:var(--soft)}
+.drawn{position:relative;white-space:nowrap;color:var(--accent)}
+.drawn svg{width:1em;height:1em;margin:0 .125em;vertical-align:-.12em;stroke-width:1.75}
+.drawn span{position:absolute;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.over-text{grid-area:1/1;min-width:0;pointer-events:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.with-pictures:focus-within .over-text{display:none}
+.with-pictures:not(:focus-within) .text{-webkit-text-fill-color:transparent}
+.done .over-text{color:var(--soft);text-decoration:line-through;text-decoration-thickness:1px}
+.high-flag{color:var(--late);fill:currentColor}
+.low-flag{fill:currentColor}
 .seven{flex-wrap:nowrap;gap:6px}
 .choice.seven label{position:relative;flex:0 0 32px;justify-content:center;height:32px;border:1px solid var(--soft);border-radius:50%}
 .choice.seven input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -127,8 +134,9 @@ a{color:inherit;text-decoration:none}
  .app .facts{position:static;display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;background:none}
  .fact,.fact+.fact,.more{border:1px solid var(--line);border-radius:19px;background:var(--card)}
  .face-of-fact{display:block;padding:7px 13px}
- .fact:not(.named,.unset) .key{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .fact:not(.unset) .key{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .fact.unset,.more{border-style:dashed}
+ .fact:has(.value .sign) .face-of-fact>.sign{display:none}
  .facts:not(.all) .unset:not(:has(.panel)){display:none}
  .more{display:block;color:var(--soft)}.more button{padding:7px 13px}
  .app .panel{position:fixed;inset:auto 0 0;width:auto;max-height:80dvh;padding:20px 22px calc(24px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;box-shadow:none}
@@ -151,6 +159,7 @@ a{color:inherit;text-decoration:none}
 .prose a{color:var(--accent);text-decoration:underline}
 .prose pre{overflow-x:auto}
 .undo{position:fixed;z-index:3;left:50%;bottom:76px;transform:translateX(-50%);display:flex;gap:18px;align-items:center;width:max-content;max-width:calc(100% - 24px);padding:8px 8px 8px 16px;border-radius:8px;background:var(--ink);color:var(--bg);overflow-wrap:anywhere}
+.undo .drawn{color:inherit}
 .undo .button{flex:none;background:var(--bg);color:var(--ink);border-color:var(--bg)}
 .app :is(input[type=date],input[type=time]):focus-within{outline:2px solid var(--accent);outline-offset:3px}
 .column,.day{min-width:0;min-height:260px}

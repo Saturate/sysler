@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import { CalendarDays, Flag, Folder, User } from 'lucide-react'
 import { type KeyboardEvent, type SubmitEvent, useId, useRef, useState } from 'react'
 import type { Action, Due, Priority, Project } from '../api/schema'
 import type { Household, HouseholdState } from '../device/household'
@@ -7,6 +8,7 @@ import type { QuickAddReply } from '../rules/rules'
 import { briefDue, clock, describeDue } from './dates'
 import { dayChoices } from './dayChoices'
 import { capitalised, describeRepeat, listed } from './describe'
+import { Drawn } from './Drawn'
 import { Opener } from './Opener'
 import { Options } from './Options'
 import { nameInText, nameOf } from './people'
@@ -149,7 +151,7 @@ export function QuickAdd(props: Props) {
       <p id={about} role="status" className="understood">
         {text.trim() !== '' && (
           <>
-            <strong>{proposal.title}</strong>: {preview(proposal, today, zone)}
+            <strong><Drawn text={proposal.title} /></strong>: {preview(proposal, today, zone)}
           </>
         )}
       </p>
@@ -159,7 +161,11 @@ export function QuickAdd(props: Props) {
             label={t`Due`}
             name={dueName === undefined ? undefined : t`Due: ${dueName}`}
             className="chip"
-            face={dueName ?? t`Date`}
+            face={
+              <>
+                <CalendarDays className="sign" /> {dueName ?? t`Date`}
+              </>
+            }
           >
             {(close) => (
               <PickDue
@@ -177,7 +183,12 @@ export function QuickAdd(props: Props) {
             label={t`Who`}
             name={people.length === 0 ? undefined : t`Who: ${names}`}
             className="chip"
-            face={people.length === 0 ? t`Who` : capitalised(names)}
+            face={
+              <>
+                <User className="sign" />{' '}
+                {people.length === 0 ? t`Who` : capitalised(names)}
+              </>
+            }
           >
             {() => (
               <fieldset onKeyDown={tickWithEnter}>
@@ -202,7 +213,7 @@ export function QuickAdd(props: Props) {
           <Opener
             label={t`Priority`}
             className="chip"
-            face={proposal.priority == null || proposal.priority === 'normal' ? t`Priority` : <PriorityName priority={proposal.priority} />}
+            face={proposal.priority == null || proposal.priority === 'normal' ? <><Flag className="sign" /> {t`Priority`}</> : <PriorityName priority={proposal.priority} />}
           >
             {(close) => (
               <PriorityOptions
@@ -215,11 +226,11 @@ export function QuickAdd(props: Props) {
             )}
           </Opener>
           {projects.length > 1 && (
-            <Opener label={t`Project`} className="chip" face={project.name}>
+            <Opener label={t`Project`} className="chip" face={<><Folder className="sign" /> <Drawn text={project.name} /></>}>
               {(close) => (
                 <Options
                   label={t`Project`}
-                  options={projects}
+                  options={projects.map(({ id, name }) => ({ id, name: <Drawn text={name} /> }))}
                   current={project.id}
                   onPick={(id) => {
                     setChosen(id)
