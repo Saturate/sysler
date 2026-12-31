@@ -495,4 +495,22 @@ for (const look of ['freesia light', 'clementine light']) {
     })
     expect(outside).toBeLessThanOrEqual(0)
   })
+
+  test(`${look}: a heading in a note belongs to the text below it`, async ({ page, request }) => {
+    await signIn(page, 'partner')
+    const authorization = await bearerOf(page)
+    const task = await taskDueToday(request, authorization, 'Weekly meeting')
+    await wear(page, look)
+    await page.goto(`/#/task/${task}`)
+    await page.getByRole('button', { name: 'Write a note' }).click()
+    await page.getByRole('textbox', { name: 'Text of the note' }).fill('Before\n\n## The week ahead\n\n- Look at the calendar')
+    await page.getByRole('button', { name: 'Save' }).click()
+    const edges = (role: 'heading' | 'list' | 'paragraph') =>
+      page.locator('.prose').getByRole(role).evaluate((one) => {
+        const { top, bottom } = one.getBoundingClientRect()
+        return { top, bottom }
+      })
+    const [before, heading, list] = [await edges('paragraph'), await edges('heading'), await edges('list')]
+    expect(heading.top - before.bottom).toBeGreaterThan(1.5 * (list.top - heading.bottom))
+  })
 }
