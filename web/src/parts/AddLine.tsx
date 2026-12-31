@@ -3,7 +3,13 @@ import { type SubmitEvent, useState } from 'react'
 
 const MAX_CHARS = 500
 
-export function AddLine({ label, onAdd }: { readonly label: string; readonly onAdd: (text: string) => void }) {
+interface Props {
+  readonly label: string
+  readonly autoFocus?: boolean
+  readonly onAdd: (text: string) => void
+}
+
+export function AddLine({ label, autoFocus = false, onAdd }: Props) {
   const [text, setText] = useState('')
   function add(event: SubmitEvent) {
     event.preventDefault()
@@ -12,11 +18,12 @@ export function AddLine({ label, onAdd }: { readonly label: string; readonly onA
     setText('')
   }
   return (
-    <form className="line" onSubmit={add}>
+    <form className="line" data-unsaved={text.trim() === '' ? undefined : true} onSubmit={add}>
       <input
         className="add"
         aria-label={label}
         placeholder={label}
+        autoFocus={autoFocus}
         maxLength={MAX_CHARS}
         autoComplete="off"
         value={text}

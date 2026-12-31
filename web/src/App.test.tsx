@@ -327,6 +327,10 @@ async function openTask() {
   await screen.findByRole('textbox', { name: 'Title' })
 }
 
+function openFact(name: 'Due' | 'Repeat' | 'Reminder' | 'Who' | 'Project' | 'Priority' | 'Labels') {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name} `) }))
+}
+
 const onServer = (id = task) => server.visible().tasks.find((one) => one.id === id)
 
 it('shows what quick add understood before saving, and undoes all of it', async () => {
@@ -370,6 +374,7 @@ it('asks whether a new date is for this one or for all later ones when the task 
   })
   await show()
   await openTask()
+  openFact('Due')
   type('Due time', '10:30')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Only this one' }))
@@ -378,6 +383,7 @@ it('asks whether a new date is for this one or for all later ones when the task 
   })
   expect(onServer()?.repeat?.scheduled.time).toBe('08:00:00')
 
+  openFact('Due')
   type('Due time', '11:00')
   fireEvent.click(screen.getByRole('button', { name: 'This and all later ones' }))
   await vi.waitFor(() => {
@@ -389,12 +395,19 @@ it('changes everything about a task from its own page', async () => {
   await show()
   await openTask()
   fireEvent.blur(type('Title', 'Bins and glass'))
+  openFact('Repeat')
   fireEvent.change(screen.getByLabelText('How it repeats'), { target: { value: 'after_done' } })
   type('After', '3')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  openFact('Reminder')
   type('When to remind', '15')
-  fireEvent.click(screen.getByRole('radio', { name: 'High' }))
+  fireEvent.change(await screen.findByLabelText('Remind again'), { target: { value: '10' } })
+  openFact('Priority')
+  fireEvent.click(screen.getByRole('button', { name: 'High' }))
+  openFact('Who')
   fireEvent.click(screen.getByRole('checkbox', { name: 'You' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add a checklist' }))
+  openFact('Labels')
   for (const [label, text] of [
     ['Add to the checklist', 'Glass'],
     ['New label', 'kitchen'],
@@ -403,7 +416,6 @@ it('changes everything about a task from its own page', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     await screen.findByRole('checkbox', { name: text })
   }
-  type('Remind again', '10')
   fireEvent.click(screen.getByRole('button', { name: 'Write a note' }))
   type('Text of the note', 'Behind the **shed**')
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -422,6 +434,99 @@ it('changes everything about a task from its own page', async () => {
   expect(onServer()?.labels).toHaveLength(1)
 })
 
+it('moves a task to tomorrow with one press, and keeps its time', async () => {
+  const before = onServer()?.due
+  await show()
+  await openTask()
+  openFact('Due')
+  fireEvent.click(screen.getByRole('button', { name: /^Tomorrow/ }))
+  await vi.waitFor(() => {
+    expect(onServer()?.due?.date).not.toBe(before?.date)
+  })
+  expect(onServer()?.due?.time).toBe(before?.time)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: /^Due Tomorrow/ })).toBeTruthy()
+})
+
+it('takes the date off a task with one press', async () => {
+  await show()
+  await openTask()
+  openFact('Due')
+  fireEvent.click(screen.getByRole('button', { name: 'No date' }))
+  await vi.waitFor(() => {
+    expect(onServer()?.due).toBeNull()
+  })
+  expect(screen.getByRole('button', { name: 'Due + Add' })).toBeTruthy()
+})
+
+it('asks which ones to move when a repeating task gets a new day with one press', async () => {
+  await sendToServer({
+    type: 'set_repeat',
+    task,
+    repeat: { seen: null, to: { from: 'due', every: 1, cadence: { type: 'daily' } } },
+  })
+  const before = onServer()?.due?.date
+  await show()
+  await openTask()
+  openFact('Due')
+  fireEvent.click(screen.getByRole('button', { name: /^Tomorrow/ }))
+  expect(onServer()?.due?.date).toBe(before)
+  fireEvent.click(screen.getByRole('button', { name: 'Only this one' }))
+  await vi.waitFor(() => {
+    expect(onServer()?.due?.date).not.toBe(before)
+  })
+})
+
+it('closes a detail when you press outside it, but not while something in it is unsaved', async () => {
+  await show()
+  await openTask()
+  openFact('Due')
+  type('Due time', '10:30')
+  fireEvent.pointerDown(document.body)
+  expect(screen.getByLabelText('Due time')).toHaveProperty('value', '10:30')
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  openFact('Who')
+  fireEvent.focusIn(screen.getByRole('textbox', { name: 'Title' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('closes only the detail in use with Escape, and keeps what is unsaved in another', async () => {
+  await show()
+  await openTask()
+  openFact('Due')
+  type('Due time', '10:30')
+  openFact('Priority')
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Priority' })).toBeNull()
+  expect(screen.getByLabelText('Due time')).toHaveProperty('value', '10:30')
+})
+
+it('closes a detail with Escape, saves nothing, and returns to where you were', async () => {
+  const before = onServer()?.due
+  await show()
+  await openTask()
+  openFact('Due')
+  type('Due time', '10:30')
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement?.textContent).toMatch(/^Due/)
+  expect(onServer()?.due).toEqual(before)
+})
+
+it('shows only what is set to somebody who can look but not change', async () => {
+  const robin = { id: crypto.randomUUID(), kind: 'person', label: 'Robin', picture: null } as const
+  await sendToServer({ type: 'set_member', project, user: robin.id, role: 'owner' })
+  await sendToServer({ type: 'set_member', project, user: server.me.id, role: 'viewer' })
+  await show()
+  await openTask()
+  expect(screen.getByRole('list', { name: 'Details' }).textContent).toMatch(/Due/)
+  expect(screen.queryByText('Labels')).toBeNull()
+  expect(screen.queryByText('+ Add')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Due/ })).toBeNull()
+})
+
 it('lets people take turns, and somebody take one over', async () => {
   const robin = { id: crypto.randomUUID(), kind: 'person', label: 'Robin', picture: null } as const
   server.others = [robin]
@@ -430,9 +535,15 @@ it('lets people take turns, and somebody take one over', async () => {
   await sendToServer({ type: 'set_member', project, user: robin.id, role: 'editor' })
   await show()
   await openTask()
+  openFact('Who')
   expect(screen.queryByRole('button', { name: 'Take turns' })).toBeNull()
+  openFact('Repeat')
   fireEvent.change(screen.getByLabelText('How it repeats'), { target: { value: 'after_done' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => {
+    expect(onServer()?.repeat).not.toBeNull()
+  })
+  openFact('Who')
   fireEvent.click(await screen.findByRole('button', { name: 'Take turns' }))
   await vi.waitFor(() => {
     expect(turns()).toEqual({ order: [me, robin.id], now: me })
@@ -453,6 +564,7 @@ it('lets people take turns, and somebody take one over', async () => {
   expect(await screen.findByText('for you, then Robin')).toBeTruthy()
 
   await openTask()
+  openFact('Who')
   fireEvent.click(screen.getByRole('button', { name: 'Stop taking turns' }))
   await vi.waitFor(() => {
     expect(turns()).toBeNull()
@@ -471,6 +583,7 @@ it('changes the order of three people and leaves somebody out', async () => {
   const order = () => onServer()?.repeat?.turns?.order
   await show()
   await openTask()
+  openFact('Who')
   fireEvent.click(screen.getByRole('button', { name: 'Add Kim' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Move Kim up' }))
   await vi.waitFor(() => {
@@ -513,6 +626,7 @@ it('keeps a half-written note when the page is left', async () => {
 it('a deleted task can be put back from its own address', async () => {
   await show()
   await openTask()
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
   fireEvent.click(screen.getByRole('button', { name: 'Move to the trash' }))
   await vi.waitFor(() => {
     expect(onServer()).toBeUndefined()
@@ -527,6 +641,7 @@ it('a finished task can still be corrected, except for how it repeats', async ()
   await sendToServer({ type: 'complete_task', task, completed_at: new Date().toISOString() })
   await show()
   await openTask()
+  openFact('Repeat')
   expect(screen.getByRole('group', { name: 'Repeat' }).matches(':disabled')).toBe(true)
   const title = type('Title', 'Bins and glass')
   fireEvent.blur(title)

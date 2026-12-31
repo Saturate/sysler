@@ -1,25 +1,19 @@
-import { i18n, type MessageDescriptor } from '@lingui/core'
-import { msg, t } from '@lingui/core/macro'
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import type { ReactNode } from 'react'
-import type { Priority, Project, Task } from '../../api/schema'
+import { type ReactNode, useState } from 'react'
+import type { Task } from '../../api/schema'
 import type { HouseholdState } from '../../device/household'
 import { AddLine } from '../../parts/AddLine'
 import { Dragging, Handle, useMovable } from '../../parts/dragging'
 import { EditableText } from '../../parts/EditableText'
-import { nameOf } from '../../parts/people'
+import { Opener } from '../../parts/Opener'
 import { mayEdit, type Save, type Submit } from '../../parts/TaskRow'
 import { Tick } from '../../parts/Tick'
 import { Page } from '../Page'
 import { itemItFollows } from '../placing'
 import { addressOf, go } from '../route'
+import { Facts } from './Facts'
 import { NotesField } from './NotesField'
-import { ReminderFields } from './ReminderFields'
-import { TurnFields } from './TurnFields'
-import { DueFields, RepeatFields } from './WhenFields'
-
-const PRIORITIES = ['high', 'normal', 'low'] as const satisfies readonly Priority[]
-const PRIORITY_NAMES: Record<Priority, MessageDescriptor> = { high: msg`High`, normal: msg`Normal`, low: msg`Low` }
 
 interface Props {
   readonly id: string
@@ -65,90 +59,57 @@ export function TaskScreen({ id, state, zone, submit, save, notices }: Props) {
   const isReadOnly = !mayEdit(state, project.id)
   return (
     <Page name="single" title={task.title} notices={notices}>
-      {back}
-      <div className={isDone ? 'headline done' : 'headline'}>
-        <Tick
-          label={task.title}
-          isDone={isDone}
-          isDisabled={isReadOnly}
-          onChange={(done) => {
-            submit(
-              done
-                ? { type: 'complete_task', task: id, completed_at: new Date().toISOString() }
-                : { type: 'reopen_task', task: id },
-            )
-          }}
-        />
-        <h1>
-          <EditableText
-            label={t`Title`}
-            value={task.title}
-            isDisabled={isReadOnly}
-            onSave={(title) => {
-              submit({ type: 'set_title', task: id, title })
-            }}
-          />
-        </h1>
-      </div>
-      {isReadOnly && <p><Trans>You can look at this project, but not change it.</Trans></p>}
-      <Checklist task={task} isDisabled={isReadOnly} submit={submit} save={save} />
-      <NotesField task={task} isDisabled={isReadOnly} submit={submit} />
-      <div className="fields">
-        <DueFields task={task} zone={zone} isDisabled={isReadOnly} submit={submit} />
-        <RepeatFields task={task} isDisabled={isReadOnly || isDone} submit={submit} />
-        <TurnFields task={task} project={project} state={state} isDisabled={isReadOnly} submit={submit} />
-        <ReminderFields task={task} project={project} isDisabled={isReadOnly} submit={submit} />
-        <fieldset disabled={isReadOnly}>
-          <legend><Trans>Priority</Trans></legend>
-          <div className="choice">
-            {PRIORITIES.map((priority) => (
-              <label key={priority}>
-                <input
-                  type="radio"
-                  name="priority"
-                  checked={task.priority === priority}
-                  onChange={() => {
-                    submit({ type: 'set_priority', task: id, priority: { seen: task.priority, to: priority } })
-                  }}
-                />
-                {i18n._(PRIORITY_NAMES[priority])}
-              </label>
-            ))}
+      <div className="sheet">
+        <div className="top">
+          {back}
+          <div className={isDone ? 'headline done' : 'headline'}>
+            <Tick
+              label={task.title}
+              isDone={isDone}
+              isDisabled={isReadOnly}
+              onChange={(done) => {
+                submit(
+                  done
+                    ? { type: 'complete_task', task: id, completed_at: new Date().toISOString() }
+                    : { type: 'reopen_task', task: id },
+                )
+              }}
+            />
+            <h1>
+              <EditableText
+                label={t`Title`}
+                value={task.title}
+                isDisabled={isReadOnly}
+                onSave={(title) => {
+                  submit({ type: 'set_title', task: id, title })
+                }}
+              />
+            </h1>
+            {!isReadOnly && (
+              <Opener label={t`More`} name={t`More`} className="dots" face="⋯">
+                {() => (
+                  <button
+                    type="button"
+                    className="wide"
+                    onClick={() => {
+                      submit({ type: 'delete_task', task: id })
+                      go({ screen: 'today' })
+                    }}
+                  >
+                    <Trans>Move to the trash</Trans>
+                  </button>
+                )}
+              </Opener>
+            )}
           </div>
-        </fieldset>
-        <People task={task} project={project} state={state} isDisabled={isReadOnly} submit={submit} />
-        <Labels task={task} project={project} isDisabled={isReadOnly} submit={submit} />
-        <fieldset disabled={isReadOnly}>
-          <legend><Trans>Project</Trans></legend>
-          <select
-            aria-label={t`Project`}
-            value={project.id}
-            onChange={({ target }) => {
-              submit({ type: 'move_task', task: id, project: { seen: project.id, to: target.value } })
-            }}
-          >
-            {state.projects
-              .filter((one) => one.id === project.id || (!one.archived && mayEdit(state, one.id)))
-              .map((one) => (
-                <option key={one.id} value={one.id}>
-                  {one.name}
-                </option>
-              ))}
-          </select>
-        </fieldset>
+          {isReadOnly && <p><Trans>You can look at this project, but not change it.</Trans></p>}
+        </div>
+        <Facts task={task} project={project} state={state} zone={zone} submit={submit} />
+        <div className="writing">
+          <NotesField task={task} isDisabled={isReadOnly} submit={submit} />
+          <Checklist task={task} isDisabled={isReadOnly} submit={submit} save={save} />
+        </div>
       </div>
-      {!isReadOnly && (
-        <button
-          type="button"
-          className="button apart"
-          onClick={() => {
-            submit({ type: 'delete_task', task: id })
-            go({ screen: 'today' })
-          }}
-        >
-          <Trans>Move to the trash</Trans>
-        </button>
-      )}
     </Page>
   )
 }
@@ -162,8 +123,22 @@ interface PartProps {
 const CHECKLIST = 'checklist'
 
 function Checklist({ task, isDisabled, submit, save }: PartProps & { readonly save: Save }) {
+  const [isStarted, setIsStarted] = useState(false)
   const ids = task.checklist.map(({ id }) => id)
-  if (isDisabled && ids.length === 0) return null
+  if (ids.length === 0 && !isStarted) {
+    if (isDisabled) return null
+    return (
+      <button
+        type="button"
+        className="quiet"
+        onClick={() => {
+          setIsStarted(true)
+        }}
+      >
+        <Trans>Add a checklist</Trans>
+      </button>
+    )
+  }
   return (
     <section aria-label={t`Checklist`}>
       <h2 className="apart"><Trans>Checklist</Trans></h2>
@@ -188,6 +163,7 @@ function Checklist({ task, isDisabled, submit, save }: PartProps & { readonly sa
       {!isDisabled && (
         <AddLine
           label={t`Add to the checklist`}
+          autoFocus={isStarted}
           onAdd={(text) => {
             submit({ type: 'add_checklist_item', task: task.id, item: crypto.randomUUID(), text })
           }}
@@ -244,68 +220,5 @@ function Step({ task, step: { id, text, done }, isDisabled, submit }: StepProps)
         </button>
       )}
     </>
-  )
-}
-
-interface PeopleProps extends PartProps {
-  readonly project: Project
-  readonly state: HouseholdState
-}
-
-function People({ task, project, state, isDisabled, submit }: PeopleProps) {
-  const people = [...new Set([...Object.keys(project.members), ...task.assignees])]
-  return (
-    <fieldset disabled={isDisabled}>
-      <legend><Trans>Who does it</Trans></legend>
-      <div className="choice">
-        {people.map((user) => (
-          <label key={user}>
-            <input
-              type="checkbox"
-              checked={task.assignees.includes(user)}
-              onChange={({ target }) => {
-                submit({ type: 'set_assignee', task: task.id, user, assigned: target.checked })
-              }}
-            />
-            {nameOf(user, state)}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
-
-function Labels({ task, project, isDisabled, submit }: PartProps & { readonly project: Project }) {
-  const labels = Object.entries(project.board.labels).sort(([, one], [, other]) => one.localeCompare(other))
-  return (
-    <fieldset disabled={isDisabled}>
-      <legend><Trans>Labels</Trans></legend>
-      <div className="choice">
-        {labels.map(([label, name]) => (
-          <label key={label}>
-            <input
-              type="checkbox"
-              checked={task.labels.includes(label)}
-              onChange={({ target }) => {
-                submit({ type: 'set_label', task: task.id, label, on: target.checked })
-              }}
-            />
-            {name}
-          </label>
-        ))}
-      </div>
-      {!isDisabled && (
-        <AddLine
-          label={t`New label`}
-          onAdd={(name) => {
-            const label = crypto.randomUUID()
-            submit(
-              { type: 'add_label', project: project.id, label, name },
-              { type: 'set_label', task: task.id, label, on: true },
-            )
-          }}
-        />
-      )}
-    </fieldset>
   )
 }

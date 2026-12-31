@@ -114,9 +114,21 @@ msgstr "{name}, arkiveret"
 msgid "{name}, settings"
 msgstr "{name}, indstillinger"
 
+#: src/screens/task/Facts.tsx
+msgid "{names}, then {then}"
+msgstr "{names}, så {then}"
+
 #: src/App.tsx
 msgid "{unsentAtSignOut, plural, one {# of your changes has not been sent. Signing out now loses it.} other {# of your changes have not been sent. Signing out now loses them.}}"
 msgstr "{unsentAtSignOut, plural, one {# af dine ændringer er ikke sendt. Den går tabt, hvis du logger ud nu.} other {# af dine ændringer er ikke sendt. De går tabt, hvis du logger ud nu.}}"
+
+#: src/screens/task/Facts.tsx
+msgid "+ Add"
+msgstr "+ Tilføj"
+
+#: src/screens/task/Facts.tsx
+msgid "+ More"
+msgstr "+ Mere"
 
 #: src/device/DeviceStatus.tsx
 msgid "A change to “{title}” was not made: {reason}."
@@ -176,6 +188,10 @@ msgstr "Tilføj {name}"
 #: src/screens/CalendarAppSettings.tsx
 msgid "Add a CalDAV account in {name} with these three. The password is shown only now."
 msgstr "Tilføj en CalDAV-konto i {name} med disse tre. Adgangskoden vises kun nu."
+
+#: src/screens/task/TaskScreen.tsx
+msgid "Add a checklist"
+msgstr "Tilføj en tjekliste"
 
 #: src/parts/QuickAdd.tsx
 msgid "Add a task"
@@ -313,6 +329,10 @@ msgstr "Ændringer, der ikke er sendt"
 msgid "Checklist"
 msgstr "Tjekliste"
 
+#: src/parts/Opener.tsx
+msgid "Close"
+msgstr "Luk"
+
 #: src/screens/ProjectScreen.tsx
 msgid "Columns"
 msgstr "Kolonner"
@@ -344,6 +364,10 @@ msgstr "Opret et projekt"
 #: src/screens/SettingsScreen.tsx
 msgid "Dark"
 msgstr "Mørkt"
+
+#: src/screens/task/Facts.tsx
+msgid "Details"
+msgstr "Detaljer"
 
 #: src/screens/task/WhenFields.tsx
 msgid "Does not repeat"
@@ -383,6 +407,7 @@ msgstr "Træk kolonnen {name}"
 msgid "Dropped on {place}."
 msgstr "Lagt på {place}."
 
+#: src/screens/task/Facts.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Due"
 msgstr "Frist"
@@ -503,7 +528,7 @@ msgstr "Fra {from}"
 msgid "Give this one to {name}"
 msgstr "Giv den til {name} denne gang"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "High"
 msgstr "Høj"
 
@@ -561,7 +586,7 @@ msgid "label {knownNames}"
 msgstr "etiket {knownNames}"
 
 #: src/screens/ProjectScreen.tsx
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Labels"
 msgstr "Etiketter"
 
@@ -609,7 +634,7 @@ msgstr "Lyst eller mørkt"
 msgid "Loading your tasks"
 msgstr "Henter dine opgaver"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Low"
 msgstr "Lav"
 
@@ -633,6 +658,10 @@ msgstr "Laver den"
 #: src/screens/Shell.tsx
 msgid "Month"
 msgstr "Måned"
+
+#: src/screens/task/TaskScreen.tsx
+msgid "More"
+msgstr "Mere"
 
 #. placeholder {0}: task.title
 #: src/parts/MovableTask.tsx
@@ -706,7 +735,7 @@ msgid "New date for the selected tasks"
 msgstr "Ny dato for de valgte opgaver"
 
 #: src/screens/ProjectScreen.tsx
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "New label"
 msgstr "Ny etiket"
 
@@ -728,6 +757,7 @@ msgstr "Næste måned"
 msgid "next time"
 msgstr "næste gang"
 
+#: src/parts/dayChoices.ts
 #: src/parts/Turner.tsx
 msgid "Next week"
 msgstr "Næste uge"
@@ -739,6 +769,10 @@ msgstr "Nej"
 #: src/screens/ProjectScreen.tsx
 msgid "No column does that"
 msgstr "Ingen kolonne"
+
+#: src/screens/task/WhenFields.tsx
+msgid "No date"
+msgstr "Ingen dato"
 
 #: src/screens/CalendarPanel.tsx
 msgid "No events today."
@@ -767,7 +801,7 @@ msgstr "Uden titel"
 msgid "Nobody"
 msgstr "Ingen"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Normal"
 msgstr "Normal"
 
@@ -871,6 +905,10 @@ msgstr "Adgangskode"
 msgid "People"
 msgstr "Personer"
 
+#: src/screens/task/WhenFields.tsx
+msgid "Pick a day"
+msgstr "Vælg en dag"
+
 #: src/screens/task/ReminderFields.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Pick a due date first."
@@ -892,7 +930,7 @@ msgstr "Forrige måned"
 msgid "Previous week"
 msgstr "Forrige uge"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Priority"
 msgstr "Prioritet"
 
@@ -902,7 +940,7 @@ msgstr "Privat link, der ender på .ics"
 
 #: src/parts/QuickAdd.tsx
 #: src/screens/ProjectScreen.tsx
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
 msgid "Project"
 msgstr "Projekt"
 
@@ -951,6 +989,7 @@ msgstr "Mind én gang"
 msgid "Remind when it is due"
 msgstr "Mind mig om det til tiden"
 
+#: src/screens/task/Facts.tsx
 #: src/screens/task/ReminderFields.tsx
 msgid "Reminder"
 msgstr "Påmindelse"
@@ -1016,6 +1055,7 @@ msgstr "Fjern kolonnen {name}"
 msgid "Remove the label {name}"
 msgstr "Fjern etiketten {name}"
 
+#: src/screens/task/Facts.tsx
 #: src/screens/task/WhenFields.tsx
 msgid "Repeat"
 msgstr "Gentagelse"
@@ -1407,6 +1447,10 @@ msgstr "Denne version er tom."
 msgid "This week"
 msgstr "Denne uge"
 
+#: src/parts/dayChoices.ts
+msgid "This weekend"
+msgstr "I weekenden"
+
 #: src/screens/task/TaskScreen.tsx
 msgid "Title"
 msgstr "Titel"
@@ -1419,6 +1463,7 @@ msgstr "Skal gøres"
 msgid "today"
 msgstr "i dag"
 
+#: src/parts/dayChoices.ts
 #: src/parts/Turner.tsx
 #: src/screens/Shell.tsx
 #: src/screens/TodayScreen.tsx
@@ -1430,6 +1475,7 @@ msgstr "I dag"
 msgid "tomorrow"
 msgstr "i morgen"
 
+#: src/parts/dayChoices.ts
 #: src/screens/WeekScreen.tsx
 msgid "Tomorrow"
 msgstr "I morgen"
@@ -1528,7 +1574,11 @@ msgstr "Du kan kun ændre, hvor dine påmindelser sendes hen, når du er online.
 msgid "Which app"
 msgstr "Hvilken app"
 
-#: src/screens/task/TaskScreen.tsx
+#: src/screens/task/Facts.tsx
+msgid "Who"
+msgstr "Hvem"
+
+#: src/screens/task/Facts.tsx
 msgid "Who does it"
 msgstr "Hvem gør det"
 

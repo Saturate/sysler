@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Event, Moment } from '../api/schema'
-import { dueLabel, eventLabel, lateBy, longDate } from './dates'
+import { briefDue, dueLabel, eventLabel, lateBy, longDate } from './dates'
 
 const HERE = 'Europe/Copenhagen'
 const TODAY = '2026-12-28'
@@ -17,6 +17,13 @@ it('shows the day of a task only when it is another day', () => {
   expect(dueLabel({ date: TODAY, time: '08:00:00', zone: HERE }, TODAY, HERE)).toBe('08:00')
   expect(dueLabel({ date: '2026-12-25', time: null, zone: HERE }, TODAY, HERE)).toBe('25 Dec')
   expect(dueLabel({ date: TODAY, time: null, zone: HERE }, TODAY, HERE)).toBe('')
+})
+
+it('names the year of a day only when it could be mistaken', () => {
+  const brief = (date: string) => briefDue({ date, time: null, zone: HERE }, TODAY, HERE)
+  expect(brief('2027-01-03')).toBe('Sun 3 Jan')
+  expect(brief('2024-03-03')).toContain('2024')
+  expect(brief('2028-01-03')).toContain('2028')
 })
 
 it('says which time zone a time belongs to when it is not the one here', () => {
